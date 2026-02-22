@@ -33,7 +33,16 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User can create, rename, and delete named depots
   4. User can set each depot independently as public or private; public depots are visible read-only to other logged-in users; private depots are invisible to them
   5. The app renders in dark mode by default throughout all pages
-**Plans**: TBD
+**Plans**: 7 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Bootstrap Next.js 16 project and write complete Prisma schema (all phases)
+- [ ] 01-02-PLAN.md — Better Auth setup: server, client, Prisma adapter, proxy route protection
+- [ ] 01-03-PLAN.md — Root layout with dark mode (next-themes) and app shell/auth layouts
+- [ ] 01-04-PLAN.md — Depot REST API: list, create, read, update, delete with visibility enforcement
+- [ ] 01-05-PLAN.md — Login page and admin user creation UI (invite-only flow)
+- [ ] 01-06-PLAN.md — Depot UI pages: list, create, detail, settings (rename, visibility, delete)
+- [ ] 01-07-PLAN.md — Admin seed script and human verification checkpoint
 
 ### Phase 2: Stock Data Cache
 **Goal**: The app reliably serves delayed price and fundamental data for global exchange stocks without hitting free API rate limits or crashing on missing data
@@ -116,7 +125,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 0/TBD | Not started | - |
+| 1. Foundation | 0/7 | Not started | - |
 | 2. Stock Data Cache | 0/TBD | Not started | - |
 | 3. Transactions & P&L | 0/TBD | Not started | - |
 | 4. Holdings & KPI Display | 0/TBD | Not started | - |
