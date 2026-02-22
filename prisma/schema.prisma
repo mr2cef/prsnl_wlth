@@ -1,0 +1,244 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ── Better Auth auth tables (managed by Better Auth; included here for Prisma type generation) ──
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean
+  image         String?
+  role          String?   @default("user")
+  createdAt     DateTime
+  updatedAt     DateTime
+
+  // Application relations
+  depots           Depot[]
+  watchlistEntries WatchlistEntry[]
+  tags             Tag[]
+  dcfOverrides     DcfOverride[]
+
+  // Better Auth relations
+  sessions         Session[]
+  accounts         Account[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime
+  updatedAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime
+  updatedAt             DateTime
+
+  @@map("account")
+}
+
+model Verification {
+  id         String    @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime
+  updatedAt  DateTime
+
+  @@map("verification")
+}
+
+// ── Application tables ──────────────────────────────────────────────────────
+
+model Depot {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  isPublic    Boolean  @default(false)
+  currency    String   @default("EUR")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  transactions Transaction[]
+  snapshots    DepotSnapshot[]
+
+  @@index([ownerId])
+}
+
+model Stock {
+  ticker      String    @id
+  exchange    String?
+  name        String?
+  currency    String?
+  sector      String?
+  industry    String?
+  lastUpdated DateTime?
+
+  transactions      Transaction[]
+  priceCache        PriceCache[]
+  fundamentalsCache FundamentalsCache?
+  dividends         Dividend[]
+  watchlistEntries  WatchlistEntry[]
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  depotId   String
+  depot     Depot    @relation(fields: [depotId], references: [id], onDelete: Cascade)
+  ticker    String
+  stock     Stock    @relation(fields: [ticker], references: [ticker])
+  type      String   // "BUY" | "SELL" | "DIVIDEND" | "SPLIT" | "CORRECTION"
+  date      DateTime
+  quantity  Decimal
+  price     Decimal
+  fees      Decimal  @default(0)
+  currency  String   // CRITICAL: transaction currency -- must be here from day one
+  fxRate    Decimal  @default(1)
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([depotId])
+  @@index([depotId, date])
+  @@index([ticker])
+}
+
+model PriceCache {
+  ticker   String
+  date     DateTime
+  open     Decimal?
+  high     Decimal?
+  low      Decimal?
+  close    Decimal?
+  volume   Int?
+  currency String   // CRITICAL: price currency
+
+  stock    Stock    @relation(fields: [ticker], references: [ticker])
+
+  @@id([ticker, date])
+  @@index([ticker, date])
+}
+
+model FundamentalsCache {
+  ticker            String   @id
+  peRatio           Decimal?
+  pbRatio           Decimal?
+  evEbitda          Decimal?
+  debtEquity        Decimal?
+  dividendYield     Decimal?
+  eps               Decimal?
+  revenue           BigInt?
+  freeCashFlow      BigInt?
+  marketCap         BigInt?
+  sharesOutstanding BigInt?
+  totalDebt         BigInt?
+  totalCash         BigInt?
+  fetchedAt         DateTime
+
+  stock             Stock    @relation(fields: [ticker], references: [ticker])
+}
+
+model Dividend {
+  ticker   String
+  exDate   DateTime
+  payDate  DateTime?
+  amount   Decimal
+  currency String    // CRITICAL: dividend payment currency
+  source   String    // "received" | "announced"
+
+  stock    Stock     @relation(fields: [ticker], references: [ticker])
+
+  @@id([ticker, exDate])
+}
+
+model DepotSnapshot {
+  id              String   @id @default(cuid())
+  depotId         String
+  depot           Depot    @relation(fields: [depotId], references: [id], onDelete: Cascade)
+  date            DateTime
+  investedCapital Decimal
+  marketValue     Decimal
+  currency        String   // CRITICAL: snapshot currency
+
+  @@unique([depotId, date])
+  @@index([depotId, date])
+}
+
+model WatchlistEntry {
+  id      String   @id @default(cuid())
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticker  String
+  stock   Stock    @relation(fields: [ticker], references: [ticker])
+  notes   String?
+  addedAt DateTime @default(now())
+
+  tags    WatchlistTag[]
+
+  @@unique([userId, ticker])
+  @@index([userId])
+}
+
+model Tag {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name   String
+
+  watchlistTags WatchlistTag[]
+
+  @@unique([userId, name])
+}
+
+model WatchlistTag {
+  entryId String
+  tagId   String
+  entry   WatchlistEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  tag     Tag            @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([entryId, tagId])
+}
+
+model DcfOverride {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticker          String
+  growthRate1     Decimal?
+  growthRate2     Decimal?
+  discountRate    Decimal?
+  projectionYears Int?
+  notes           String?
+  updatedAt       DateTime @updatedAt
+
+  @@unique([userId, ticker])
+}
