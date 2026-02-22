@@ -10,27 +10,27 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 1 of 8 (Foundation)
-Plan: 4 of 7 in current phase
+Plan: 5 of 7 in current phase
 Status: In progress
-Last activity: 2026-02-22 — Plan 01-04 complete: Depot REST API (full CRUD with ownership enforcement and privacy-correct 404)
+Last activity: 2026-02-22 — Plan 01-05 complete: Login page and admin user creation (AUTH-01 through AUTH-04 satisfied)
 
-Progress: [██░░░░░░░░] 7%
+Progress: [███░░░░░░░] 9%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 4
-- Average duration: 7 min
-- Total execution time: 0.4 hours
+- Total plans completed: 5
+- Average duration: 6 min
+- Total execution time: 0.5 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 4/7 | 26 min | 7 min |
+| 01-foundation | 5/7 | 31 min | 6 min |
 
 **Recent Trend:**
-- Last 5 plans: 7 min, 9 min, 5 min, 5 min
+- Last 5 plans: 7 min, 9 min, 5 min, 5 min, 5 min
 - Trend: Baseline stable
 
 *Updated after each plan completion*
@@ -60,6 +60,8 @@ Recent decisions affecting current work:
 - [01-04]: Private depot non-owner access returns 404 not 403 — do not reveal depot existence (privacy-correct 404 pattern)
 - [01-04]: Write operations (PATCH, DELETE) use ownerId-only filter — isPublic status never grants write access
 - [01-04]: New depots default to isPublic=false regardless of request body — must explicitly PATCH to make public
+- [Phase 01-05]: Admin guard is dual-layer: layout.tsx blocks render for non-admins, adminCreateUser action re-checks role independently — defense in depth
+- [Phase 01-05]: Login: router.refresh() after router.push('/dashboard') ensures session cookie is reflected in RSC tree immediately
 
 ### Pending Todos
 
@@ -75,5 +77,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-22
-Stopped at: Completed 01-04-PLAN.md — Depot REST API (full CRUD with ownership enforcement and privacy-correct 404)
+Stopped at: Completed 01-05-PLAN.md — Login page and admin user creation (AUTH-01 through AUTH-04)
 Resume file: None
