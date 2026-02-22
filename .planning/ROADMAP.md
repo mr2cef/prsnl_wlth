@@ -125,7 +125,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 5/7 | In Progress|  |
+| 1. Foundation | 6/7 | In Progress|  |
 | 2. Stock Data Cache | 0/TBD | Not started | - |
 | 3. Transactions & P&L | 0/TBD | Not started | - |
 | 4. Holdings & KPI Display | 0/TBD | Not started | - |
