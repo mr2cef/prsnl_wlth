@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 1 of 8 (Foundation)
-Plan: 1 of 7 in current phase
+Plan: 2 of 7 in current phase
 Status: In progress
-Last activity: 2026-02-22 — Plan 01-01 complete: Next.js 16 scaffold + full Prisma schema
+Last activity: 2026-02-22 — Plan 01-02 complete: Better Auth setup + route protection proxy
 
-Progress: [█░░░░░░░░░] 2%
+Progress: [█░░░░░░░░░] 4%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1
-- Average duration: 7 min
-- Total execution time: 0.1 hours
+- Total plans completed: 2
+- Average duration: 8 min
+- Total execution time: 0.3 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 1/7 | 7 min | 7 min |
+| 01-foundation | 2/7 | 16 min | 8 min |
 
 **Recent Trend:**
-- Last 5 plans: 7 min
-- Trend: Baseline established
+- Last 5 plans: 7 min, 9 min
+- Trend: Baseline stable
 
 *Updated after each plan completion*
 
@@ -50,6 +50,10 @@ Recent decisions affecting current work:
 - [01-01]: 15 models total (Verification is a separate Better Auth model required by standard adapter)
 - [01-01]: shadcn/ui new-york style confirmed working with Tailwind v4 — no tailwind.config.js needed
 - [01-01]: Better-auth chosen over NextAuth.js v4 (confirmed stable at 1.4.18)
+- [01-02]: Prisma 7 client instantiation requires SqlDriverAdapterFactory adapter or accelerateUrl — used @prisma/adapter-better-sqlite3 for SQLite
+- [01-02]: better-sqlite3 native bindings must be compiled (node-gyp rebuild); pnpm blocks build scripts by default — add better-sqlite3 to onlyBuiltDependencies
+- [01-02]: Next.js 16 route protection uses src/proxy.ts with export named 'proxy' (not middleware.ts/middleware)
+- [01-02]: Prisma client import path is @/generated/prisma/client (not @prisma/client) — Prisma 7 custom output path
 
 ### Pending Todos
 
@@ -60,9 +64,10 @@ None yet.
 - [Phase 2]: Verify yfinance against target exchanges (Xetra, Euronext, TSX) from VPS IP before committing — scraper has broken twice in 2023-2024
 - [Phase 2]: Verify current FMP and Alpha Vantage free tier rate limits (figures in research are from 2024 and change frequently)
 - [Phase 1 resolved]: Tailwind v4 + shadcn/ui confirmed compatible at project start — new-york style works
+- [Phase 1 resolved]: better-sqlite3 native bindings needed — node-gyp available on this system; add to pnpm onlyBuiltDependencies for future installs
 
 ## Session Continuity
 
 Last session: 2026-02-22
-Stopped at: Completed 01-01-PLAN.md — Next.js scaffold + Prisma schema
+Stopped at: Completed 01-02-PLAN.md — Better Auth setup + proxy route protection
 Resume file: None
