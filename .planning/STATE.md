@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 1 of 8 (Foundation)
-Plan: 2 of 7 in current phase
+Plan: 3 of 7 in current phase
 Status: In progress
-Last activity: 2026-02-22 — Plan 01-02 complete: Better Auth setup + route protection proxy
+Last activity: 2026-02-22 — Plan 01-03 complete: Dark mode layout, AppShell, and route group structure
 
-Progress: [█░░░░░░░░░] 4%
+Progress: [█░░░░░░░░░] 5%
 
 ## Performance Metrics
 
@@ -27,10 +27,10 @@ Progress: [█░░░░░░░░░] 4%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 2/7 | 16 min | 8 min |
+| 01-foundation | 3/7 | 21 min | 7 min |
 
 **Recent Trend:**
-- Last 5 plans: 7 min, 9 min
+- Last 5 plans: 7 min, 9 min, 5 min
 - Trend: Baseline stable
 
 *Updated after each plan completion*
@@ -54,6 +54,9 @@ Recent decisions affecting current work:
 - [01-02]: better-sqlite3 native bindings must be compiled (node-gyp rebuild); pnpm blocks build scripts by default — add better-sqlite3 to onlyBuiltDependencies
 - [01-02]: Next.js 16 route protection uses src/proxy.ts with export named 'proxy' (not middleware.ts/middleware)
 - [01-02]: Prisma client import path is @/generated/prisma/client (not @prisma/client) — Prisma 7 custom output path
+- [01-03]: enableSystem=false enforces dark mode always, never follows OS preference per UI-01
+- [01-03]: Route group split: (app) = AppShell sidebar, (auth) = minimal centered layout — zero config for protected vs unprotected pages
+- [01-03]: suppressHydrationWarning on <html> required by next-themes to suppress server/client class mismatch warning
 
 ### Pending Todos
 
@@ -69,5 +72,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-22
-Stopped at: Completed 01-02-PLAN.md — Better Auth setup + proxy route protection
+Stopped at: Completed 01-03-PLAN.md — Dark mode layout, AppShell, and route group structure
 Resume file: None
