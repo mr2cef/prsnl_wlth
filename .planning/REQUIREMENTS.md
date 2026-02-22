@@ -1,0 +1,123 @@
+# Requirements: Depot Manager
+
+**Defined:** 2026-02-22
+**Core Value:** Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
+
+## v1 Requirements
+
+### Authentication
+
+- [ ] **AUTH-01**: User can register with email and password
+- [ ] **AUTH-02**: User can log in and out
+- [ ] **AUTH-03**: User session persists across browser refresh
+- [ ] **AUTH-04**: New users can only join via admin invite (no public signup)
+
+### Depot Management
+
+- [ ] **DEPOT-01**: User can create and delete named depots
+- [ ] **DEPOT-02**: Each depot can independently be set public or private
+- [ ] **DEPOT-03**: Public depots are visible read-only to other logged-in users
+- [ ] **DEPOT-04**: Private depots are completely invisible to other users
+
+### Transactions & Portfolio
+
+- [ ] **TXN-01**: User can log buy/sell transactions (ticker, date, quantity, price, currency)
+- [ ] **TXN-02**: App calculates current holdings, average cost basis, and P&L from the transaction log
+- [ ] **TXN-03**: User can view transaction history per depot
+
+### Stock Data
+
+- [ ] **STOCK-01**: App fetches delayed price and fundamental data from free APIs covering global exchanges
+- [ ] **STOCK-02**: Stock data is cached in DB with TTL to avoid API rate limit exhaustion
+- [ ] **STOCK-03**: App gracefully handles missing data for non-US stocks (N/A display, no crashes)
+
+### KPIs & Display
+
+- [ ] **KPI-01**: Each stock displays P/E, P/B, Dividend Yield, Debt/Equity, and EV/EBITDA
+- [ ] **KPI-02**: KPI fields degrade gracefully when API data is unavailable
+
+### DCF Calculator
+
+- [ ] **DCF-01**: DCF calculator auto-populates inputs from stock fundamental data
+- [ ] **DCF-02**: User can adjust DCF inputs (growth rate, discount rate, terminal growth rate, years)
+- [ ] **DCF-03**: User's DCF input overrides are saved per (user, ticker)
+- [ ] **DCF-04**: Calculator displays computed intrinsic value vs. current market price
+
+### Performance Graph
+
+- [ ] **GRAPH-01**: Each depot shows a graph of invested capital vs. current market value over time
+
+### Dividend Tracking
+
+- [ ] **DIV-01**: User can log historically received dividends per holding
+- [ ] **DIV-02**: App shows upcoming dividend calendar derived from current holdings and API data
+
+### Watchlist
+
+- [ ] **WATCH-01**: Each user has exactly one personal watchlist
+- [ ] **WATCH-02**: User can add/remove stocks to watchlist and apply tags (multiple tags per stock)
+- [ ] **WATCH-03**: Stocks can exist on watchlist and in a depot independently (no forced coupling)
+
+### UI/UX
+
+- [ ] **UI-01**: App uses dark mode by default with a clean card-based layout
+
+## v2 Requirements
+
+(None defined yet — post-v1.0 ideas to capture here as they emerge)
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Real-time price streaming | Delayed/daily refresh sufficient for value investing |
+| Mobile native app | Responsive web is sufficient |
+| Paid data sources | Only free-tier APIs (yfinance, Alpha Vantage, FMP free) |
+| Broker integration / automated trade import | Manual transaction entry only |
+| Social features (comments, likes, following) | Visibility is read-only, not social |
+| FIFO/LIFO tax-lot accounting | Average cost method sufficient; tax-lot complexity out of scope |
+| Multi-currency portfolio conversion | Display each position in its native currency; no forced conversion |
+| Public signup | Invite-only closed group; no open registration |
+
+## Traceability
+
+*Populated during roadmap creation.*
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| AUTH-01 | — | Pending |
+| AUTH-02 | — | Pending |
+| AUTH-03 | — | Pending |
+| AUTH-04 | — | Pending |
+| DEPOT-01 | — | Pending |
+| DEPOT-02 | — | Pending |
+| DEPOT-03 | — | Pending |
+| DEPOT-04 | — | Pending |
+| TXN-01 | — | Pending |
+| TXN-02 | — | Pending |
+| TXN-03 | — | Pending |
+| STOCK-01 | — | Pending |
+| STOCK-02 | — | Pending |
+| STOCK-03 | — | Pending |
+| KPI-01 | — | Pending |
+| KPI-02 | — | Pending |
+| DCF-01 | — | Pending |
+| DCF-02 | — | Pending |
+| DCF-03 | — | Pending |
+| DCF-04 | — | Pending |
+| GRAPH-01 | — | Pending |
+| DIV-01 | — | Pending |
+| DIV-02 | — | Pending |
+| WATCH-01 | — | Pending |
+| WATCH-02 | — | Pending |
+| WATCH-03 | — | Pending |
+| UI-01 | — | Pending |
+
+**Coverage:**
+- v1 requirements: 27 total
+- Mapped to phases: 0
+- Unmapped: 27 ⚠️
+
+---
+*Requirements defined: 2026-02-22*
+*Last updated: 2026-02-22 after initial definition*
