@@ -5,32 +5,32 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
-**Current focus:** Phase 1 — Foundation
+**Current focus:** Phase 2 — Stock Data Cache
 
 ## Current Position
 
-Phase: 1 of 8 (Foundation)
-Plan: 6 of 7 in current phase
-Status: In progress
-Last activity: 2026-02-22 — Plan 01-06 complete: Depot management UI (DEPOT-01 through DEPOT-04 and UI-01 satisfied)
+Phase: 1 of 8 (Foundation) — COMPLETE
+Plan: 7 of 7 in current phase — COMPLETE
+Status: Phase 1 complete, ready for Phase 2
+Last activity: 2026-02-22 — Plan 01-07 complete: Admin seed script created and all 23 Phase 1 verification checks confirmed passing in browser
 
-Progress: [████░░░░░░] 10%
+Progress: [████░░░░░░] 13%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6
+- Total plans completed: 7
 - Average duration: 6 min
-- Total execution time: 0.5 hours
+- Total execution time: ~0.6 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 6/7 | 35 min | 6 min |
+| 01-foundation | 7/7 | ~40 min | 6 min |
 
 **Recent Trend:**
-- Last 5 plans: 9 min, 5 min, 5 min, 5 min, 4 min
+- Last 5 plans: 9 min, 5 min, 5 min, 5 min, 5 min
 - Trend: Baseline stable
 
 *Updated after each plan completion*
@@ -65,6 +65,8 @@ Recent decisions affecting current work:
 - [01-06]: Server Components query Prisma directly (not own API) — avoids cookie forwarding complexity for Server Component data fetching
 - [01-06]: Switch component created manually using radix-ui umbrella package (pnpm unavailable in shell); matches existing project pattern
 - [01-06]: Settings page uses useEffect for data fetch — render-body setState calls are an anti-pattern causing issues in React Strict Mode
+- [01-07]: Seed scripts must use scrypt (not bcrypt) — Better Auth credential provider uses scrypt; bcrypt hash cannot be verified on login
+- [01-07]: Better Auth admin plugin requires banned/banReason/banExpires fields on User model — add to schema from the start in future projects
 
 ### Pending Todos
 
@@ -76,9 +78,10 @@ None yet.
 - [Phase 2]: Verify current FMP and Alpha Vantage free tier rate limits (figures in research are from 2024 and change frequently)
 - [Phase 1 resolved]: Tailwind v4 + shadcn/ui confirmed compatible at project start — new-york style works
 - [Phase 1 resolved]: better-sqlite3 native bindings needed — node-gyp available on this system; add to pnpm onlyBuiltDependencies for future installs
+- [Phase 1 resolved]: Better Auth admin plugin schema fields (banned, banReason, banExpires) — added via fix commit during 01-07
 
 ## Session Continuity
 
 Last session: 2026-02-22
-Stopped at: Completed 01-06-PLAN.md — Depot management UI (DEPOT-01 through DEPOT-04, UI-01)
+Stopped at: Completed 01-07-PLAN.md — Admin seed script and human verification (Phase 1 complete)
 Resume file: None

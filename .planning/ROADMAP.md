@@ -12,7 +12,7 @@ Eight phases deliver the complete Depot Manager for v1.0. The first three phases
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Foundation** - Auth, full DB schema with currency fields, depot management, Docker Compose infrastructure
+- [x] **Phase 1: Foundation** - Auth, full DB schema with currency fields, depot management, Docker Compose infrastructure
 - [ ] **Phase 2: Stock Data Cache** - yfinance integration, DB caching with TTL, nightly refresh job, graceful degradation
 - [ ] **Phase 3: Transactions & P&L** - Transaction log, P&L engine, holdings calculation, average cost basis
 - [ ] **Phase 4: Holdings & KPI Display** - First user-visible UI: holdings per depot, KPI cards with graceful N/A handling
@@ -38,11 +38,11 @@ Decimal phases appear between their surrounding integers in numeric order.
 Plans:
 - [x] 01-01-PLAN.md — Bootstrap Next.js 16 project and write complete Prisma schema (all phases)
 - [x] 01-02-PLAN.md — Better Auth setup: server, client, Prisma adapter, proxy route protection
-- [ ] 01-03-PLAN.md — Root layout with dark mode (next-themes) and app shell/auth layouts
-- [ ] 01-04-PLAN.md — Depot REST API: list, create, read, update, delete with visibility enforcement
-- [ ] 01-05-PLAN.md — Login page and admin user creation UI (invite-only flow)
-- [ ] 01-06-PLAN.md — Depot UI pages: list, create, detail, settings (rename, visibility, delete)
-- [ ] 01-07-PLAN.md — Admin seed script and human verification checkpoint
+- [x] 01-03-PLAN.md — Root layout with dark mode (next-themes) and app shell/auth layouts
+- [x] 01-04-PLAN.md — Depot REST API: list, create, read, update, delete with visibility enforcement
+- [x] 01-05-PLAN.md — Login page and admin user creation UI (invite-only flow)
+- [x] 01-06-PLAN.md — Depot UI pages: list, create, detail, settings (rename, visibility, delete)
+- [x] 01-07-PLAN.md — Admin seed script and human verification checkpoint
 
 ### Phase 2: Stock Data Cache
 **Goal**: The app reliably serves delayed price and fundamental data for global exchange stocks without hitting free API rate limits or crashing on missing data
@@ -125,7 +125,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 6/7 | In Progress|  |
+| 1. Foundation | 7/7 | Complete | 2026-02-22 |
 | 2. Stock Data Cache | 0/TBD | Not started | - |
 | 3. Transactions & P&L | 0/TBD | Not started | - |
 | 4. Holdings & KPI Display | 0/TBD | Not started | - |
