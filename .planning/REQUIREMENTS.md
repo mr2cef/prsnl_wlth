@@ -81,43 +81,41 @@
 
 ## Traceability
 
-*Populated during roadmap creation.*
-
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| AUTH-01 | — | Pending |
-| AUTH-02 | — | Pending |
-| AUTH-03 | — | Pending |
-| AUTH-04 | — | Pending |
-| DEPOT-01 | — | Pending |
-| DEPOT-02 | — | Pending |
-| DEPOT-03 | — | Pending |
-| DEPOT-04 | — | Pending |
-| TXN-01 | — | Pending |
-| TXN-02 | — | Pending |
-| TXN-03 | — | Pending |
-| STOCK-01 | — | Pending |
-| STOCK-02 | — | Pending |
-| STOCK-03 | — | Pending |
-| KPI-01 | — | Pending |
-| KPI-02 | — | Pending |
-| DCF-01 | — | Pending |
-| DCF-02 | — | Pending |
-| DCF-03 | — | Pending |
-| DCF-04 | — | Pending |
-| GRAPH-01 | — | Pending |
-| DIV-01 | — | Pending |
-| DIV-02 | — | Pending |
-| WATCH-01 | — | Pending |
-| WATCH-02 | — | Pending |
-| WATCH-03 | — | Pending |
-| UI-01 | — | Pending |
+| AUTH-01 | Phase 1 | Pending |
+| AUTH-02 | Phase 1 | Pending |
+| AUTH-03 | Phase 1 | Pending |
+| AUTH-04 | Phase 1 | Pending |
+| DEPOT-01 | Phase 1 | Pending |
+| DEPOT-02 | Phase 1 | Pending |
+| DEPOT-03 | Phase 1 | Pending |
+| DEPOT-04 | Phase 1 | Pending |
+| UI-01 | Phase 1 | Pending |
+| STOCK-01 | Phase 2 | Pending |
+| STOCK-02 | Phase 2 | Pending |
+| STOCK-03 | Phase 2 | Pending |
+| TXN-01 | Phase 3 | Pending |
+| TXN-02 | Phase 3 | Pending |
+| TXN-03 | Phase 3 | Pending |
+| KPI-01 | Phase 4 | Pending |
+| KPI-02 | Phase 4 | Pending |
+| DCF-01 | Phase 5 | Pending |
+| DCF-02 | Phase 5 | Pending |
+| DCF-03 | Phase 5 | Pending |
+| DCF-04 | Phase 5 | Pending |
+| GRAPH-01 | Phase 6 | Pending |
+| DIV-01 | Phase 7 | Pending |
+| DIV-02 | Phase 7 | Pending |
+| WATCH-01 | Phase 8 | Pending |
+| WATCH-02 | Phase 8 | Pending |
+| WATCH-03 | Phase 8 | Pending |
 
 **Coverage:**
 - v1 requirements: 27 total
-- Mapped to phases: 0
-- Unmapped: 27 ⚠️
+- Mapped to phases: 27
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-02-22*
-*Last updated: 2026-02-22 after initial definition*
+*Last updated: 2026-02-22 after roadmap creation — traceability populated*
