@@ -10,27 +10,27 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 1 of 8 (Foundation)
-Plan: 3 of 7 in current phase
+Plan: 4 of 7 in current phase
 Status: In progress
-Last activity: 2026-02-22 — Plan 01-03 complete: Dark mode layout, AppShell, and route group structure
+Last activity: 2026-02-22 — Plan 01-04 complete: Depot REST API (full CRUD with ownership enforcement and privacy-correct 404)
 
-Progress: [█░░░░░░░░░] 5%
+Progress: [██░░░░░░░░] 7%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
-- Average duration: 8 min
-- Total execution time: 0.3 hours
+- Total plans completed: 4
+- Average duration: 7 min
+- Total execution time: 0.4 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 3/7 | 21 min | 7 min |
+| 01-foundation | 4/7 | 26 min | 7 min |
 
 **Recent Trend:**
-- Last 5 plans: 7 min, 9 min, 5 min
+- Last 5 plans: 7 min, 9 min, 5 min, 5 min
 - Trend: Baseline stable
 
 *Updated after each plan completion*
@@ -57,6 +57,9 @@ Recent decisions affecting current work:
 - [01-03]: enableSystem=false enforces dark mode always, never follows OS preference per UI-01
 - [01-03]: Route group split: (app) = AppShell sidebar, (auth) = minimal centered layout — zero config for protected vs unprotected pages
 - [01-03]: suppressHydrationWarning on <html> required by next-themes to suppress server/client class mismatch warning
+- [01-04]: Private depot non-owner access returns 404 not 403 — do not reveal depot existence (privacy-correct 404 pattern)
+- [01-04]: Write operations (PATCH, DELETE) use ownerId-only filter — isPublic status never grants write access
+- [01-04]: New depots default to isPublic=false regardless of request body — must explicitly PATCH to make public
 
 ### Pending Todos
 
@@ -72,5 +75,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-22
-Stopped at: Completed 01-03-PLAN.md — Dark mode layout, AppShell, and route group structure
+Stopped at: Completed 01-04-PLAN.md — Depot REST API (full CRUD with ownership enforcement and privacy-correct 404)
 Resume file: None
