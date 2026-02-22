@@ -8,6 +8,22 @@ A self-hosted, dark-mode web application for a small group of friends to track t
 
 Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
 
+## Current Milestone: v1.0 Initial Build
+
+**Goal:** Build the complete Depot Manager — auth, multi-depot portfolio tracking, transaction history, performance graphs, watchlist, stock KPIs, DCF calculator, and dividend tracking.
+
+**Target features:**
+- User authentication and account management
+- Multi-depot portfolio creation with public/private visibility
+- Transaction logging with P&L and cost basis calculation
+- Performance graph (invested capital vs. current market value)
+- Watchlist with tagging support
+- Stock data from free APIs (global exchanges)
+- Value investor KPIs (P/E, P/B, Dividend Yield, Debt/Equity, EV/EBITDA)
+- DCF intrinsic value calculator (auto-populated + user-adjustable)
+- Dividend tracking (historical + upcoming)
+- Dark mode UI with card-based layout
+
 ## Requirements
 
 ### Validated
@@ -63,4 +79,4 @@ Value investors can see what their money is actually worth relative to what they
 | One watchlist per user | Watchlist is personal curation, not per-depot | — Pending |
 
 ---
-*Last updated: 2026-02-22 after initialization*
+*Last updated: 2026-02-22 after milestone v1.0 started*
