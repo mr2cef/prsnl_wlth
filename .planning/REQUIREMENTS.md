@@ -7,17 +7,17 @@
 
 ### Authentication
 
-- [ ] **AUTH-01**: User can register with email and password
-- [ ] **AUTH-02**: User can log in and out
-- [ ] **AUTH-03**: User session persists across browser refresh
-- [ ] **AUTH-04**: New users can only join via admin invite (no public signup)
+- [x] **AUTH-01**: User can register with email and password
+- [x] **AUTH-02**: User can log in and out
+- [x] **AUTH-03**: User session persists across browser refresh
+- [x] **AUTH-04**: New users can only join via admin invite (no public signup)
 
 ### Depot Management
 
-- [ ] **DEPOT-01**: User can create and delete named depots
-- [ ] **DEPOT-02**: Each depot can independently be set public or private
-- [ ] **DEPOT-03**: Public depots are visible read-only to other logged-in users
-- [ ] **DEPOT-04**: Private depots are completely invisible to other users
+- [x] **DEPOT-01**: User can create and delete named depots
+- [x] **DEPOT-02**: Each depot can independently be set public or private
+- [x] **DEPOT-03**: Public depots are visible read-only to other logged-in users
+- [x] **DEPOT-04**: Private depots are completely invisible to other users
 
 ### Transactions & Portfolio
 
@@ -60,7 +60,7 @@
 
 ### UI/UX
 
-- [ ] **UI-01**: App uses dark mode by default with a clean card-based layout
+- [x] **UI-01**: App uses dark mode by default with a clean card-based layout
 
 ## v2 Requirements
 
@@ -83,15 +83,15 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| AUTH-01 | Phase 1 | Pending |
-| AUTH-02 | Phase 1 | Pending |
-| AUTH-03 | Phase 1 | Pending |
-| AUTH-04 | Phase 1 | Pending |
-| DEPOT-01 | Phase 1 | Pending |
-| DEPOT-02 | Phase 1 | Pending |
-| DEPOT-03 | Phase 1 | Pending |
-| DEPOT-04 | Phase 1 | Pending |
-| UI-01 | Phase 1 | Pending |
+| AUTH-01 | Phase 1 | Complete |
+| AUTH-02 | Phase 1 | Complete |
+| AUTH-03 | Phase 1 | Complete |
+| AUTH-04 | Phase 1 | Complete |
+| DEPOT-01 | Phase 1 | Complete |
+| DEPOT-02 | Phase 1 | Complete |
+| DEPOT-03 | Phase 1 | Complete |
+| DEPOT-04 | Phase 1 | Complete |
+| UI-01 | Phase 1 | Complete |
 | STOCK-01 | Phase 2 | Pending |
 | STOCK-02 | Phase 2 | Pending |
 | STOCK-03 | Phase 2 | Pending |
