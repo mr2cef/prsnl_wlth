@@ -4,6 +4,8 @@
 
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { scryptAsync } from "@noble/hashes/scrypt";
+import { bytesToHex } from "@noble/hashes/utils";
 import * as dotenv from "dotenv";
 
 dotenv.config();
@@ -27,11 +29,15 @@ async function main() {
     return;
   }
 
-  // Better Auth admin createUser requires the auth server to be running
-  // For seeding, use direct database creation with bcrypt
-  // This is acceptable ONLY for the initial seed — never use in app code
-  const bcrypt = await import("bcryptjs");
-  const hashedPassword = await bcrypt.hash("admin1234", 12);
+  // Better Auth uses scrypt (same algo as better-auth/dist/crypto/password.mjs)
+  // Format: hexSalt:hexKey
+  const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+  const salt = bytesToHex(saltBytes);
+  const key = await scryptAsync("admin1234".normalize("NFKC"), salt, {
+    N: 16384, r: 16, p: 1, dkLen: 64,
+    maxmem: 128 * 16384 * 16 * 2,
+  });
+  const hashedPassword = `${salt}:${bytesToHex(key)}`;
 
   // Create user directly (Better Auth user table schema)
   const userId = crypto.randomUUID();
