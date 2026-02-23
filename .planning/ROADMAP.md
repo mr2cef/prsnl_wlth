@@ -76,7 +76,12 @@ Plans:
   2. A nightly background job refreshes cached prices and fundamentals without user interaction
   3. Repeated page loads within the cache TTL do not trigger new API calls
   4. When a stock has incomplete fundamental data (e.g., a Frankfurt-listed mid-cap), the app displays available fields and shows N/A for missing ones without crashing
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 02-01-PLAN.md — Provider abstraction layer: StockProvider interface + yahoo-finance2 + Finnhub fallback implementations
+- [ ] 02-02-PLAN.md — Cache layer + cache-first service with TTL logic (TDD)
+- [ ] 02-03-PLAN.md — Nightly refresh job, instrumentation.ts wiring, GET /api/stocks/[ticker] route + human verify
 
 ### Phase 3: Transactions & P&L
 **Goal**: Users can log buy and sell transactions and the app correctly calculates their current holdings, average cost basis, and P&L from the transaction log
