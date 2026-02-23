@@ -35,9 +35,9 @@
 
 ### Stock Data
 
-- [ ] **STOCK-01**: App fetches delayed price and fundamental data from free APIs covering global exchanges
+- [x] **STOCK-01**: App fetches delayed price and fundamental data from free APIs covering global exchanges
 - [ ] **STOCK-02**: Stock data is cached in DB with TTL to avoid API rate limit exhaustion
-- [ ] **STOCK-03**: App gracefully handles missing data for non-US stocks (N/A display, no crashes)
+- [x] **STOCK-03**: App gracefully handles missing data for non-US stocks (N/A display, no crashes)
 
 ### KPIs & Display
 
@@ -107,9 +107,9 @@
 | SHARE-04 | Phase 01.1 | Complete |
 | SHARE-05 | Phase 01.1 | Complete |
 | UI-02 | Phase 01.2 | Complete |
-| STOCK-01 | Phase 2 | Pending |
+| STOCK-01 | Phase 2 | Complete |
 | STOCK-02 | Phase 2 | Pending |
-| STOCK-03 | Phase 2 | Pending |
+| STOCK-03 | Phase 2 | Complete |
 | TXN-01 | Phase 3 | Pending |
 | TXN-02 | Phase 3 | Pending |
 | TXN-03 | Phase 3 | Pending |

@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 02 of 8+ (Stock Data Cache) — Phase 01.2 complete, advancing to next phase
-Plan: Phase 01.2 complete (2/2 plans done, human verification approved)
-Status: Phase 01.2 fully complete; next up Phase 2 — Stock Data Cache
-Last activity: 2026-02-23 — Plan 01.2-02 complete: human verified mobile layout at 375px
+Phase: 02 of 8+ (Stock Data Cache) — Plan 02-01 complete
+Plan: 02-01 complete (1/? plans done)
+Status: Phase 2 in progress — provider abstraction layer done; cache layer next
+Last activity: 2026-02-23 — Plan 02-01 complete: StockProvider interface + yahoo-finance2 v3 + Finnhub v2 providers
 
 Progress: [█████░░░░░] 17%
 
@@ -36,6 +36,7 @@ Progress: [█████░░░░░] 17%
 - Trend: Baseline stable
 
 *Updated after each plan completion*
+| Phase 02-stock-data-cache P01 | 7 | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,10 @@ Recent decisions affecting current work:
 - [Phase 01.2-01]: pb-16 md:pb-0 on main — bottom nav clearance pattern for fixed bottom bars on mobile
 - [Phase 01.2]: w-full added before max-w-lg on settings page — ensures explicit full-width on mobile viewports
 - [Phase 01.2]: p-4 md:p-6 responsive padding pattern established for all (app) page outer containers; space-y-4 md:space-y-6 for vertical spacing
+- [Phase 02-stock-data-cache]: yahoo-finance2 v3 uses class-based API (new YahooFinance()) not singleton import
+- [Phase 02-stock-data-cache]: FailedYahooValidationError caught by err.name check (not instanceof) — no ./lib/errors package export in v3
+- [Phase 02-stock-data-cache]: finnhub package has no TypeScript types — created local finnhub.d.ts declaration in src/lib/stock/
+- [Phase 02-stock-data-cache]: Finnhub DefaultApi v2.0.13 takes apiKey in constructor (new DefaultApi(apiKey)) — old authentications pattern is v1
 
 ### Roadmap Evolution
 
@@ -102,5 +107,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 01.2-02-PLAN.md — Phase 01.2 complete
+Stopped at: Completed 02-01-PLAN.md — StockProvider interface + providers complete
 Resume file: None
