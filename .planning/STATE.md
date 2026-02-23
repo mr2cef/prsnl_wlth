@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 01.2 of 8+ (Mobile-first layout and UX redesign) — IN PROGRESS (1/2 plans done)
-Plan: Plan 01.2-01 complete — AppShell dual-nav + MobileBottomNav
-Status: Phase 01.2 in progress; Plan 01 complete, Plan 02 (human verification) remaining
-Last activity: 2026-02-23 — Plan 01.2-01 complete: dual-nav AppShell with mobile bottom bar
+Phase: 01.2 of 8+ (Mobile-first layout and UX redesign) — AWAITING HUMAN VERIFY (2/2 plans done, checkpoint pending)
+Plan: Plan 01.2-02 Task 1 complete — awaiting human visual verification checkpoint
+Status: Phase 01.2 task work complete; human checkpoint required to close
+Last activity: 2026-02-23 — Plan 01.2-02 Task 1 complete: responsive padding on all (app) pages
 
 Progress: [█████░░░░░] 17%
 
@@ -29,7 +29,7 @@ Progress: [█████░░░░░] 17%
 |-------|-------|-------|----------|
 | 01-foundation | 7/7 | ~40 min | 6 min |
 | 01.1-private-depot-sharing | 3/3 | ~11 min | 4 min |
-| 01.2-mobile-first-layout | 1/2 | ~2 min | 2 min |
+| 01.2-mobile-first-layout | 2/2 | ~7 min | 4 min |
 
 **Recent Trend:**
 - Last 5 plans: 5 min, 5 min, 2 min, 2 min, 2 min
@@ -79,6 +79,8 @@ Recent decisions affecting current work:
 - [Phase 01.2-01]: CSS-only responsive nav (hidden md:flex / flex md:hidden) — no useMediaQuery, no hydration risk
 - [Phase 01.2-01]: h-[100dvh] instead of h-screen — iOS Safari browser chrome overlaps h-screen content
 - [Phase 01.2-01]: pb-16 md:pb-0 on main — bottom nav clearance pattern for fixed bottom bars on mobile
+- [Phase 01.2]: w-full added before max-w-lg on settings page — ensures explicit full-width on mobile viewports
+- [Phase 01.2]: p-4 md:p-6 responsive padding pattern established for all (app) page outer containers; space-y-4 md:space-y-6 for vertical spacing
 
 ### Roadmap Evolution
 
@@ -100,5 +102,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 01.2-01-PLAN.md — dual-nav AppShell with MobileBottomNav; Phase 01.2 Plan 01 done
+Stopped at: 01.2-02 checkpoint:human-verify — Task 1 complete (responsive padding), awaiting human visual verification
 Resume file: None
