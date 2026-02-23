@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 02 of 8+ (Stock Data Cache) — Plan 02-01 complete
-Plan: 02-01 complete (1/? plans done)
-Status: Phase 2 in progress — provider abstraction layer done; cache layer next
-Last activity: 2026-02-23 — Plan 02-01 complete: StockProvider interface + yahoo-finance2 v3 + Finnhub v2 providers
+Phase: 02 of 8+ (Stock Data Cache) — Plan 02-02 complete
+Plan: 02-02 complete (2/? plans done)
+Status: Phase 2 in progress — provider abstraction + cache layer done; nightly job next
+Last activity: 2026-02-23 — Plan 02-02 complete: DB cache helpers + cache-first service with vitest TDD
 
 Progress: [█████░░░░░] 17%
 
@@ -86,6 +86,10 @@ Recent decisions affecting current work:
 - [Phase 02-stock-data-cache]: FailedYahooValidationError caught by err.name check (not instanceof) — no ./lib/errors package export in v3
 - [Phase 02-stock-data-cache]: finnhub package has no TypeScript types — created local finnhub.d.ts declaration in src/lib/stock/
 - [Phase 02-stock-data-cache]: Finnhub DefaultApi v2.0.13 takes apiKey in constructor (new DefaultApi(apiKey)) — old authentications pattern is v1
+- [02-02]: PriceCache TTL uses date field (date-series); FundamentalsCache TTL uses fetchedAt field (single record) — asymmetry enforced in separate functions
+- [02-02]: FK upsert pattern: upsert Stock before PriceCache/FundamentalsCache to prevent FK violation
+- [02-02]: writePriceCache: close=quote.price, currency=quote.currency??'USD' (NOT NULL constraint requires fallback)
+- [02-02]: vitest include scoped to src/**/*.test.ts to exclude .claude/ tools test files
 
 ### Roadmap Evolution
 
@@ -107,5 +111,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 02-01-PLAN.md — StockProvider interface + providers complete
+Stopped at: Completed 02-02-PLAN.md — DB cache layer + cache-first service complete
 Resume file: None

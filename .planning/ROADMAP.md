@@ -156,7 +156,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 1. Foundation | 7/7 | Complete | 2026-02-22 |
 | 01.1. Private depot sharing | 3/3 | Complete    | 2026-02-23 |
 | 01.2. Mobile-first layout | 2/2 | Complete    | 2026-02-23 |
-| 2. Stock Data Cache | 1/3 | In Progress|  |
+| 2. Stock Data Cache | 2/3 | In Progress|  |
 | 3. Transactions & P&L | 0/TBD | Not started | - |
 | 4. Holdings & KPI Display | 0/TBD | Not started | - |
 | 5. DCF Calculator | 0/TBD | Not started | - |
