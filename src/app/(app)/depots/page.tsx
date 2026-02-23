@@ -80,29 +80,6 @@ export default async function DepotsPage() {
         </section>
       )}
 
-      {publicDepots.length > 0 && (
-        <section>
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
-            Public Depots
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {publicDepots.map((depot) => (
-              <DepotCard
-                key={depot.id}
-                id={depot.id}
-                name={depot.name}
-                description={depot.description}
-                isPublic={depot.isPublic}
-                currency={depot.currency}
-                ownerName={depot.owner.name}
-                isOwner={false}
-                transactionCount={depot._count.transactions}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
       {sharedDepots.length > 0 && (
         <section>
           <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
@@ -120,6 +97,29 @@ export default async function DepotsPage() {
                 ownerName={depot.owner.name}
                 isOwner={false}
                 isShared={true}
+                transactionCount={depot._count.transactions}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {publicDepots.length > 0 && (
+        <section>
+          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+            Public Depots
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {publicDepots.map((depot) => (
+              <DepotCard
+                key={depot.id}
+                id={depot.id}
+                name={depot.name}
+                description={depot.description}
+                isPublic={depot.isPublic}
+                currency={depot.currency}
+                ownerName={depot.owner.name}
+                isOwner={false}
                 transactionCount={depot._count.transactions}
               />
             ))}
