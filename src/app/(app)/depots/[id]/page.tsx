@@ -26,6 +26,7 @@ export default async function DepotPage({
       OR: [
         { ownerId: session.user.id },
         { isPublic: true },
+        { shares: { some: { userId: session.user.id } } }, // Shared private depots
       ],
     },
     include: {

@@ -7,6 +7,7 @@ const CreateDepotSchema = z.object({
   name: z.string().min(1, "Name is required").max(100, "Name too long"),
   description: z.string().max(500).optional(),
   currency: z.string().length(3).default("EUR"),
+  isPublic: z.boolean().default(false),
 });
 
 export async function GET(request: NextRequest) {
@@ -23,6 +24,11 @@ export async function GET(request: NextRequest) {
         {
           isPublic: true,
           NOT: { ownerId: session.user.id },       // Other users' public depots only
+        },
+        {
+          isPublic: false,
+          NOT: { ownerId: session.user.id },
+          shares: { some: { userId: session.user.id } }, // Shared private depots
         },
       ],
     },
@@ -63,7 +69,7 @@ export async function POST(request: NextRequest) {
       name: result.data.name,
       description: result.data.description,
       currency: result.data.currency,
-      isPublic: false,              // New depots are always private by default
+      isPublic: result.data.isPublic,
       ownerId: session.user.id,
     },
     include: {

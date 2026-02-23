@@ -26,6 +26,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       OR: [
         { ownerId: session.user.id }, // Owner sees their own (public or private)
         { isPublic: true },           // Others see public depots
+        { shares: { some: { userId: session.user.id } } }, // Shared private depots
       ],
     },
     include: {
