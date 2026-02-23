@@ -49,7 +49,7 @@ Plans:
 **Goal:** App navigation and page layout is fully usable on mobile viewports (375px+) using CSS-only responsive design with dual-nav pattern (desktop sidebar + mobile bottom nav + Sheet hamburger)
 **Depends on:** Phase 1
 **Requirements**: UI-02
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 
 Plans:
 - [ ] 01.2-01-PLAN.md — AppShell dual-nav redesign (desktop sidebar hidden on mobile, MobileBottomNav, Sheet hamburger)
@@ -150,7 +150,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 |-------|----------------|--------|-----------|
 | 1. Foundation | 7/7 | Complete | 2026-02-22 |
 | 01.1. Private depot sharing | 3/3 | Complete   | 2026-02-23 |
-| 01.2. Mobile-first layout | 1/2 | In Progress|  |
+| 01.2. Mobile-first layout | 2/2 | Complete   | 2026-02-23 |
 | 2. Stock Data Cache | 0/TBD | Not started | - |
 | 3. Transactions & P&L | 0/TBD | Not started | - |
 | 4. Holdings & KPI Display | 0/TBD | Not started | - |
