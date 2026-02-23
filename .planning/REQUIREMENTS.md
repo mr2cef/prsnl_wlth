@@ -24,7 +24,7 @@
 - [x] **SHARE-01**: Depot owner can share a private depot with specific existing users
 - [x] **SHARE-02**: Owner can grant read-only or read-write access level per share
 - [x] **SHARE-03**: Owner can view and remove existing shares from settings page
-- [ ] **SHARE-04**: Shared users see shared depots in their depot list under "Shared with me"
+- [x] **SHARE-04**: Shared users see shared depots in their depot list under "Shared with me"
 - [x] **SHARE-05**: Private depot returns 404 to non-owners with no valid share (maintains privacy)
 
 ### Transactions & Portfolio
@@ -103,7 +103,7 @@
 | SHARE-01 | Phase 01.1 | Complete |
 | SHARE-02 | Phase 01.1 | Complete |
 | SHARE-03 | Phase 01.1 | Complete |
-| SHARE-04 | Phase 01.1 | Pending |
+| SHARE-04 | Phase 01.1 | Complete |
 | SHARE-05 | Phase 01.1 | Complete |
 | STOCK-01 | Phase 2 | Pending |
 | STOCK-02 | Phase 2 | Pending |

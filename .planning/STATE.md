@@ -10,16 +10,16 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 01.1 of 8+ (Private Depot Sharing) — IN PROGRESS
-Plan: 1 of 3 in current phase — Plan 01 complete
-Status: Phase 01.1 active, plan 01 complete, ready for plan 02
-Last activity: 2026-02-23 — Plan 01.1-01 complete: DepotShare schema migration and 5 share API endpoints
+Plan: 2 of 3 in current phase — Plan 02 complete
+Status: Phase 01.1 active, plan 02 complete, ready for plan 03
+Last activity: 2026-02-23 — Plan 01.1-02 complete: depot visibility extended with shares OR condition, 3-section depots list UI
 
-Progress: [████░░░░░░] 14%
+Progress: [█████░░░░░] 17%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 7
+- Total plans completed: 8
 - Average duration: 6 min
 - Total execution time: ~0.6 hours
 
@@ -28,9 +28,10 @@ Progress: [████░░░░░░] 14%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-foundation | 7/7 | ~40 min | 6 min |
+| 01.1-private-depot-sharing | 2/3 | ~7 min | 3 min |
 
 **Recent Trend:**
-- Last 5 plans: 9 min, 5 min, 5 min, 5 min, 5 min
+- Last 5 plans: 5 min, 5 min, 5 min, 5 min, 2 min
 - Trend: Baseline stable
 
 *Updated after each plan completion*
@@ -70,6 +71,9 @@ Recent decisions affecting current work:
 - [01.1-01]: User search uses direct prisma.user.findMany (not auth.api.listUsers) — admin-only listUsers would block share invite UX for regular users
 - [01.1-01]: POST /shares uses upsert for idempotent share creation — updates accessLevel if share already exists, never returns conflict error
 - [01.1-01]: Exclude scripts/ from tsconfig.json — seed scripts run via tsx directly, not part of Next.js build (fixes @noble/hashes type error)
+- [01.1-02]: Depot visibility pattern: OR[ownerId, isPublic, shares.some.userId] — apply to all future depot queries that need share visibility
+- [01.1-02]: isShared prop defaults false in DepotCard — existing callers need no changes; only "Shared with me" section passes isShared=true
+- [01.1-02]: sharedDepots partitioned by !isPublic — public depots appear in Public section even if shared (public status takes precedence)
 
 ### Roadmap Evolution
 
@@ -91,5 +95,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 01.1-01-PLAN.md — DepotShare migration and share API routes
+Stopped at: Completed 01.1-02-PLAN.md — depot visibility extended with shares OR condition, 3-section depots list UI
 Resume file: None
