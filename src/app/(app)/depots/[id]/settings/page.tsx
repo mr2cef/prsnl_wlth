@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
+import { DepotShareManager } from "@/components/depot-share-manager";
 
 interface DepotSettings {
   id: string;
@@ -172,6 +173,19 @@ export default function DepotSettingsPage() {
               {isSaving ? "Saving..." : "Save Changes"}
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Sharing</CardTitle>
+          <CardDescription>
+            Grant specific users access to this private depot.
+            Depot settings and sharing can only be managed by the owner.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DepotShareManager depotId={depotId} isPublic={settings.isPublic} />
         </CardContent>
       </Card>
 
