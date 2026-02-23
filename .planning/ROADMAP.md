@@ -58,7 +58,7 @@ Plans:
 **Goal:** Depot owners can grant specific existing users read or write access to their private depots; shared users see shared depots in a dedicated section of their depot list
 **Depends on:** Phase 1
 **Requirements**: SHARE-01, SHARE-02, SHARE-03, SHARE-04, SHARE-05
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 - [ ] 01.1-01-PLAN.md — DepotShare schema migration and share management API routes (+ user search)
@@ -147,7 +147,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 7/7 | Complete | 2026-02-22 |
-| 01.1. Private depot sharing | 2/3 | In Progress|  |
+| 01.1. Private depot sharing | 3/3 | Complete   | 2026-02-23 |
 | 01.2. Mobile-first layout | 0/TBD | Not started | - |
 | 2. Stock Data Cache | 0/TBD | Not started | - |
 | 3. Transactions & P&L | 0/TBD | Not started | - |

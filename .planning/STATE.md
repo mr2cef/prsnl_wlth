@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 01.1 of 8+ (Private Depot Sharing) — IN PROGRESS
-Plan: 2 of 3 in current phase — Plan 02 complete
-Status: Phase 01.1 active, plan 02 complete, ready for plan 03
-Last activity: 2026-02-23 — Plan 01.1-02 complete: depot visibility extended with shares OR condition, 3-section depots list UI
+Phase: 01.1 of 8+ (Private Depot Sharing) — AWAITING HUMAN VERIFICATION
+Plan: 3 of 3 in current phase — Plan 03 technical tasks complete, pending checkpoint:human-verify
+Status: Phase 01.1 all technical plans complete; awaiting human browser verification (Task 3 checkpoint)
+Last activity: 2026-02-23 — Plan 01.1-03 complete: DepotShareManager component + settings page Sharing card
 
 Progress: [█████░░░░░] 17%
 
@@ -28,10 +28,10 @@ Progress: [█████░░░░░] 17%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-foundation | 7/7 | ~40 min | 6 min |
-| 01.1-private-depot-sharing | 2/3 | ~7 min | 3 min |
+| 01.1-private-depot-sharing | 3/3 | ~9 min | 3 min |
 
 **Recent Trend:**
-- Last 5 plans: 5 min, 5 min, 5 min, 5 min, 2 min
+- Last 5 plans: 5 min, 5 min, 5 min, 2 min, 2 min
 - Trend: Baseline stable
 
 *Updated after each plan completion*
@@ -74,6 +74,7 @@ Recent decisions affecting current work:
 - [01.1-02]: Depot visibility pattern: OR[ownerId, isPublic, shares.some.userId] — apply to all future depot queries that need share visibility
 - [01.1-02]: isShared prop defaults false in DepotCard — existing callers need no changes; only "Shared with me" section passes isShared=true
 - [01.1-02]: sharedDepots partitioned by !isPublic — public depots appear in Public section even if shared (public status takes precedence)
+- [Phase 01.1-03]: DepotShareManager exported as named export for explicit import clarity; isAdding tracks userId string for per-row disable state
 
 ### Roadmap Evolution
 
@@ -95,5 +96,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 01.1-02-PLAN.md — depot visibility extended with shares OR condition, 3-section depots list UI
+Stopped at: Checkpoint human-verify in 01.1-03-PLAN.md — DepotShareManager component + settings Sharing card complete, awaiting browser verification
 Resume file: None
