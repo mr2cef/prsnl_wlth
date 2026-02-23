@@ -69,6 +69,7 @@
 ### UI/UX
 
 - [x] **UI-01**: App uses dark mode by default with a clean card-based layout
+- [ ] **UI-02**: App navigation and page layout is fully usable on mobile viewports (375px+) with CSS-only responsive design (no JS media query logic)
 
 ## v2 Requirements
 
@@ -105,6 +106,7 @@
 | SHARE-03 | Phase 01.1 | Complete |
 | SHARE-04 | Phase 01.1 | Complete |
 | SHARE-05 | Phase 01.1 | Complete |
+| UI-02 | Phase 01.2 | Pending |
 | STOCK-01 | Phase 2 | Pending |
 | STOCK-02 | Phase 2 | Pending |
 | STOCK-03 | Phase 2 | Pending |
@@ -125,10 +127,10 @@
 | WATCH-03 | Phase 8 | Pending |
 
 **Coverage:**
-- v1 requirements: 32 total
-- Mapped to phases: 32
+- v1 requirements: 33 total
+- Mapped to phases: 33
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-02-22*
-*Last updated: 2026-02-22 after roadmap creation — traceability populated*
+*Last updated: 2026-02-23 — added UI-02 for Phase 01.2 mobile-first layout*
