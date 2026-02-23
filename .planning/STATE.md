@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 02 of 8+ (Stock Data Cache) — Plan 02-02 complete
-Plan: 02-02 complete (2/? plans done)
-Status: Phase 2 in progress — provider abstraction + cache layer done; nightly job next
-Last activity: 2026-02-23 — Plan 02-02 complete: DB cache helpers + cache-first service with vitest TDD
+Phase: 02 of 8+ (Stock Data Cache) — Plan 02-03 complete (Phase 2 complete)
+Plan: 02-03 complete (3/3 plans done)
+Status: Phase 2 complete — full stock data cache stack delivered and human-verified
+Last activity: 2026-02-23 — Plan 02-03 complete: nightly refresh job + GET /api/stocks/[ticker] + human verification approved
 
-Progress: [█████░░░░░] 17%
+Progress: [█████░░░░░] 20%
 
 ## Performance Metrics
 
@@ -37,6 +37,8 @@ Progress: [█████░░░░░] 17%
 
 *Updated after each plan completion*
 | Phase 02-stock-data-cache P01 | 7 | 3 tasks | 7 files |
+| Phase 02-stock-data-cache P02 | 29 | 4 tasks | 9 files |
+| Phase 02-stock-data-cache P03 | 35 | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -90,6 +92,10 @@ Recent decisions affecting current work:
 - [02-02]: FK upsert pattern: upsert Stock before PriceCache/FundamentalsCache to prevent FK violation
 - [02-02]: writePriceCache: close=quote.price, currency=quote.currency??'USD' (NOT NULL constraint requires fallback)
 - [02-02]: vitest include scoped to src/**/*.test.ts to exclude .claude/ tools test files
+- [02-03]: Croner protect:true prevents overlapping nightly runs; timezone:Europe/Berlin ensures post-market-close execution
+- [02-03]: jobStarted boolean guard in refresh-stock-cache.ts prevents double-registration under Next.js dev HMR
+- [02-03]: BigInt serialization fix — NextResponse.json() silently drops Prisma BigInt fields; use new Response(JSON.stringify(..., bigint-replacer)) for any route querying FundamentalsCache
+- [02-03]: Cache-first route returns 200 with null fields for unknown tickers (STOCK-03 graceful N/A) — no 404 for uncached tickers
 
 ### Roadmap Evolution
 
@@ -102,7 +108,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 2]: Verify yfinance against target exchanges (Xetra, Euronext, TSX) from VPS IP before committing — scraper has broken twice in 2023-2024
+- [Phase 2 resolved]: yahoo-finance2 confirmed working for Xetra (SAP.DE) and Euronext (AIR.PA) — human-verified 2026-02-23
 - [Phase 2]: Verify current FMP and Alpha Vantage free tier rate limits (figures in research are from 2024 and change frequently)
 - [Phase 1 resolved]: Tailwind v4 + shadcn/ui confirmed compatible at project start — new-york style works
 - [Phase 1 resolved]: better-sqlite3 native bindings needed — node-gyp available on this system; add to pnpm onlyBuiltDependencies for future installs
@@ -111,5 +117,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 02-02-PLAN.md — DB cache layer + cache-first service complete
+Stopped at: Completed 02-03-PLAN.md — Phase 2 complete: nightly refresh job + GET /api/stocks/[ticker] + human verification approved
 Resume file: None

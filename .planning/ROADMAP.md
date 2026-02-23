@@ -13,7 +13,7 @@ Eight phases deliver the complete Depot Manager for v1.0. The first three phases
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation** - Auth, full DB schema with currency fields, depot management, Docker Compose infrastructure
-- [ ] **Phase 2: Stock Data Cache** - yfinance integration, DB caching with TTL, nightly refresh job, graceful degradation
+- [x] **Phase 2: Stock Data Cache** - yfinance integration, DB caching with TTL, nightly refresh job, graceful degradation
 - [ ] **Phase 3: Transactions & P&L** - Transaction log, P&L engine, holdings calculation, average cost basis
 - [ ] **Phase 4: Holdings & KPI Display** - First user-visible UI: holdings per depot, KPI cards with graceful N/A handling
 - [ ] **Phase 5: DCF Calculator** - Auto-populated from stock data, user-adjustable inputs, saved overrides per user/ticker
@@ -79,9 +79,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 02-01-PLAN.md — Provider abstraction layer: StockProvider interface + yahoo-finance2 + Finnhub fallback implementations
-- [ ] 02-02-PLAN.md — Cache layer + cache-first service with TTL logic (TDD)
-- [ ] 02-03-PLAN.md — Nightly refresh job, instrumentation.ts wiring, GET /api/stocks/[ticker] route + human verify
+- [x] 02-01-PLAN.md — Provider abstraction layer: StockProvider interface + yahoo-finance2 + Finnhub fallback implementations
+- [x] 02-02-PLAN.md — Cache layer + cache-first service with TTL logic (TDD)
+- [x] 02-03-PLAN.md — Nightly refresh job, instrumentation.ts wiring, GET /api/stocks/[ticker] route + human verify
 
 ### Phase 3: Transactions & P&L
 **Goal**: Users can log buy and sell transactions and the app correctly calculates their current holdings, average cost basis, and P&L from the transaction log
@@ -156,7 +156,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 1. Foundation | 7/7 | Complete | 2026-02-22 |
 | 01.1. Private depot sharing | 3/3 | Complete    | 2026-02-23 |
 | 01.2. Mobile-first layout | 2/2 | Complete    | 2026-02-23 |
-| 2. Stock Data Cache | 2/3 | In Progress|  |
+| 2. Stock Data Cache | 3/3 | Complete | 2026-02-23 |
 | 3. Transactions & P&L | 0/TBD | Not started | - |
 | 4. Holdings & KPI Display | 0/TBD | Not started | - |
 | 5. DCF Calculator | 0/TBD | Not started | - |
