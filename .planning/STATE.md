@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 1 of 8 (Foundation) — COMPLETE
-Plan: 7 of 7 in current phase — COMPLETE
-Status: Phase 1 complete, ready for Phase 2
-Last activity: 2026-02-22 — Plan 01-07 complete: Admin seed script created and all 23 Phase 1 verification checks confirmed passing in browser
+Phase: 01.1 of 8+ (Private Depot Sharing) — IN PROGRESS
+Plan: 1 of 3 in current phase — Plan 01 complete
+Status: Phase 01.1 active, plan 01 complete, ready for plan 02
+Last activity: 2026-02-23 — Plan 01.1-01 complete: DepotShare schema migration and 5 share API endpoints
 
-Progress: [████░░░░░░] 13%
+Progress: [████░░░░░░] 14%
 
 ## Performance Metrics
 
@@ -67,6 +67,14 @@ Recent decisions affecting current work:
 - [01-06]: Settings page uses useEffect for data fetch — render-body setState calls are an anti-pattern causing issues in React Strict Mode
 - [01-07]: Seed scripts must use scrypt (not bcrypt) — Better Auth credential provider uses scrypt; bcrypt hash cannot be verified on login
 - [01-07]: Better Auth admin plugin requires banned/banReason/banExpires fields on User model — add to schema from the start in future projects
+- [01.1-01]: User search uses direct prisma.user.findMany (not auth.api.listUsers) — admin-only listUsers would block share invite UX for regular users
+- [01.1-01]: POST /shares uses upsert for idempotent share creation — updates accessLevel if share already exists, never returns conflict error
+- [01.1-01]: Exclude scripts/ from tsconfig.json — seed scripts run via tsx directly, not part of Next.js build (fixes @noble/hashes type error)
+
+### Roadmap Evolution
+
+- Phase 01.1 inserted after Phase 1: Private depot sharing with invited users (URGENT)
+- Phase 01.2 inserted after Phase 1: Mobile-first layout and UX redesign (URGENT)
 
 ### Pending Todos
 
@@ -82,6 +90,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-22
-Stopped at: Completed 01-07-PLAN.md — Admin seed script and human verification (Phase 1 complete)
+Last session: 2026-02-23
+Stopped at: Completed 01.1-01-PLAN.md — DepotShare migration and share API routes
 Resume file: None
