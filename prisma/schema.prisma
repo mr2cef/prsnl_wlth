@@ -27,6 +27,7 @@ model User {
   watchlistEntries WatchlistEntry[]
   tags             Tag[]
   dcfOverrides     DcfOverride[]
+  depotShares      DepotShare[]
 
   // Better Auth relations
   sessions         Session[]
@@ -94,8 +95,23 @@ model Depot {
 
   transactions Transaction[]
   snapshots    DepotSnapshot[]
+  shares       DepotShare[]
 
   @@index([ownerId])
+}
+
+model DepotShare {
+  id          String   @id @default(cuid())
+  depotId     String
+  depot       Depot    @relation(fields: [depotId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessLevel String   @default("read")  // "read" | "write"
+  createdAt   DateTime @default(now())
+
+  @@unique([depotId, userId])
+  @@index([depotId])
+  @@index([userId])
 }
 
 model Stock {

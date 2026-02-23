@@ -19,6 +19,14 @@
 - [x] **DEPOT-03**: Public depots are visible read-only to other logged-in users
 - [x] **DEPOT-04**: Private depots are completely invisible to other users
 
+### Depot Sharing
+
+- [ ] **SHARE-01**: Depot owner can share a private depot with specific existing users
+- [ ] **SHARE-02**: Owner can grant read-only or read-write access level per share
+- [ ] **SHARE-03**: Owner can view and remove existing shares from settings page
+- [ ] **SHARE-04**: Shared users see shared depots in their depot list under "Shared with me"
+- [ ] **SHARE-05**: Private depot returns 404 to non-owners with no valid share (maintains privacy)
+
 ### Transactions & Portfolio
 
 - [ ] **TXN-01**: User can log buy/sell transactions (ticker, date, quantity, price, currency)
@@ -92,6 +100,11 @@
 | DEPOT-03 | Phase 1 | Complete |
 | DEPOT-04 | Phase 1 | Complete |
 | UI-01 | Phase 1 | Complete |
+| SHARE-01 | Phase 01.1 | Pending |
+| SHARE-02 | Phase 01.1 | Pending |
+| SHARE-03 | Phase 01.1 | Pending |
+| SHARE-04 | Phase 01.1 | Pending |
+| SHARE-05 | Phase 01.1 | Pending |
 | STOCK-01 | Phase 2 | Pending |
 | STOCK-02 | Phase 2 | Pending |
 | STOCK-03 | Phase 2 | Pending |
@@ -112,8 +125,8 @@
 | WATCH-03 | Phase 8 | Pending |
 
 **Coverage:**
-- v1 requirements: 27 total
-- Mapped to phases: 27
+- v1 requirements: 32 total
+- Mapped to phases: 32
 - Unmapped: 0
 
 ---
