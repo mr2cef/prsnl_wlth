@@ -18,7 +18,15 @@ export default async function DepotsPage() {
     where: {
       OR: [
         { ownerId: session.user.id },
-        { isPublic: true, NOT: { ownerId: session.user.id } },
+        {
+          isPublic: true,
+          NOT: { ownerId: session.user.id },
+        },
+        {
+          isPublic: false,
+          NOT: { ownerId: session.user.id },
+          shares: { some: { userId: session.user.id } },
+        },
       ],
     },
     orderBy: { createdAt: "desc" },
@@ -29,7 +37,8 @@ export default async function DepotsPage() {
   });
 
   const myDepots = depots.filter((d) => d.ownerId === session.user.id);
-  const publicDepots = depots.filter((d) => d.ownerId !== session.user.id);
+  const publicDepots = depots.filter((d) => d.ownerId !== session.user.id && d.isPublic);
+  const sharedDepots = depots.filter((d) => d.ownerId !== session.user.id && !d.isPublic);
 
   return (
     <div className="p-6 space-y-6">
@@ -37,7 +46,7 @@ export default async function DepotsPage() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Depots</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Your portfolios and public depots from other users
+            Your portfolios, public depots, and depots shared with you
           </p>
         </div>
         <Button asChild>
@@ -94,7 +103,31 @@ export default async function DepotsPage() {
         </section>
       )}
 
-      {myDepots.length === 0 && publicDepots.length === 0 && (
+      {sharedDepots.length > 0 && (
+        <section>
+          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+            Shared with me
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {sharedDepots.map((depot) => (
+              <DepotCard
+                key={depot.id}
+                id={depot.id}
+                name={depot.name}
+                description={depot.description}
+                isPublic={depot.isPublic}
+                currency={depot.currency}
+                ownerName={depot.owner.name}
+                isOwner={false}
+                isShared={true}
+                transactionCount={depot._count.transactions}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {myDepots.length === 0 && publicDepots.length === 0 && sharedDepots.length === 0 && (
         <div className="text-center py-16">
           <p className="text-muted-foreground">No depots yet.</p>
           <Button asChild className="mt-4">

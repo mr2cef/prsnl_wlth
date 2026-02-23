@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Globe, Lock } from "lucide-react";
+import { Globe, Lock, Users } from "lucide-react";
 
 interface DepotCardProps {
   id: string;
@@ -11,6 +11,7 @@ interface DepotCardProps {
   currency: string;
   ownerName?: string | null;
   isOwner: boolean;
+  isShared?: boolean;
   transactionCount?: number;
 }
 
@@ -22,6 +23,7 @@ export function DepotCard({
   currency,
   ownerName,
   isOwner,
+  isShared = false,
   transactionCount = 0,
 }: DepotCardProps) {
   return (
@@ -36,6 +38,8 @@ export function DepotCard({
             >
               {isPublic ? (
                 <><Globe className="h-3 w-3" /> Public</>
+              ) : isShared ? (
+                <><Users className="h-3 w-3" /> Shared</>
               ) : (
                 <><Lock className="h-3 w-3" /> Private</>
               )}
