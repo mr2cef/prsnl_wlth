@@ -44,6 +44,27 @@ Plans:
 - [x] 01-06-PLAN.md — Depot UI pages: list, create, detail, settings (rename, visibility, delete)
 - [x] 01-07-PLAN.md — Admin seed script and human verification checkpoint
 
+### Phase 01.2: Mobile-first layout and UX redesign (INSERTED)
+
+**Goal:** [Urgent work - to be planned]
+**Depends on:** Phase 1
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 01.2 to break down)
+
+### Phase 01.1: Private depot sharing with invited users (INSERTED)
+
+**Goal:** Depot owners can grant specific existing users read or write access to their private depots; shared users see shared depots in a dedicated section of their depot list
+**Depends on:** Phase 1
+**Requirements**: SHARE-01, SHARE-02, SHARE-03, SHARE-04, SHARE-05
+**Plans:** 3 plans
+
+Plans:
+- [ ] 01.1-01-PLAN.md — DepotShare schema migration and share management API routes (+ user search)
+- [ ] 01.1-02-PLAN.md — Extend access checks in all 4 query sites and add "Shared with me" depot list section
+- [ ] 01.1-03-PLAN.md — DepotShareManager UI component and settings page integration + human verify
+
 ### Phase 2: Stock Data Cache
 **Goal**: The app reliably serves delayed price and fundamental data for global exchange stocks without hitting free API rate limits or crashing on missing data
 **Depends on**: Phase 1
@@ -126,6 +147,8 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 7/7 | Complete | 2026-02-22 |
+| 01.1. Private depot sharing | 0/3 | Not started | - |
+| 01.2. Mobile-first layout | 0/TBD | Not started | - |
 | 2. Stock Data Cache | 0/TBD | Not started | - |
 | 3. Transactions & P&L | 0/TBD | Not started | - |
 | 4. Holdings & KPI Display | 0/TBD | Not started | - |
