@@ -30,7 +30,7 @@
 ### Transactions & Portfolio
 
 - [ ] **TXN-01**: User can log buy/sell transactions (ticker, date, quantity, price, currency)
-- [ ] **TXN-02**: App calculates current holdings, average cost basis, and P&L from the transaction log
+- [x] **TXN-02**: App calculates current holdings, average cost basis, and P&L from the transaction log
 - [ ] **TXN-03**: User can view transaction history per depot
 
 ### Stock Data
@@ -111,7 +111,7 @@
 | STOCK-02 | Phase 2 | Complete |
 | STOCK-03 | Phase 2 | Complete |
 | TXN-01 | Phase 3 | Pending |
-| TXN-02 | Phase 3 | Pending |
+| TXN-02 | Phase 3 | Complete |
 | TXN-03 | Phase 3 | Pending |
 | KPI-01 | Phase 4 | Pending |
 | KPI-02 | Phase 4 | Pending |
