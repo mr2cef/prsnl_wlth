@@ -42,7 +42,7 @@ export default async function DepotPage({
   const isOwner = depot.ownerId === session.user.id;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 md:p-6 space-y-4 md:space-y-6">
       <div className="flex items-start justify-between">
         <div>
           <div className="flex items-center gap-3">

@@ -104,13 +104,13 @@ export default function DepotSettingsPage() {
 
   if (isLoading) {
     return (
-      <div className="p-6 text-muted-foreground">Loading settings...</div>
+      <div className="p-4 md:p-6 text-muted-foreground">Loading settings...</div>
     );
   }
 
   if (!settings) {
     return (
-      <div className="p-6">
+      <div className="p-4 md:p-6">
         <p className="text-destructive">{error ?? "Depot not found"}</p>
         <Button className="mt-4" variant="outline" onClick={() => router.back()}>
           Go Back
@@ -120,7 +120,7 @@ export default function DepotSettingsPage() {
   }
 
   return (
-    <div className="p-6 space-y-6 max-w-lg">
+    <div className="p-4 md:p-6 space-y-4 md:space-y-6 w-full max-w-lg">
       <div>
         <h1 className="text-2xl font-bold text-foreground">Depot Settings</h1>
         <p className="text-muted-foreground text-sm mt-1">{settings.name}</p>

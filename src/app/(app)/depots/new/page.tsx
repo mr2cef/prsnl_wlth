@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function NewDepotPage() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isPublic, setIsPublic] = useState(true);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,6 +29,7 @@ export default function NewDepotPage() {
         name: formData.get("name"),
         description: formData.get("description") || undefined,
         currency: formData.get("currency") || "EUR",
+        isPublic,
       }),
     });
 
@@ -42,12 +45,12 @@ export default function NewDepotPage() {
   }
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6">
       <Card className="max-w-lg">
         <CardHeader>
           <CardTitle>New Depot</CardTitle>
           <CardDescription>
-            Create a new portfolio. It will be private by default — you can make it public in settings.
+            Create a new portfolio depot.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -68,6 +71,15 @@ export default function NewDepotPage() {
             <div className="space-y-2">
               <Label htmlFor="currency">Base Currency</Label>
               <Input id="currency" name="currency" placeholder="EUR" defaultValue="EUR" maxLength={3} className="w-24" disabled={isLoading} />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border p-4">
+              <div className="space-y-0.5">
+                <Label htmlFor="isPublic">Public depot</Label>
+                <p className="text-sm text-muted-foreground">
+                  {isPublic ? "Visible read-only to other users" : "Only visible to you"}
+                </p>
+              </div>
+              <Switch id="isPublic" checked={isPublic} onCheckedChange={setIsPublic} disabled={isLoading} />
             </div>
             <div className="flex gap-3">
               <Button type="submit" disabled={isLoading}>
