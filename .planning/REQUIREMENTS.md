@@ -69,7 +69,7 @@
 ### UI/UX
 
 - [x] **UI-01**: App uses dark mode by default with a clean card-based layout
-- [ ] **UI-02**: App navigation and page layout is fully usable on mobile viewports (375px+) with CSS-only responsive design (no JS media query logic)
+- [x] **UI-02**: App navigation and page layout is fully usable on mobile viewports (375px+) with CSS-only responsive design (no JS media query logic)
 
 ## v2 Requirements
 
@@ -106,7 +106,7 @@
 | SHARE-03 | Phase 01.1 | Complete |
 | SHARE-04 | Phase 01.1 | Complete |
 | SHARE-05 | Phase 01.1 | Complete |
-| UI-02 | Phase 01.2 | Pending |
+| UI-02 | Phase 01.2 | Complete |
 | STOCK-01 | Phase 2 | Pending |
 | STOCK-02 | Phase 2 | Pending |
 | STOCK-03 | Phase 2 | Pending |

@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 01.2 of 8+ (Mobile-first layout and UX redesign) — READY TO START
-Plan: Phase 01.1 complete (3/3 plans) — starting Phase 01.2
-Status: Phase 01.1 fully complete and human-verified; Phase 01.2 next
-Last activity: 2026-02-23 — Plan 01.1-03 complete: human verification approved, Phase 01.1 done
+Phase: 01.2 of 8+ (Mobile-first layout and UX redesign) — IN PROGRESS (1/2 plans done)
+Plan: Plan 01.2-01 complete — AppShell dual-nav + MobileBottomNav
+Status: Phase 01.2 in progress; Plan 01 complete, Plan 02 (human verification) remaining
+Last activity: 2026-02-23 — Plan 01.2-01 complete: dual-nav AppShell with mobile bottom bar
 
 Progress: [█████░░░░░] 17%
 
@@ -29,9 +29,10 @@ Progress: [█████░░░░░] 17%
 |-------|-------|-------|----------|
 | 01-foundation | 7/7 | ~40 min | 6 min |
 | 01.1-private-depot-sharing | 3/3 | ~11 min | 4 min |
+| 01.2-mobile-first-layout | 1/2 | ~2 min | 2 min |
 
 **Recent Trend:**
-- Last 5 plans: 5 min, 5 min, 5 min, 2 min, 2 min
+- Last 5 plans: 5 min, 5 min, 2 min, 2 min, 2 min
 - Trend: Baseline stable
 
 *Updated after each plan completion*
@@ -75,6 +76,9 @@ Recent decisions affecting current work:
 - [01.1-02]: isShared prop defaults false in DepotCard — existing callers need no changes; only "Shared with me" section passes isShared=true
 - [01.1-02]: sharedDepots partitioned by !isPublic — public depots appear in Public section even if shared (public status takes precedence)
 - [Phase 01.1-03]: DepotShareManager exported as named export for explicit import clarity; isAdding tracks userId string for per-row disable state
+- [Phase 01.2-01]: CSS-only responsive nav (hidden md:flex / flex md:hidden) — no useMediaQuery, no hydration risk
+- [Phase 01.2-01]: h-[100dvh] instead of h-screen — iOS Safari browser chrome overlaps h-screen content
+- [Phase 01.2-01]: pb-16 md:pb-0 on main — bottom nav clearance pattern for fixed bottom bars on mobile
 
 ### Roadmap Evolution
 
@@ -96,5 +100,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 01.1-03-PLAN.md — Phase 01.1 complete, all 3 plans human-verified
+Stopped at: Completed 01.2-01-PLAN.md — dual-nav AppShell with MobileBottomNav; Phase 01.2 Plan 01 done
 Resume file: None
