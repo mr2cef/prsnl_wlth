@@ -91,7 +91,12 @@ Plans:
   1. User can log a buy or sell transaction with ticker, date, quantity, price, and currency for any depot they own
   2. After logging transactions, the app displays current holdings per depot with correct quantity, average cost basis, and unrealized P&L derived by replaying the transaction log
   3. User can view the full transaction history for a depot in chronological order
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 03-01-PLAN.md — WACB holdings engine: pure computeHoldings() function with TDD (weighted average cost basis)
+- [ ] 03-02-PLAN.md — Transaction API routes (GET list + POST create) + shadcn table/select install
+- [ ] 03-03-PLAN.md — Depot page rebuild: live holdings + transaction history + add-transaction dialog + human verify
 
 ### Phase 4: Holdings & KPI Display
 **Goal**: Users see their depot holdings in a complete dark-mode UI with value investor KPIs displayed per stock
@@ -157,7 +162,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 01.1. Private depot sharing | 3/3 | Complete    | 2026-02-23 |
 | 01.2. Mobile-first layout | 2/2 | Complete    | 2026-02-23 |
 | 2. Stock Data Cache | 3/3 | Complete | 2026-02-23 |
-| 3. Transactions & P&L | 0/TBD | Not started | - |
+| 3. Transactions & P&L | 0/3 | Planned | - |
 | 4. Holdings & KPI Display | 0/TBD | Not started | - |
 | 5. DCF Calculator | 0/TBD | Not started | - |
 | 6. Performance Graph | 0/TBD | Not started | - |
