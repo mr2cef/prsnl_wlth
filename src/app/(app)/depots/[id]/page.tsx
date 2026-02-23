@@ -5,8 +5,13 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Settings, Globe, Lock } from "lucide-react";
+import { computeHoldings } from "@/lib/holdings";
+import { getCachedQuote } from "@/lib/stock/service";
+import { Prisma } from "@/generated/prisma/client";
+import { HoldingsTable } from "@/components/holdings-table";
+import { TransactionHistory } from "@/components/transaction-history";
+import { AddTransactionDialog } from "@/components/add-transaction-dialog";
 
 export default async function DepotPage({
   params,
@@ -41,6 +46,65 @@ export default async function DepotPage({
 
   const isOwner = depot.ownerId === session.user.id;
 
+  // Fetch transactions sorted ASC (required for correct WACB replay order)
+  const transactions = await prisma.transaction.findMany({
+    where: { depotId: id },
+    orderBy: { date: "asc" },
+  });
+
+  // Compute holdings via WACB replay (pure function, no I/O)
+  const holdingsMap = computeHoldings(transactions);
+  const tickers = Array.from(holdingsMap.keys());
+
+  // Fetch current quotes in parallel for all held tickers
+  const quotes = await Promise.all(tickers.map((t) => getCachedQuote(t)));
+  const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
+
+  // Serialize holdings for RSC boundary — Decimal objects cannot cross RSC boundary
+  const holdingsDisplay = Array.from(holdingsMap.values()).map((h) => {
+    const quote = quoteMap.get(h.ticker);
+    const currentPriceDecimal =
+      quote?.price != null ? new Prisma.Decimal(quote.price) : null;
+    const unrealizedPnl =
+      currentPriceDecimal && !h.avgCost.isZero()
+        ? currentPriceDecimal.minus(h.avgCost).times(h.quantity)
+        : null;
+    const unrealizedPnlPct =
+      unrealizedPnl && !h.totalCost.isZero()
+        ? unrealizedPnl.dividedBy(h.totalCost).times(100)
+        : null;
+    return {
+      ticker: h.ticker,
+      quantity: h.quantity.toFixed(6),
+      avgCost: h.avgCost.toFixed(4),
+      totalCost: h.totalCost.toFixed(2),
+      currentPrice: currentPriceDecimal?.toFixed(4) ?? null,
+      unrealizedPnl: unrealizedPnl?.toFixed(2) ?? null,
+      unrealizedPnlPct: unrealizedPnlPct?.toFixed(2) ?? null,
+      currency: quote?.currency ?? "N/A",
+    };
+  });
+
+  // Serialize transaction rows for RSC boundary
+  const transactionRows = transactions.map((t) => ({
+    id: t.id,
+    ticker: t.ticker,
+    type: t.type,
+    date: t.date.toISOString(),
+    quantity: t.quantity.toString(),
+    price: t.price.toString(),
+    fees: t.fees.toString(),
+    currency: t.currency,
+    notes: t.notes,
+  }));
+
+  // Write access check: owner already known; also check for write-share
+  const writeShare = await prisma.depotShare.findFirst({
+    where: { depotId: id, userId: session.user.id, accessLevel: "write" },
+    select: { id: true },
+  });
+  const canWriteShare = writeShare !== null;
+
   return (
     <div className="p-4 md:p-6 space-y-4 md:space-y-6">
       <div className="flex items-start justify-between">
@@ -52,14 +116,20 @@ export default async function DepotPage({
               className="flex items-center gap-1"
             >
               {depot.isPublic ? (
-                <><Globe className="h-3 w-3" /> Public</>
+                <>
+                  <Globe className="h-3 w-3" /> Public
+                </>
               ) : (
-                <><Lock className="h-3 w-3" /> Private</>
+                <>
+                  <Lock className="h-3 w-3" /> Private
+                </>
               )}
             </Badge>
           </div>
           {!isOwner && depot.owner.name && (
-            <p className="text-sm text-muted-foreground mt-1">by {depot.owner.name}</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              by {depot.owner.name}
+            </p>
           )}
           {depot.description && (
             <p className="text-muted-foreground mt-2">{depot.description}</p>
@@ -76,17 +146,24 @@ export default async function DepotPage({
         )}
       </div>
 
-      {/* Holdings placeholder — Phase 3 fills this in */}
-      <Card>
-        <CardContent className="py-12 text-center">
-          <p className="text-muted-foreground">
-            Holdings and transactions will appear here in a later phase.
-          </p>
-          <p className="text-xs text-muted-foreground mt-2">
-            {depot._count.transactions} transaction{depot._count.transactions !== 1 ? "s" : ""}
-          </p>
-        </CardContent>
-      </Card>
+      {/* Holdings section */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-foreground">Holdings</h2>
+          {(isOwner || canWriteShare) && (
+            <AddTransactionDialog depotId={id} />
+          )}
+        </div>
+        <HoldingsTable holdings={holdingsDisplay} />
+      </div>
+
+      {/* Transaction history section */}
+      <div className="space-y-2">
+        <h2 className="text-lg font-semibold text-foreground">
+          Transaction History
+        </h2>
+        <TransactionHistory transactions={transactionRows} />
+      </div>
     </div>
   );
 }
