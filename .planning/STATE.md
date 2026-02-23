@@ -9,19 +9,19 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 03 of 8+ (Transactions & P&L) — Plan 03-01 complete (1/3 plans done)
-Plan: 03-01 complete
-Status: Phase 3 in progress — WACB engine (computeHoldings) complete with TDD
-Last activity: 2026-02-23 — Plan 03-01 complete: WACB computeHoldings pure function + 8-case test suite
+Phase: 03 of 8+ (Transactions & P&L) — Plan 03-02 complete (2/3 plans done)
+Plan: 03-02 complete
+Status: Phase 3 in progress — transaction API endpoints (GET+POST) + shadcn/ui table/select components
+Last activity: 2026-02-23 — Plan 03-02 complete: GET+POST /api/depots/[id]/transactions + Table+Select components
 
-Progress: [██████░░░░] 25%
+Progress: [██████░░░░] 28%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 9
+- Total plans completed: 10
 - Average duration: ~5 min
-- Total execution time: ~0.7 hours
+- Total execution time: ~0.8 hours
 
 **By Phase:**
 
@@ -40,6 +40,7 @@ Progress: [██████░░░░] 25%
 | Phase 02-stock-data-cache P02 | 29 | 4 tasks | 9 files |
 | Phase 02-stock-data-cache P03 | 35 | 3 tasks | 4 files |
 | Phase 03-transactions-p-l P01 | 2 | 1 task (TDD: 2 commits) | 2 files |
+| Phase 03-transactions-p-l P02 | 7 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -100,6 +101,10 @@ Recent decisions affecting current work:
 - [03-01]: computeHoldings closes position with holdings.delete(ticker) — no zero-qty sentinel in map; filter loop at end is a safety net only
 - [03-01]: TxnInput exported as named interface — callers can type-check input before passing to computeHoldings
 - [03-01]: SELL oversell: newQty.isNegative() → skip (not throw) — graceful handling of bad data in input
+- [03-02]: canRead = owner | isPublic | any share; canWrite = owner | write-share only (consistent with depot visibility pattern from 01.1-02)
+- [03-02]: fxRate hardcoded to 1 in Phase 3 — not exposed in API or form; field exists in schema for future multi-currency support
+- [03-02]: shadcn/ui table and select components created manually (pnpm unavailable in shell) — same precedent as 01-06 switch component
+- [03-02]: Zod v4 transform pattern: .transform(s => s.toUpperCase()) for ticker/currency (.toUpperCase() method dropped from ZodString in Zod v4)
 
 ### Roadmap Evolution
 
@@ -121,5 +126,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-02-23
-Stopped at: Completed 03-01-PLAN.md — WACB computeHoldings pure function + 8-case vitest test suite
+Stopped at: Completed 03-02-PLAN.md — GET+POST /api/depots/[id]/transactions + Table+Select components
 Resume file: None

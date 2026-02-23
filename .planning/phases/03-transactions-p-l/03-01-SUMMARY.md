@@ -107,3 +107,10 @@ None - no external service configuration required.
 ---
 *Phase: 03-transactions-p-l*
 *Completed: 2026-02-23*
+
+## Self-Check: PASSED
+
+- FOUND: src/lib/holdings.ts
+- FOUND: src/lib/__tests__/holdings.test.ts
+- FOUND: .planning/phases/03-transactions-p-l/03-01-SUMMARY.md
+- Commits verified: b93dfea (test RED), 7202d3f (feat GREEN), f1e6379 (docs)
