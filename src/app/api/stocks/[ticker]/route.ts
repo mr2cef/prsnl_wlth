@@ -24,5 +24,11 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   ]);
 
   // Always return 200 with both fields — null is valid (STOCK-03 graceful N/A)
-  return NextResponse.json({ quote, fundamentals });
+  // BigInt fields (revenue, marketCap, etc.) must be serialized as strings
+  return new Response(
+    JSON.stringify({ quote, fundamentals }, (_, v) =>
+      typeof v === 'bigint' ? v.toString() : v
+    ),
+    { status: 200, headers: { 'Content-Type': 'application/json' } }
+  );
 }
