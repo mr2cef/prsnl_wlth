@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 03.1 (Stock Ticker Search) — Plan 03.1-01 complete (1/3 plans done)
-Plan: 03.1-01 complete
-Status: Phase 03.1 in progress — backend search endpoint and exchange-currency utility built
-Last activity: 2026-02-24 — Plan 03.1-01 complete: GET /api/stocks/search + exchangeToCurrency utility
+Phase: 03.1 (Stock Ticker Search) — Plan 03.1-02 complete (2/3 plans done)
+Plan: 03.1-02 complete
+Status: Phase 03.1 in progress — TickerSearchInput combobox component built
+Last activity: 2026-02-24 — Plan 03.1-02 complete: TickerSearchInput self-contained combobox (BUY/SELL modes)
 
 Progress: [███████░░░] 32%
 
@@ -43,6 +43,7 @@ Progress: [███████░░░] 32%
 | Phase 03-transactions-p-l P02 | 7 | 2 tasks | 3 files |
 | Phase 03-transactions-p-l P03 | 10 | 3 tasks | 4 files |
 | Phase 03.1-01 P01 | 2 | 2 tasks | 2 files |
+| Phase 03.1-02 P02 | 3 | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -112,6 +113,8 @@ Recent decisions affecting current work:
 - [03-03]: Graceful N/A for unavailable quotes — null currentPrice/unrealizedPnl/unrealizedPnlPct never crashes UI
 - [Phase 03.1-01]: exchangeToCurrency returns null for unknown exchange codes — callers must not auto-fill when null
 - [Phase 03.1-01]: GET /api/stocks/search errors return [] for graceful degradation — user can type ticker manually
+- [Phase 03.1-02]: onMouseDown+preventDefault on dropdown buttons prevents blur race condition in TickerSearchInput
+- [Phase 03.1-02]: z-50 on TickerSearchInput dropdown required for Dialog stacking context
 
 ### Roadmap Evolution
 
@@ -134,5 +137,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-02-24
-Stopped at: Completed 03.1-01-PLAN.md — search endpoint and exchange-currency utility — Phase 03.1 plan 1/3 done
+Stopped at: Completed 03.1-02-PLAN.md — TickerSearchInput combobox component — Phase 03.1 plan 2/3 done
 Resume file: None
