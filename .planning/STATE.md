@@ -123,6 +123,7 @@ Recent decisions affecting current work:
 - Phase 01.1 inserted after Phase 1: Private depot sharing with invited users (URGENT)
 - Phase 01.2 inserted after Phase 1: Mobile-first layout and UX redesign (URGENT)
 - Phase 03.1 inserted after Phase 3: Stock ticker search when adding transactions (URGENT)
+- Phase 03.1.1 inserted after Phase 03.1: Cash & dividend transactions — deposit/withdraw cash and record received dividends per depot (URGENT)
 
 ### Pending Todos
 
