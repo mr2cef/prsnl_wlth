@@ -25,6 +25,8 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { TickerSearchInput, StockSearchResult } from '@/components/ticker-search-input';
+import { exchangeToCurrency } from '@/lib/stock/exchange-currency';
 import {
   Select,
   SelectContent,
@@ -61,9 +63,10 @@ type FormValues = z.infer<typeof formSchema>;
 
 interface AddTransactionDialogProps {
   depotId: string;
+  sellOptions: Array<{ symbol: string; quantity: string }>;
 }
 
-export function AddTransactionDialog({ depotId }: AddTransactionDialogProps) {
+export function AddTransactionDialog({ depotId, sellOptions }: AddTransactionDialogProps) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
@@ -82,6 +85,7 @@ export function AddTransactionDialog({ depotId }: AddTransactionDialogProps) {
   });
 
   const { isSubmitting } = form.formState;
+  const transactionType = form.watch('type');
 
   async function onSubmit(data: FormValues) {
     // Convert string fields to numbers for the API
@@ -143,13 +147,18 @@ export function AddTransactionDialog({ depotId }: AddTransactionDialogProps) {
                   <FormItem>
                     <FormLabel>Ticker</FormLabel>
                     <FormControl>
-                      <Input
-                        placeholder="e.g. AAPL"
-                        {...field}
-                        onBlur={(e) => {
-                          field.onChange(e.target.value.toUpperCase());
-                          field.onBlur();
+                      <TickerSearchInput
+                        value={field.value}
+                        onChange={field.onChange}
+                        onSelect={(result: StockSearchResult) => {
+                          form.setValue('ticker', result.symbol, { shouldValidate: true });
+                          const currency = exchangeToCurrency(result.exchange);
+                          if (currency) form.setValue('currency', currency);
+                          form.setFocus('quantity');
                         }}
+                        mode={transactionType}
+                        sellOptions={sellOptions}
+                        disabled={isSubmitting}
                       />
                     </FormControl>
                     <FormMessage />

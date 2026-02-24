@@ -85,6 +85,12 @@ export default async function DepotPage({
     };
   });
 
+  // Derive sellOptions for SELL mode ticker search in AddTransactionDialog
+  const sellOptions = Array.from(holdingsMap.values()).map((h) => ({
+    symbol: h.ticker,
+    quantity: h.quantity.toFixed(6),
+  }));
+
   // Serialize transaction rows for RSC boundary
   const transactionRows = transactions.map((t) => ({
     id: t.id,
@@ -151,7 +157,7 @@ export default async function DepotPage({
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-foreground">Holdings</h2>
           {(isOwner || canWriteShare) && (
-            <AddTransactionDialog depotId={id} />
+            <AddTransactionDialog depotId={id} sellOptions={sellOptions} />
           )}
         </div>
         <HoldingsTable holdings={holdingsDisplay} />
