@@ -111,12 +111,16 @@ Plans:
 
 ### Phase 03.1.1: Cash & dividend transactions — deposit/withdraw cash and record received dividends per depot (INSERTED)
 
-**Goal:** [Urgent work - to be planned]
+**Goal:** Users can deposit and withdraw cash from a depot and record received dividends per stock; the cash balance is derived from transactions and shown as a dedicated CASH row in the holdings table, included in the depot's total value
 **Depends on:** Phase 3.1
-**Plans:** 0 plans
+**Requirements:** CASH-01, CASH-02, CASH-03
+**Plans:** 4 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 03.1.1 to break down)
+- [ ] 03.1.1-01-PLAN.md — Prisma schema migration (nullable ticker/quantity) + transaction API extended to 5 types
+- [ ] 03.1.1-02-PLAN.md — TDD: computeCashBalance pure function + updated TxnInput interface
+- [ ] 03.1.1-03-PLAN.md — TickerSearchInput DIVIDEND mode + AddTransactionDialog 5-type conditional form
+- [ ] 03.1.1-04-PLAN.md — HoldingsTable CASH row + TransactionHistory 5-color badges + depot page wiring + human verify
 
 ### Phase 4: Holdings & KPI Display
 **Goal**: Users see their depot holdings in a complete dark-mode UI with value investor KPIs displayed per stock

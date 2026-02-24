@@ -39,6 +39,12 @@
 - [x] **STOCK-02**: Stock data is cached in DB with TTL to avoid API rate limit exhaustion
 - [x] **STOCK-03**: App gracefully handles missing data for non-US stocks (N/A display, no crashes)
 
+### Cash & Dividend Transactions
+
+- [ ] **CASH-01**: User can deposit (CASH IN) and withdraw (CASH OUT) cash in a depot with amount, date, and optional note
+- [ ] **CASH-02**: Cash balance is derived from transactions (CASH IN + DIVIDEND + SELL add; CASH OUT + BUY subtract) and shown as a CASH row at the bottom of the holdings table
+- [ ] **CASH-03**: User can record a received DIVIDEND against a held stock with amount, date, and optional note; dividend adds to cash balance
+
 ### KPIs & Display
 
 - [ ] **KPI-01**: Each stock displays P/E, P/B, Dividend Yield, Debt/Equity, and EV/EBITDA
@@ -113,6 +119,9 @@
 | TXN-01 | Phase 3 | Complete |
 | TXN-02 | Phase 3 | Complete |
 | TXN-03 | Phase 3 | Complete |
+| CASH-01 | Phase 03.1.1 | Pending |
+| CASH-02 | Phase 03.1.1 | Pending |
+| CASH-03 | Phase 03.1.1 | Pending |
 | KPI-01 | Phase 4 | Pending |
 | KPI-02 | Phase 4 | Pending |
 | DCF-01 | Phase 5 | Pending |
@@ -127,10 +136,10 @@
 | WATCH-03 | Phase 8 | Pending |
 
 **Coverage:**
-- v1 requirements: 33 total
-- Mapped to phases: 33
+- v1 requirements: 36 total
+- Mapped to phases: 36
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-02-22*
-*Last updated: 2026-02-23 — added UI-02 for Phase 01.2 mobile-first layout*
+*Last updated: 2026-02-24 — added CASH-01, CASH-02, CASH-03 for Phase 03.1.1 cash & dividend transactions*
