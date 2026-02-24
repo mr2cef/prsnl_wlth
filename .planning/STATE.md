@@ -140,5 +140,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-02-24
-Stopped at: Phase 03.1 complete — all plans executed and human-verified
-Resume file: None
+Stopped at: Phase 03.1.1 context gathered
+Resume file: .planning/phases/03.1.1-cash-dividend-transactions-deposit-withdraw-cash-and-record-received-dividends-per-depot/03.1.1-CONTEXT.md
