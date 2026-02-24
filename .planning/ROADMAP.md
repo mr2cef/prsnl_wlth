@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation** - Auth, full DB schema with currency fields, depot management, Docker Compose infrastructure
 - [x] **Phase 2: Stock Data Cache** - yfinance integration, DB caching with TTL, nightly refresh job, graceful degradation
-- [ ] **Phase 3: Transactions & P&L** - Transaction log, P&L engine, holdings calculation, average cost basis
+- [x] **Phase 3: Transactions & P&L** - Transaction log, P&L engine, holdings calculation, average cost basis
 - [ ] **Phase 4: Holdings & KPI Display** - First user-visible UI: holdings per depot, KPI cards with graceful N/A handling
 - [ ] **Phase 5: DCF Calculator** - Auto-populated from stock data, user-adjustable inputs, saved overrides per user/ticker
 - [ ] **Phase 6: Performance Graph** - Daily depot snapshots, invested capital vs. market value timeseries chart
@@ -94,9 +94,18 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 03-01-PLAN.md — WACB holdings engine: pure computeHoldings() function with TDD (weighted average cost basis)
-- [ ] 03-02-PLAN.md — Transaction API routes (GET list + POST create) + shadcn table/select install
-- [ ] 03-03-PLAN.md — Depot page rebuild: live holdings + transaction history + add-transaction dialog + human verify
+- [x] 03-01-PLAN.md — WACB holdings engine: pure computeHoldings() function with TDD (weighted average cost basis)
+- [x] 03-02-PLAN.md — Transaction API routes (GET list + POST create) + shadcn table/select install
+- [x] 03-03-PLAN.md — Depot page rebuild: live holdings + transaction history + add-transaction dialog + human verify
+
+### Phase 03.1: Stock ticker search when adding transactions (INSERTED)
+
+**Goal:** [Urgent work - to be planned]
+**Depends on:** Phase 3
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 03.1 to break down)
 
 ### Phase 4: Holdings & KPI Display
 **Goal**: Users see their depot holdings in a complete dark-mode UI with value investor KPIs displayed per stock
@@ -162,7 +171,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 01.1. Private depot sharing | 3/3 | Complete    | 2026-02-23 |
 | 01.2. Mobile-first layout | 2/2 | Complete    | 2026-02-23 |
 | 2. Stock Data Cache | 3/3 | Complete | 2026-02-23 |
-| 3. Transactions & P&L | 1/3 | In Progress|  |
+| 3. Transactions & P&L | 3/3 | Complete | 2026-02-24 |
 | 4. Holdings & KPI Display | 0/TBD | Not started | - |
 | 5. DCF Calculator | 0/TBD | Not started | - |
 | 6. Performance Graph | 0/TBD | Not started | - |

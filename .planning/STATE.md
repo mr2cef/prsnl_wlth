@@ -9,12 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 03 of 8+ (Transactions & P&L) — Plan 03-02 complete (2/3 plans done)
-Plan: 03-02 complete
-Status: Phase 3 in progress — transaction API endpoints (GET+POST) + shadcn/ui table/select components
-Last activity: 2026-02-23 — Plan 03-02 complete: GET+POST /api/depots/[id]/transactions + Table+Select components
+Phase: 03 of 8+ (Transactions & P&L) — Plan 03-03 complete (3/3 plans done) — Phase 03 complete
+Plan: 03-03 complete
+Status: Phase 3 complete — depot page with live holdings, transaction history, and add-transaction dialog
+Last activity: 2026-02-24 — Plan 03-03 complete: depot page UI with HoldingsTable + TransactionHistory + AddTransactionDialog
 
-Progress: [██████░░░░] 28%
+Progress: [███████░░░] 32%
 
 ## Performance Metrics
 
@@ -41,6 +41,7 @@ Progress: [██████░░░░] 28%
 | Phase 02-stock-data-cache P03 | 35 | 3 tasks | 4 files |
 | Phase 03-transactions-p-l P01 | 2 | 1 task (TDD: 2 commits) | 2 files |
 | Phase 03-transactions-p-l P02 | 7 | 2 tasks | 3 files |
+| Phase 03-transactions-p-l P03 | 10 | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -105,11 +106,15 @@ Recent decisions affecting current work:
 - [03-02]: fxRate hardcoded to 1 in Phase 3 — not exposed in API or form; field exists in schema for future multi-currency support
 - [03-02]: shadcn/ui table and select components created manually (pnpm unavailable in shell) — same precedent as 01-06 switch component
 - [03-02]: Zod v4 transform pattern: .transform(s => s.toUpperCase()) for ticker/currency (.toUpperCase() method dropped from ZodString in Zod v4)
+- [03-03]: HoldingRow props are all strings — Decimal objects cannot cross RSC boundary; .toFixed() called before passing as props
+- [03-03]: canWriteShare query reuses depot share pattern from 01.1-02 — write-share grants Add Transaction access parity with owner
+- [03-03]: Graceful N/A for unavailable quotes — null currentPrice/unrealizedPnl/unrealizedPnlPct never crashes UI
 
 ### Roadmap Evolution
 
 - Phase 01.1 inserted after Phase 1: Private depot sharing with invited users (URGENT)
 - Phase 01.2 inserted after Phase 1: Mobile-first layout and UX redesign (URGENT)
+- Phase 03.1 inserted after Phase 3: Stock ticker search when adding transactions (URGENT)
 
 ### Pending Todos
 
@@ -125,6 +130,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-02-23
-Stopped at: Completed 03-02-PLAN.md — GET+POST /api/depots/[id]/transactions + Table+Select components
+Last session: 2026-02-24
+Stopped at: Completed 03-03-PLAN.md — depot page UI with HoldingsTable + TransactionHistory + AddTransactionDialog — Phase 3 complete
 Resume file: None
