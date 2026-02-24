@@ -75,7 +75,7 @@ export function AddTransactionDialog({ depotId, sellOptions }: AddTransactionDia
     defaultValues: {
       ticker: '',
       type: 'BUY',
-      date: '',
+      date: new Date().toISOString().split('T')[0],
       quantity: '',
       price: '',
       fees: '0',
