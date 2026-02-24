@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
-**Current focus:** Phase 3 — Transactions & P&L
+**Current focus:** Phase 03.1 — Stock Ticker Search When Adding Transactions
 
 ## Current Position
 
-Phase: 03 of 8+ (Transactions & P&L) — Plan 03-03 complete (3/3 plans done) — Phase 03 complete
-Plan: 03-03 complete
-Status: Phase 3 complete — depot page with live holdings, transaction history, and add-transaction dialog
-Last activity: 2026-02-24 — Plan 03-03 complete: depot page UI with HoldingsTable + TransactionHistory + AddTransactionDialog
+Phase: 03.1 (Stock Ticker Search) — Plan 03.1-01 complete (1/3 plans done)
+Plan: 03.1-01 complete
+Status: Phase 03.1 in progress — backend search endpoint and exchange-currency utility built
+Last activity: 2026-02-24 — Plan 03.1-01 complete: GET /api/stocks/search + exchangeToCurrency utility
 
 Progress: [███████░░░] 32%
 
@@ -42,6 +42,7 @@ Progress: [███████░░░] 32%
 | Phase 03-transactions-p-l P01 | 2 | 1 task (TDD: 2 commits) | 2 files |
 | Phase 03-transactions-p-l P02 | 7 | 2 tasks | 3 files |
 | Phase 03-transactions-p-l P03 | 10 | 3 tasks | 4 files |
+| Phase 03.1-01 P01 | 2 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -109,6 +110,8 @@ Recent decisions affecting current work:
 - [03-03]: HoldingRow props are all strings — Decimal objects cannot cross RSC boundary; .toFixed() called before passing as props
 - [03-03]: canWriteShare query reuses depot share pattern from 01.1-02 — write-share grants Add Transaction access parity with owner
 - [03-03]: Graceful N/A for unavailable quotes — null currentPrice/unrealizedPnl/unrealizedPnlPct never crashes UI
+- [Phase 03.1-01]: exchangeToCurrency returns null for unknown exchange codes — callers must not auto-fill when null
+- [Phase 03.1-01]: GET /api/stocks/search errors return [] for graceful degradation — user can type ticker manually
 
 ### Roadmap Evolution
 
@@ -131,5 +134,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-02-24
-Stopped at: Completed 03-03-PLAN.md — depot page UI with HoldingsTable + TransactionHistory + AddTransactionDialog — Phase 3 complete
+Stopped at: Completed 03.1-01-PLAN.md — search endpoint and exchange-currency utility — Phase 03.1 plan 1/3 done
 Resume file: None
