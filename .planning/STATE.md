@@ -113,7 +113,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None yet.
+- Add database migration step to initial setup (database)
 
 ### Blockers/Concerns
 
