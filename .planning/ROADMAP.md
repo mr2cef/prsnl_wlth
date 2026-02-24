@@ -109,6 +109,15 @@ Plans:
 - [ ] 03.1-02-PLAN.md — TickerSearchInput combobox component (BUY API search + SELL local filter)
 - [ ] 03.1-03-PLAN.md — Wire combobox into AddTransactionDialog + depot page + human verify
 
+### Phase 03.1.1: Cash & dividend transactions — deposit/withdraw cash and record received dividends per depot (INSERTED)
+
+**Goal:** [Urgent work - to be planned]
+**Depends on:** Phase 3.1
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 03.1.1 to break down)
+
 ### Phase 4: Holdings & KPI Display
 **Goal**: Users see their depot holdings in a complete dark-mode UI with value investor KPIs displayed per stock
 **Depends on**: Phase 2, Phase 3
