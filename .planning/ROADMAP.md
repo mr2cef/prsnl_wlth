@@ -100,12 +100,14 @@ Plans:
 
 ### Phase 03.1: Stock ticker search when adding transactions (INSERTED)
 
-**Goal:** [Urgent work - to be planned]
+**Goal:** When adding a transaction, the Ticker field shows a live typeahead dropdown — BUY mode searches Yahoo Finance, SELL mode filters current depot holdings — so users can find stocks by name or partial symbol without knowing the exact ticker
 **Depends on:** Phase 3
-**Plans:** 3/3 plans complete
+**Plans:** 3 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 03.1 to break down)
+- [ ] 03.1-01-PLAN.md — Search API route (GET /api/stocks/search) + exchange→currency utility
+- [ ] 03.1-02-PLAN.md — TickerSearchInput combobox component (BUY API search + SELL local filter)
+- [ ] 03.1-03-PLAN.md — Wire combobox into AddTransactionDialog + depot page + human verify
 
 ### Phase 4: Holdings & KPI Display
 **Goal**: Users see their depot holdings in a complete dark-mode UI with value investor KPIs displayed per stock
