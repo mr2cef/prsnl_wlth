@@ -37,13 +37,12 @@ export function TickerSearchInput({
     // Always clear debounce timer at top
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
-    if (value.length < 2) {
-      setResults([]);
-      setShowDropdown(false);
-      return;
-    }
-
     if (mode === 'SELL') {
+      if (value.length < 1) {
+        setResults([]);
+        setShowDropdown(false);
+        return;
+      }
       // SELL mode: client-side filtering only, no API call
       const filtered = (sellOptions ?? [])
         .filter((o) => o.symbol.toUpperCase().startsWith(value.toUpperCase()))
@@ -60,6 +59,12 @@ export function TickerSearchInput({
     }
 
     // BUY mode: debounced API call with cache
+    if (value.length < 2) {
+      setResults([]);
+      setShowDropdown(false);
+      return;
+    }
+
     const cacheKey = value.toUpperCase();
     if (cacheRef.current.has(cacheKey)) {
       setResults(cacheRef.current.get(cacheKey)!);
@@ -100,7 +105,7 @@ export function TickerSearchInput({
         disabled={disabled}
         autoComplete="off"
       />
-      {showDropdown && value.length >= 2 && (
+      {showDropdown && value.length >= 1 && (
         <div className="absolute z-50 mt-1 w-full rounded-md border border-border bg-popover shadow-md">
           {isSearching ? (
             <div className="px-4 py-3 text-sm text-muted-foreground">Searching...</div>
