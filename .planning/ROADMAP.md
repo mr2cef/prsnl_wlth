@@ -102,7 +102,7 @@ Plans:
 
 **Goal:** When adding a transaction, the Ticker field shows a live typeahead dropdown — BUY mode searches Yahoo Finance, SELL mode filters current depot holdings — so users can find stocks by name or partial symbol without knowing the exact ticker
 **Depends on:** Phase 3
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 - [ ] 03.1-01-PLAN.md — Search API route (GET /api/stocks/search) + exchange→currency utility

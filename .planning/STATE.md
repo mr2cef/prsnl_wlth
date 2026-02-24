@@ -9,10 +9,10 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 03.1 (Stock Ticker Search) — Plan 03.1-02 complete (2/3 plans done)
-Plan: 03.1-02 complete
-Status: Phase 03.1 in progress — TickerSearchInput combobox component built
-Last activity: 2026-02-24 — Plan 03.1-02 complete: TickerSearchInput self-contained combobox (BUY/SELL modes)
+Phase: 03.1 (Stock Ticker Search) — Plan 03.1-03 auto tasks complete, awaiting human verification (3/3 plans done)
+Plan: 03.1-03 checkpoint:human-verify
+Status: Phase 03.1 implementation complete — awaiting human verification of ticker search BUY/SELL flow
+Last activity: 2026-02-24 — Plan 03.1-03: TickerSearchInput wired into AddTransactionDialog with currency auto-fill and sellOptions from depot page
 
 Progress: [███████░░░] 32%
 
@@ -44,6 +44,7 @@ Progress: [███████░░░] 32%
 | Phase 03-transactions-p-l P03 | 10 | 3 tasks | 4 files |
 | Phase 03.1-01 P01 | 2 | 2 tasks | 2 files |
 | Phase 03.1-02 P02 | 3 | 1 tasks | 1 files |
+| Phase 03.1-stock-ticker-search-when-adding-transactions P03 | 5 | 1 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -115,6 +116,7 @@ Recent decisions affecting current work:
 - [Phase 03.1-01]: GET /api/stocks/search errors return [] for graceful degradation — user can type ticker manually
 - [Phase 03.1-02]: onMouseDown+preventDefault on dropdown buttons prevents blur race condition in TickerSearchInput
 - [Phase 03.1-02]: z-50 on TickerSearchInput dropdown required for Dialog stacking context
+- [Phase 03.1-03]: Input import retained alongside TickerSearchInput — ticker field replaced but other form fields still use plain Input
 
 ### Roadmap Evolution
 
@@ -137,5 +139,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-02-24
-Stopped at: Completed 03.1-02-PLAN.md — TickerSearchInput combobox component — Phase 03.1 plan 2/3 done
+Stopped at: Checkpoint: 03.1-03-PLAN.md Task 2 — awaiting human verification of ticker search BUY/SELL flow in browser
 Resume file: None
