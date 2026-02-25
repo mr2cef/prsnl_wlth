@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Settings, Globe, Lock } from "lucide-react";
-import { computeHoldings } from "@/lib/holdings";
+import { computeHoldings, computeCashBalance } from "@/lib/holdings";
 import { getCachedQuote } from "@/lib/stock/service";
 import { Prisma } from "@/generated/prisma/client";
 import { HoldingsTable } from "@/components/holdings-table";
@@ -56,6 +56,10 @@ export default async function DepotPage({
   const holdingsMap = computeHoldings(transactions);
   const tickers = Array.from(holdingsMap.keys());
 
+  // Compute cash balance from all 5 transaction types (pure function, no I/O)
+  // Serialize to string before RSC boundary — Decimal objects cannot cross RSC boundary
+  const cashBalance = computeCashBalance(transactions).toFixed(2);
+
   // Fetch current quotes in parallel for all held tickers
   const quotes = await Promise.all(tickers.map((t) => getCachedQuote(t)));
   const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
@@ -85,20 +89,20 @@ export default async function DepotPage({
     };
   });
 
-  // Derive sellOptions for SELL mode ticker search in AddTransactionDialog
+  // Derive sellOptions for SELL/DIVIDEND mode ticker search in AddTransactionDialog
   const sellOptions = Array.from(holdingsMap.values()).map((h) => ({
     symbol: h.ticker,
     quantity: h.quantity.toFixed(6),
   }));
 
-  // Serialize transaction rows for RSC boundary
-  const transactionRows = transactions.map((t) => ({
+  // Serialize transaction rows for RSC boundary (most recent first for display)
+  const transactionRows = [...transactions].reverse().map((t) => ({
     id: t.id,
-    ticker: t.ticker ?? null,
+    ticker: t.ticker ?? null,                    // null for CASH_IN/CASH_OUT/DIVIDEND
     type: t.type,
     date: t.date.toISOString(),
-    quantity: t.quantity?.toString() ?? null,
-    price: t.price.toString(),
+    quantity: t.quantity?.toString() ?? null,    // null for CASH_IN/CASH_OUT/DIVIDEND
+    price: t.price.toString(),                   // always present
     fees: t.fees.toString(),
     currency: t.currency,
     notes: t.notes,
@@ -110,6 +114,19 @@ export default async function DepotPage({
     select: { id: true },
   });
   const canWriteShare = writeShare !== null;
+
+  // Compute total market value = stock values (where price available) + cash balance
+  const stockMarketValue = holdingsDisplay.reduce((sum, h) => {
+    if (h.currentPrice !== null) {
+      return sum + parseFloat(h.currentPrice) * parseFloat(h.quantity);
+    }
+    return sum;
+  }, 0);
+  const hasPriceData = holdingsDisplay.some((h) => h.currentPrice !== null);
+  const totalMarketValue =
+    hasPriceData || parseFloat(cashBalance) !== 0
+      ? (stockMarketValue + parseFloat(cashBalance)).toFixed(2)
+      : null;
 
   return (
     <div className="p-4 md:p-6 space-y-4 md:space-y-6">
@@ -160,7 +177,24 @@ export default async function DepotPage({
             <AddTransactionDialog depotId={id} sellOptions={sellOptions} />
           )}
         </div>
-        <HoldingsTable holdings={holdingsDisplay} />
+        <HoldingsTable
+          holdings={holdingsDisplay}
+          cashBalance={cashBalance}
+          depotCurrency={depot.currency}
+        />
+        {totalMarketValue !== null && (
+          <div className="flex justify-end text-sm text-muted-foreground pt-1">
+            <span>
+              Total:{' '}
+              <span className="font-medium text-foreground">
+                {totalMarketValue} {depot.currency}
+              </span>
+            </span>
+            {!hasPriceData && holdingsDisplay.length > 0 && (
+              <span className="ml-2 text-xs">(cash only — stock prices unavailable)</span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Transaction history section */}
