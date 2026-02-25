@@ -1,5 +1,16 @@
 # Depot Manager
 
+## Current Milestone: v1.1 Analytics
+
+**Goal:** Equip value investors with the analytical tools they need — KPIs, DCF intrinsic value, performance graph, dividend calendar, and a personal watchlist.
+
+**Target features:**
+- KPIs per holding (P/E, P/B, Dividend Yield, Debt/Equity, EV/EBITDA) with graceful N/A
+- DCF intrinsic value calculator — auto-populated, user-adjustable, saved per (user, ticker)
+- Performance graph: invested capital vs. current market value over time
+- Dividend calendar: upcoming dividends from current holdings + API data
+- Watchlist with multi-tag support
+
 ## What This Is
 
 A self-hosted, dark-mode web application for a small group of friends to track their stock investments like value investors. Each user manages multiple depots (portfolios) with full transaction history (buy, sell, cash deposits, dividends), real-time holdings and P&L, and a live stock ticker search — built on Yahoo Finance data. Intrinsic value analysis (KPIs, DCF), performance graphs, dividend calendar, and watchlist are planned for v1.1.
@@ -69,4 +80,4 @@ Value investors can see what their money is actually worth relative to what they
 | One watchlist per user | Watchlist is personal curation, not per-depot | — Pending (v1.1) |
 
 ---
-*Last updated: 2026-02-25 after v1.0 milestone*
+*Last updated: 2026-02-25 after v1.1 milestone start*
