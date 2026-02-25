@@ -19,6 +19,7 @@ import {
 import { X, Tag, Plus } from "lucide-react";
 import { formatKpi } from "@/lib/format-kpi";
 import { TAG_COLORS, getTagColor } from "@/lib/tag-colors";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export interface WatchlistRow {
   id: string;
@@ -29,6 +30,7 @@ export interface WatchlistRow {
   currency: string | null;
   peRatio: string | null;        // toFixed(2) or null
   dividendYield: string | null;  // toFixed(6) or null — display layer x100 for %
+  kpisLoading?: boolean; // true while POST cache warm is in progress for this row
 }
 
 interface WatchlistTableProps {
@@ -313,15 +315,21 @@ export function WatchlistTable({ rows, allTags, onRemove, onTagsUpdated, onTagCr
                       </div>
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {row.currentPrice ? `${row.currentPrice} ${row.currency ?? ""}`.trim() : "—"}
+                      {row.kpisLoading && row.currentPrice === null
+                        ? <Skeleton className="h-4 w-12 ml-auto" />
+                        : row.currentPrice ? `${row.currentPrice} ${row.currency ?? ""}`.trim() : "—"}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {formatKpi(row.peRatio)}
+                      {row.kpisLoading && row.peRatio === null
+                        ? <Skeleton className="h-4 w-10 ml-auto" />
+                        : formatKpi(row.peRatio)}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {row.dividendYield !== null
-                        ? `${(parseFloat(row.dividendYield) * 100).toFixed(2)}%`
-                        : "N/A"}
+                      {row.kpisLoading && row.dividendYield === null
+                        ? <Skeleton className="h-4 w-10 ml-auto" />
+                        : row.dividendYield !== null
+                          ? `${(parseFloat(row.dividendYield) * 100).toFixed(2)}%`
+                          : "N/A"}
                     </TableCell>
                     <TableCell>
                       <Button
