@@ -9,9 +9,8 @@ import { Settings, Globe, Lock } from "lucide-react";
 import { computeHoldings, computeCashBalance } from "@/lib/holdings";
 import { getCachedQuoteSWR } from "@/lib/stock/service";
 import { Prisma } from "@/generated/prisma/client";
-import { HoldingsTable } from "@/components/holdings-table";
 import { TransactionHistory } from "@/components/transaction-history";
-import { AddTransactionDialog } from "@/components/add-transaction-dialog";
+import { DepotHoldingsSection } from "@/components/depot-holdings-section";
 
 export default async function DepotPage({
   params,
@@ -194,32 +193,16 @@ export default async function DepotPage({
       </div>
 
       {/* Holdings section */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-foreground">Holdings</h2>
-          {(isOwner || canWriteShare) && (
-            <AddTransactionDialog depotId={id} sellOptions={sellOptions} />
-          )}
-        </div>
-        <HoldingsTable
-          holdings={holdingsDisplay}
-          cashBalance={cashBalance}
-          depotCurrency={depot.currency}
-        />
-        {totalMarketValue !== null && (
-          <div className="flex justify-end text-sm text-muted-foreground pt-1">
-            <span>
-              Total:{' '}
-              <span className="font-medium text-foreground">
-                {totalMarketValue} {depot.currency}
-              </span>
-            </span>
-            {!hasPriceData && holdingsDisplay.length > 0 && (
-              <span className="ml-2 text-xs">(cash only — stock prices unavailable)</span>
-            )}
-          </div>
-        )}
-      </div>
+      <DepotHoldingsSection
+        holdings={holdingsDisplay}
+        cashBalance={cashBalance}
+        depotCurrency={depot.currency}
+        depotId={id}
+        sellOptions={sellOptions}
+        canWrite={isOwner || canWriteShare}
+        totalMarketValue={totalMarketValue}
+        hasPriceData={hasPriceData}
+      />
 
       {/* Transaction history section */}
       <div className="space-y-2">
