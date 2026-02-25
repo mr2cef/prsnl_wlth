@@ -9,7 +9,7 @@ Requirements for the Analytics milestone. Each maps to roadmap phases.
 
 ### KPIs
 
-- [ ] **KPI-01**: User can see P/E, P/B, Dividend Yield, Debt/Equity, and EV/EBITDA per holding row, showing N/A (never 0) when data is unavailable
+- [x] **KPI-01**: User can see P/E, P/B, Dividend Yield, Debt/Equity, and EV/EBITDA per holding row, showing N/A (never 0) when data is unavailable
 
 ### Watchlist
 
@@ -63,7 +63,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| KPI-01 | Phase 4 | Pending |
+| KPI-01 | Phase 4 | Complete |
 | WTCH-01 | Phase 5 | Pending |
 | WTCH-02 | Phase 5 | Pending |
 | WTCH-03 | Phase 5 | Pending |
