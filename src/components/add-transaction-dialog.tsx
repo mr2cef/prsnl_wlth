@@ -93,9 +93,10 @@ type FormValues = z.infer<typeof formSchema>;
 interface AddTransactionDialogProps {
   depotId: string;
   sellOptions: Array<{ symbol: string; quantity: string }>;
+  onAdded?: () => void;
 }
 
-export function AddTransactionDialog({ depotId, sellOptions }: AddTransactionDialogProps) {
+export function AddTransactionDialog({ depotId, sellOptions, onAdded }: AddTransactionDialogProps) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
@@ -179,6 +180,7 @@ export function AddTransactionDialog({ depotId, sellOptions }: AddTransactionDia
 
     setOpen(false);
     form.reset();
+    onAdded?.();
     router.refresh();
   }
 

@@ -9,6 +9,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatKpi } from '@/lib/format-kpi';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export interface HoldingRow {
   ticker: string;
@@ -31,6 +32,7 @@ interface HoldingsTableProps {
   holdings: HoldingRow[];
   cashBalance: string;    // Decimal.toFixed(2), "0.00" when no cash
   depotCurrency: string;  // from depot.currency (e.g. "EUR")
+  isLoading?: boolean;
 }
 
 /** Strip trailing zeros from a fixed-decimal string e.g. "10.000000" -> "10" */
@@ -39,7 +41,7 @@ function stripTrailingZeros(value: string): string {
   return value.replace(/\.?0+$/, '');
 }
 
-export function HoldingsTable({ holdings, cashBalance, depotCurrency }: HoldingsTableProps) {
+export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading }: HoldingsTableProps) {
   if (holdings.length === 0 && cashBalance === '0.00') {
     return (
       <div className="py-12 text-center">
@@ -89,14 +91,16 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency }: Holdings
                   <span className="text-muted-foreground text-xs">{row.currency}</span>
                 </TableCell>
                 <TableCell>
-                  {row.currentPrice !== null ? (
-                    <>
-                      {row.currentPrice}{' '}
-                      <span className="text-muted-foreground text-xs">{row.currency}</span>
-                    </>
-                  ) : (
-                    <span className="text-muted-foreground">N/A</span>
-                  )}
+                  {isLoading && row.currentPrice === null
+                    ? <Skeleton className="h-4 w-20" />
+                    : row.currentPrice !== null ? (
+                        <>
+                          {row.currentPrice}{' '}
+                          <span className="text-muted-foreground text-xs">{row.currency}</span>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">N/A</span>
+                      )}
                 </TableCell>
                 <TableCell className={pnlClass}>
                   {row.unrealizedPnl !== null ? (
@@ -116,21 +120,23 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency }: Holdings
                   )}
                 </TableCell>
                 <TableCell className="text-right text-muted-foreground text-sm">
-                  {formatKpi(row.peRatio)}
+                  {isLoading && row.peRatio === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.peRatio)}
                 </TableCell>
                 <TableCell className="text-right text-muted-foreground text-sm">
-                  {formatKpi(row.pbRatio)}
+                  {isLoading && row.pbRatio === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.pbRatio)}
                 </TableCell>
                 <TableCell className="text-right text-muted-foreground text-sm">
-                  {row.dividendYield !== null
-                    ? `${(parseFloat(row.dividendYield) * 100).toFixed(2)}%`
-                    : <span className="text-muted-foreground">N/A</span>}
+                  {isLoading && row.dividendYield === null
+                    ? <Skeleton className="h-4 w-10 ml-auto" />
+                    : row.dividendYield !== null
+                      ? `${(parseFloat(row.dividendYield) * 100).toFixed(2)}%`
+                      : <span className="text-muted-foreground">N/A</span>}
                 </TableCell>
                 <TableCell className="text-right text-muted-foreground text-sm">
-                  {formatKpi(row.debtEquity)}
+                  {isLoading && row.debtEquity === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.debtEquity)}
                 </TableCell>
                 <TableCell className="text-right text-muted-foreground text-sm">
-                  {formatKpi(row.evEbitda)}
+                  {isLoading && row.evEbitda === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.evEbitda)}
                 </TableCell>
               </TableRow>
             );
