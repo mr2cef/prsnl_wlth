@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatKpi } from '@/lib/format-kpi';
 
 export interface HoldingRow {
   ticker: string;
@@ -18,6 +19,12 @@ export interface HoldingRow {
   unrealizedPnl: string | null;
   unrealizedPnlPct: string | null;
   currency: string;
+  // KPI fields — null means no data available (FundamentalsCache miss or null field)
+  peRatio: string | null;
+  pbRatio: string | null;
+  dividendYield: string | null;  // stored as decimal fraction e.g. 0.023 = 2.3%
+  debtEquity: string | null;
+  evEbitda: string | null;
 }
 
 interface HoldingsTableProps {
@@ -44,81 +51,110 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency }: Holdings
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Ticker</TableHead>
-          <TableHead>Qty</TableHead>
-          <TableHead>Avg Cost</TableHead>
-          <TableHead>Current Price</TableHead>
-          <TableHead>Unrealized P&amp;L</TableHead>
-          <TableHead>P&amp;L %</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {holdings.map((row) => {
-          const pnlIsPositive =
-            row.unrealizedPnl !== null && !row.unrealizedPnl.startsWith('-');
-          const pnlIsNegative =
-            row.unrealizedPnl !== null && row.unrealizedPnl.startsWith('-');
-          const pnlClass = pnlIsPositive
-            ? 'text-green-500'
-            : pnlIsNegative
-              ? 'text-red-500'
-              : 'text-muted-foreground';
-
-          return (
-            <TableRow key={row.ticker}>
-              <TableCell className="font-medium">{row.ticker}</TableCell>
-              <TableCell>{stripTrailingZeros(row.quantity)}</TableCell>
-              <TableCell>
-                {row.avgCost}{' '}
-                <span className="text-muted-foreground text-xs">{row.currency}</span>
-              </TableCell>
-              <TableCell>
-                {row.currentPrice !== null ? (
-                  <>
-                    {row.currentPrice}{' '}
-                    <span className="text-muted-foreground text-xs">{row.currency}</span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">N/A</span>
-                )}
-              </TableCell>
-              <TableCell className={pnlClass}>
-                {row.unrealizedPnl !== null ? (
-                  <>
-                    {row.unrealizedPnl}{' '}
-                    <span className="text-xs">{row.currency}</span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">N/A</span>
-                )}
-              </TableCell>
-              <TableCell className={pnlClass}>
-                {row.unrealizedPnlPct !== null ? (
-                  <>{row.unrealizedPnlPct}%</>
-                ) : (
-                  <span className="text-muted-foreground">N/A</span>
-                )}
-              </TableCell>
-            </TableRow>
-          );
-        })}
-        {cashBalance !== '0.00' && (
-          <TableRow className="border-t border-border/50">
-            <TableCell className="font-medium text-muted-foreground italic">CASH</TableCell>
-            <TableCell className="text-muted-foreground">—</TableCell>
-            <TableCell className="text-muted-foreground">—</TableCell>
-            <TableCell className={parseFloat(cashBalance) < 0 ? 'text-red-500' : ''}>
-              {cashBalance}{' '}
-              <span className="text-muted-foreground text-xs">{depotCurrency}</span>
-            </TableCell>
-            <TableCell className="text-muted-foreground">—</TableCell>
-            <TableCell className="text-muted-foreground">—</TableCell>
+    <div className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Ticker</TableHead>
+            <TableHead>Qty</TableHead>
+            <TableHead>Avg Cost</TableHead>
+            <TableHead>Current Price</TableHead>
+            <TableHead>Unrealized P&amp;L</TableHead>
+            <TableHead>P&amp;L %</TableHead>
+            <TableHead className="text-right">P/E</TableHead>
+            <TableHead className="text-right">P/B</TableHead>
+            <TableHead className="text-right">Div Yield</TableHead>
+            <TableHead className="text-right">D/E</TableHead>
+            <TableHead className="text-right">EV/EBITDA</TableHead>
           </TableRow>
-        )}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {holdings.map((row) => {
+            const pnlIsPositive =
+              row.unrealizedPnl !== null && !row.unrealizedPnl.startsWith('-');
+            const pnlIsNegative =
+              row.unrealizedPnl !== null && row.unrealizedPnl.startsWith('-');
+            const pnlClass = pnlIsPositive
+              ? 'text-green-500'
+              : pnlIsNegative
+                ? 'text-red-500'
+                : 'text-muted-foreground';
+
+            return (
+              <TableRow key={row.ticker}>
+                <TableCell className="font-medium">{row.ticker}</TableCell>
+                <TableCell>{stripTrailingZeros(row.quantity)}</TableCell>
+                <TableCell>
+                  {row.avgCost}{' '}
+                  <span className="text-muted-foreground text-xs">{row.currency}</span>
+                </TableCell>
+                <TableCell>
+                  {row.currentPrice !== null ? (
+                    <>
+                      {row.currentPrice}{' '}
+                      <span className="text-muted-foreground text-xs">{row.currency}</span>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">N/A</span>
+                  )}
+                </TableCell>
+                <TableCell className={pnlClass}>
+                  {row.unrealizedPnl !== null ? (
+                    <>
+                      {row.unrealizedPnl}{' '}
+                      <span className="text-xs">{row.currency}</span>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">N/A</span>
+                  )}
+                </TableCell>
+                <TableCell className={pnlClass}>
+                  {row.unrealizedPnlPct !== null ? (
+                    <>{row.unrealizedPnlPct}%</>
+                  ) : (
+                    <span className="text-muted-foreground">N/A</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground text-sm">
+                  {formatKpi(row.peRatio)}
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground text-sm">
+                  {formatKpi(row.pbRatio)}
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground text-sm">
+                  {row.dividendYield !== null
+                    ? `${(parseFloat(row.dividendYield) * 100).toFixed(2)}%`
+                    : <span className="text-muted-foreground">N/A</span>}
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground text-sm">
+                  {formatKpi(row.debtEquity)}
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground text-sm">
+                  {formatKpi(row.evEbitda)}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+          {cashBalance !== '0.00' && (
+            <TableRow className="border-t border-border/50">
+              <TableCell className="font-medium text-muted-foreground italic">CASH</TableCell>
+              <TableCell className="text-muted-foreground">—</TableCell>
+              <TableCell className="text-muted-foreground">—</TableCell>
+              <TableCell className={parseFloat(cashBalance) < 0 ? 'text-red-500' : ''}>
+                {cashBalance}{' '}
+                <span className="text-muted-foreground text-xs">{depotCurrency}</span>
+              </TableCell>
+              <TableCell className="text-muted-foreground">—</TableCell>
+              <TableCell className="text-muted-foreground">—</TableCell>
+              <TableCell className="text-muted-foreground">—</TableCell>
+              <TableCell className="text-muted-foreground">—</TableCell>
+              <TableCell className="text-muted-foreground">—</TableCell>
+              <TableCell className="text-muted-foreground">—</TableCell>
+              <TableCell className="text-muted-foreground">—</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
