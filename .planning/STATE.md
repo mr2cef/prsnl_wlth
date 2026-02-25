@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-02-25T18:48:25.884Z"
+last_updated: "2026-02-25T19:03:44.661Z"
 progress:
   total_phases: 7
   completed_phases: 7
@@ -22,10 +22,10 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 03.1.1 (Cash & Dividend Transactions) — Plan 03 complete
-Plan: 03.1.1-03 COMPLETE
-Status: In Progress — form layer with 5-type dialog implemented; 3 of 4 plans done
-Last activity: 2026-02-25 — Plan 03.1.1-03: AddTransactionDialog extended with 5-type support (CASH IN/OUT/DIVIDEND) and conditional field rendering
+Phase: 03.1.1 (Cash & Dividend Transactions) — COMPLETE
+Plan: 03.1.1-04 COMPLETE
+Status: Phase Complete — all 4 plans done; CASH IN/OUT/DIVIDEND transactions visible in Holdings and Transaction History; human-verified
+Last activity: 2026-02-25 — Plan 03.1.1-04: Display layer with CASH row in HoldingsTable, 5-color TypeBadge in TransactionHistory, computeCashBalance wired into depot page; human-verified end-to-end
 
 Progress: [████████░░] 35%
 
@@ -62,6 +62,7 @@ Progress: [████████░░] 35%
 | Phase 03.1.1-cash-dividend-transactions P01 | 7 | 2 tasks | 5 files |
 | Phase 03.1.1-cash-dividend-transactions P03 | 4 | 2 tasks | 2 files |
 | Phase 03.1.1-cash-dividend-transactions P04 | 8 | 2 tasks | 3 files |
+| Phase 03.1.1-cash-dividend-transactions P04 | 10 | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -145,6 +146,9 @@ Recent decisions affecting current work:
 - [Phase 03.1.1]: TypeBadge lookup table pattern: centralize all badge config in TYPE_BADGE_CONFIG Record, render with single component — cleaner than chained ternary for 5+ types
 - [Phase 03.1.1]: CASH row shows when cashBalance \!== '0.00'; empty state only when both holdings and cash are zero — cash-only depots show CASH row instead of empty state
 - [Phase 03.1.1]: transactionRows reversed before RSC mapping — most-recent-first display without mutating ASC-ordered array used by computeHoldings
+- [Phase 03.1.1-cash-dividend-transactions]: TypeBadge lookup table pattern: centralize all badge config in TYPE_BADGE_CONFIG Record, render with single component — cleaner than chained ternary for 5+ types
+- [Phase 03.1.1-cash-dividend-transactions]: CASH row shows when cashBalance !== '0.00'; empty state only when both holdings and cash are zero — cash-only depots show CASH row instead of empty state
+- [Phase 03.1.1-cash-dividend-transactions]: transactionRows reversed before RSC mapping — most-recent-first display without mutating ASC-ordered array used by computeHoldings
 
 ### Roadmap Evolution
 
@@ -168,5 +172,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-02-25
-Stopped at: Completed 03.1.1-03-PLAN.md — form layer with 5-type AddTransactionDialog and DIVIDEND mode TickerSearchInput
-Resume file: .planning/phases/03.1.1-cash-dividend-transactions-deposit-withdraw-cash-and-record-received-dividends-per-depot/03.1.1-03-SUMMARY.md
+Stopped at: Completed 03.1.1-04-PLAN.md — Phase 03.1.1 complete: display layer with CASH row, 5-color TypeBadge, and total market value; human-verified all 5 transaction types
+Resume file: .planning/phases/03.1.1-cash-dividend-transactions-deposit-withdraw-cash-and-record-received-dividends-per-depot/03.1.1-04-SUMMARY.md
