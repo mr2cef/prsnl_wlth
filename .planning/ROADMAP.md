@@ -66,13 +66,16 @@ Plans:
 
 ### Phase 05.1: Hybrid Price Caching + Loading States (INSERTED)
 
-**Goal:** [Urgent work - to be planned]
-**Requirements**: TBD
+**Goal:** Page renders never block on live API calls; users never see blank KPI values after a stock's first add — skeleton pulses appear while cache warms, then real data fills in automatically
+**Requirements**: CACHE-01
 **Depends on:** Phase 5
-**Plans:** 0 plans
+**Plans:** 4 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 05.1 to break down)
+- [ ] 05.1-01-PLAN.md — Service layer: add getCachedQuoteSWR (SWR variant) and warmTickerCache to service.ts
+- [ ] 05.1-02-PLAN.md — Wire: swap getCachedQuote → getCachedQuoteSWR in RSC pages; add cache warming to POST routes
+- [ ] 05.1-03-PLAN.md — Watchlist client skeletons: kpisLoading in WatchlistRow, Skeleton cells, polling loop in WatchlistClient
+- [ ] 05.1-04-PLAN.md — Holdings client skeletons: isLoading in HoldingsTable, onAdded in AddTransactionDialog, DepotHoldingsSection client boundary
 
 ### Phase 6: DCF Calculator
 **Goal**: Users can compute an intrinsic value estimate for any stock, with inputs auto-populated from financial data, adjustable by the user, and saved persistently per (user, ticker)
@@ -116,7 +119,8 @@ Plans:
 | 03.1. Ticker Search | v1.0 | 3/3 | Complete | 2026-02-25 |
 | 03.1.1. Cash & Dividends | v1.0 | 4/4 | Complete | 2026-02-25 |
 | 4. Holdings KPI Display | v1.1 | 2/2 | Complete | 2026-02-25 |
-| 5. Watchlist | 3/3 | Complete   | 2026-02-25 | - |
+| 5. Watchlist | v1.1 | 3/3 | Complete | 2026-02-25 |
+| 05.1. Hybrid Price Caching | v1.1 | 0/4 | In progress | - |
 | 6. DCF Calculator | v1.1 | 0/TBD | Not started | - |
 | 7. Performance Graph | v1.1 | 0/TBD | Not started | - |
 | 8. Dividend Calendar | v1.1 | 0/TBD | Not started | - |
