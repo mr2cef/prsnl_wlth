@@ -57,7 +57,12 @@ Plans:
   2. User can create tags and assign multiple tags to a watchlist entry
   3. User can filter the watchlist by selecting one or more tags, seeing only matching entries
   4. Each watchlist entry shows current price, P/E, and Dividend Yield sourced from the fundamentals cache (never triggers live API calls at page render)
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 05-01-PLAN.md — Watchlist API routes: POST/DELETE entries, GET/POST tags, PUT tag assignment
+- [ ] 05-02-PLAN.md — RSC page with compound data load, nav links in app-shell and mobile-nav
+- [ ] 05-03-PLAN.md — Client components: WatchlistTable (filter, KPIs, tag editing) + AddToWatchlistDialog
 
 ### Phase 6: DCF Calculator
 **Goal**: Users can compute an intrinsic value estimate for any stock, with inputs auto-populated from financial data, adjustable by the user, and saved persistently per (user, ticker)
@@ -100,8 +105,8 @@ Plans:
 | 3. Transactions & P&L | v1.0 | 3/3 | Complete | 2026-02-24 |
 | 03.1. Ticker Search | v1.0 | 3/3 | Complete | 2026-02-25 |
 | 03.1.1. Cash & Dividends | v1.0 | 4/4 | Complete | 2026-02-25 |
-| 4. Holdings KPI Display | 2/2 | Complete   | 2026-02-25 | - |
-| 5. Watchlist | v1.1 | 0/TBD | Not started | - |
+| 4. Holdings KPI Display | v1.1 | 2/2 | Complete | 2026-02-25 |
+| 5. Watchlist | v1.1 | 0/3 | Not started | - |
 | 6. DCF Calculator | v1.1 | 0/TBD | Not started | - |
 | 7. Performance Graph | v1.1 | 0/TBD | Not started | - |
 | 8. Dividend Calendar | v1.1 | 0/TBD | Not started | - |
