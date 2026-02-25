@@ -1,259 +1,217 @@
 # Pitfalls Research
 
-**Domain:** Value investor portfolio tracker — free APIs, global exchanges, transaction P&L, DCF, performance graphs
-**Researched:** 2026-02-22
-**Confidence:** MEDIUM (training knowledge; no live web verification available — flag critical items for validation before implementation)
+**Domain:** Value investor portfolio tracker — v1.1 analytics additions (KPIs, DCF, performance graph, dividend calendar, watchlist) on top of shipped Next.js 16 / SQLite / yahoo-finance2 v3 stack
+**Researched:** 2026-02-25
+**Confidence:** HIGH for architectural and financial domain knowledge; MEDIUM for yahoo-finance2 v3 API behavior specifics (verify against library source before implementation)
 
 ---
 
 ## Critical Pitfalls
 
-### Pitfall 1: Treating Free Financial APIs as Reliable Infrastructure
+### Pitfall 1: Performance Graph Built as On-Demand Historical Reconstruction
 
 **What goes wrong:**
-You build the entire data layer assuming Yahoo Finance (yfinance) or Alpha Vantage free tier will be available 24/7 with consistent responses. Then Yahoo Finance changes its internal API (as it did in 2023 and again in 2024), yfinance breaks overnight, and all price data stops loading. Or Alpha Vantage's free tier returns a "Thank you for using Alpha Vantage! Our standard API call frequency is 5 calls per minute" JSON object instead of data — silently — and your UI shows stale prices with no error.
+The performance graph ("invested capital vs. market value over time") appears to be a straightforward chart. The naive implementation fetches historical prices for every holding for every past date, replays the transaction log against them, and computes historical market values on request. This hits yahoo-finance2's rate limits within minutes for a depot with 10+ holdings, takes 10-30 seconds to render, fails silently for non-US exchange tickers where historical data has gaps, and produces a blank or broken chart on every page load.
 
 **Why it happens:**
-Developers treat `yfinance` as a first-class SDK when it is actually a reverse-engineered scraper of Yahoo Finance's internal endpoints. Yahoo Finance changes these endpoints without notice. The library has broken multiple times. Similarly, free-tier APIs return error messages inside a 200 OK response body, which naive code treats as valid data.
+The graph looks like a display problem. Developers reach for the existing `getCachedQuote` pattern and add a date parameter. The problem is not display — it is data architecture. Historical portfolio value requires N tickers × M dates of price data, plus correct transaction-log replay at each date. That is O(N×M) API calls, not O(1).
 
 **How to avoid:**
-1. Build an abstraction layer (a "data provider" interface) from day one so you can swap providers without touching the rest of the app.
-2. Never store raw API responses as facts — always validate shape and plausibility before persisting (e.g., price of 0, price of null, price that is 100x the previous price are all failure signals).
-3. Cache aggressively in your own database: always serve from your cache first, fetch from API to refresh. If the API is down, the app still works with stale data.
-4. Detect error-in-200-OK: check if the response is a dict with "Note" or "Information" keys (Alpha Vantage rate limit messages) or if `regularMarketPrice` is None.
-5. Implement per-provider circuit breakers: if N consecutive calls fail, mark provider as degraded and stop hammering it.
+Use the `DepotSnapshot` table that already exists in the schema. Run a nightly cron job (croner is already installed) that records `(depotId, date, investedCapital, marketValue, currency)` for every depot. The graph reads only from this table — zero API calls at render time. Accept that new depots will have a short graph that grows over time. Show a placeholder ("Graph builds from today forward") for depots with fewer than 2 snapshots. The snapshot job reads from `PriceCache` for current prices — do not call yahoo-finance2 inside the snapshot job either; use the existing cache-first service.
 
 **Warning signs:**
-- You call the API directly from your route handlers with no caching layer.
-- Your UI shows "None" or "0.00" for prices without any error indication.
-- Stock detail pages fail completely when the API is slow.
-- You have no fallback when the primary provider is down.
+- Graph calculation calls `getCachedQuote` or `yf.history()` per holding per date
+- Graph page load takes more than 500ms
+- No croner/cron job exists for depot snapshots
+- Graph implementation starts before snapshot job is wired
 
-**Phase to address:** Stock Data / API Integration phase (before any feature that displays prices)
+**Phase to address:** Performance graph phase — but snapshot cron job must be wired in the same phase or earlier; do not defer it
 
 ---
 
-### Pitfall 2: Currency Conversion Ignored Until It Breaks Everything
+### Pitfall 2: DCF Calculator Treats Missing FCF as Zero
 
 **What goes wrong:**
-You build the portfolio tracker assuming all prices are in one currency. A user holds a German stock (EUR), a Swiss stock (CHF), and a US stock (USD). The depot "total value" is calculated by summing raw prices — producing a nonsense number. P&L is calculated in the wrong currency. The performance graph shows a spike whenever EUR/USD moves, even though the underlying stock didn't move.
+The DCF formula requires Free Cash Flow (FCF) as the base input. `FundamentalsCache.freeCashFlow` is `BigInt?` — nullable. For non-US stocks, for REITs, for financial companies (banks, insurers where FCF is not meaningful), and sometimes for small-cap US stocks, yahoo-finance2 returns null for `freeCashflow`. If the DCF calculator receives null and treats it as 0, the formula outputs an intrinsic value of $0 per share, which is displayed as fact. A user sees "intrinsic value: $0.00" for Allianz SE and concludes the tool is broken — or worse, trusts it.
 
 **Why it happens:**
-Free APIs return prices in the local exchange currency (Frankfurt stocks in EUR, London in GBP, etc.) with no automatic conversion. Developers focused on the happy path test only with US stocks, then add non-US stocks later and discover the problem when numbers look wrong.
+The `DcfOverride` table already exists and supports full manual override, but the auto-populate path pulls from `FundamentalsCache` which has nulls. Developers write the happy path (FCF exists) first and add null handling later — but "later" doesn't happen before shipping.
 
 **How to avoid:**
-1. Store the **transaction currency** and the **price currency** on every transaction and price record from the start. Never assume USD.
-2. Pick one "display currency" per depot (user-configurable) and convert everything to it at display time using cached FX rates.
-3. Source FX rates from the same free APIs (Yahoo Finance provides EURUSD=X, GBPUSD=X ticker symbols) and cache them with the same TTL as stock prices.
-4. Always display the original currency alongside the converted value in the UI.
-5. Design the database schema with `currency` columns from day one — retrofitting this is a painful migration.
+The DCF calculator must have two distinct states: "auto-populated" (FCF from cache, prominently shown) and "manual entry required" (FCF is null, show a message: "Free cash flow data unavailable for this ticker — enter manually to calculate"). Never proceed to a DCF result when FCF is null or zero without explicit user confirmation of the zero value. The `DcfOverride` row for (userId, ticker) is the save target in both cases. Show all input assumptions alongside every output: FCF, growth rates, discount rate, terminal growth rate, projection years.
 
 **Warning signs:**
-- Your `Price` model has no `currency` field.
-- Your `Transaction` model has no `currency` field.
-- You're summing values across holdings without a conversion step.
-- Tests use only US-listed ticker symbols.
-
-**Phase to address:** Database schema phase (before any transaction or price data is modeled)
-
----
-
-### Pitfall 3: Cost Basis Calculation Gets Wrong When Stock Splits Happen
-
-**What goes wrong:**
-A user bought 10 shares of a stock at $100 each (cost basis: $1,000). The stock does a 4:1 split. Now they have 40 shares worth $25 each. But the transaction log still shows "10 shares @ $100." The P&L calculation shows a massive fake loss — current value $1,000 vs. cost basis $1,000 looks fine, but the quantity and per-share numbers are wrong. For FIFO/LIFO calculations, the pre-split lots are used with post-split quantities, destroying accuracy.
-
-**Why it happens:**
-Developers log only explicit buy/sell transactions. Stock splits, reverse splits, spin-offs, and rights issues are "corporate actions" that adjust share count and historical price without being a buy or sell. Free APIs may or may not deliver split history. yfinance provides `splits` data but it requires explicit fetching and historical price data is already split-adjusted by default — creating a mismatch if you mix adjusted and unadjusted data.
-
-**How to avoid:**
-1. Decide early: use **split-adjusted prices throughout** (recommended for simplicity) OR store split events and adjust manually. Never mix the two.
-2. If using split-adjusted prices, store the split-adjusted cost basis at transaction time, OR fetch split history and apply retroactively.
-3. Add a `corporate_action` transaction type (in addition to buy/sell) to the transaction schema so splits can be recorded.
-4. When displaying "shares owned," always derive it from the transaction log plus any corporate action adjustments — never store it as a single mutable counter.
-5. Test with stocks that have historical splits (Apple, Tesla, NVIDIA all have well-known split histories).
-
-**Warning signs:**
-- Your transaction schema has only `BUY` and `SELL` types.
-- You never fetch `stock.splits` from yfinance.
-- Your "shares owned" is a simple SUM of buy quantities minus sell quantities with no split adjustment.
-- Historical P&L graphs show sudden discontinuities at split dates.
-
-**Phase to address:** Transaction logging phase (schema design before any P&L calculation)
-
----
-
-### Pitfall 4: Performance Graph Requires Historical Snapshots (Rarely Built Correctly First Time)
-
-**What goes wrong:**
-The performance graph is supposed to show "invested capital vs. current market value over time." Developers build the current-value calculation correctly, then realize the graph requires knowing what the portfolio was worth on every historical date. This means historical prices for every holding on every date. Free APIs have limited historical data resolution, rate limits that make bulk historical fetches expensive, and non-US exchanges often have gaps or entirely missing data.
-
-**Why it happens:**
-The "graph" feature looks simple in the UI — just a line chart. But it requires either: (a) storing daily portfolio snapshots in the database as they happen (which means the graph builds up over time and is empty for new users), or (b) reconstructing history by replaying all transactions against historical prices (which requires bulk historical price data and is API-intensive).
-
-**How to avoid:**
-1. Choose the **snapshot approach**: run a daily job that records `(depot_id, date, invested_capital, market_value)` for every depot. The graph only covers dates since the user started using the app.
-2. Accept that new depots will have an empty or short graph — communicate this to users ("Graph builds up over time").
-3. Do NOT attempt to reconstruct years of historical performance from free APIs — this will hit rate limits, take hours to compute, and produce inaccurate results for non-US stocks.
-4. Run the snapshot job off-peak (nightly cron), not on every page load.
-5. Store snapshots in a simple time-series table: `depot_snapshots(depot_id, date, invested_capital, market_value, currency)`.
-
-**Warning signs:**
-- You plan to compute the graph by replaying transactions against historical prices on every page load.
-- You expect yfinance's `history()` to return complete multi-year daily data for all global exchanges (it won't for many).
-- You have no scheduled job infrastructure in your architecture.
-- The graph feature is planned before the daily snapshot mechanism.
-
-**Phase to address:** Performance graph phase — but snapshot infrastructure must be built in the core architecture phase
-
----
-
-### Pitfall 5: DCF Calculator Uses Wrong Discount Rate Defaults
-
-**What goes wrong:**
-The DCF calculator is auto-populated from financial data. The developer picks a default WACC of 10% because "that's roughly market return." A user runs DCF on a European utility stock with a 2% yield and very low risk — the 10% WACC makes it look massively overvalued. Another user runs it on a high-growth tech stock where 10% is too low. The results are misleading and users either distrust the tool or, worse, trust wrong intrinsic value estimates.
-
-**Why it happens:**
-DCF is sensitive to the discount rate. There is no universal "correct" default. WACC should be company-specific (cost of equity + cost of debt, weighted). Free APIs don't provide WACC directly. Developers either hardcode a single default or use a simplified CAPM estimate that doesn't account for non-US risk-free rates.
-
-**How to avoid:**
-1. Make the discount rate **prominently user-adjustable** — it is not a detail, it is the most important input.
-2. Use a conservative default range (8-12%) with a clear label: "Assumed discount rate (adjust for your required return)."
-3. Show sensitivity: display intrinsic value at discount_rate ± 2% alongside the main estimate, so users see how sensitive the result is.
-4. Use country-appropriate risk-free rate if you can: US 10Y Treasury for US stocks, German Bund for European stocks. Or simply document that the risk-free rate assumption is US-centric.
-5. Clearly label all DCF outputs as "estimates based on assumptions" — not as precise intrinsic values.
-6. The terminal growth rate default should be ≤ 3% (roughly long-run GDP growth). Defaulting to 5%+ produces absurdly optimistic results.
-
-**Warning signs:**
-- DCF outputs are presented without displaying the input assumptions.
-- There is a single hardcoded discount rate with no adjustment UI.
-- Terminal growth rate defaults to the historical revenue growth rate (which can be 20%+, producing nonsense).
-- DCF intrinsic value is displayed without confidence intervals or sensitivity ranges.
+- DCF output displays when `FundamentalsCache.freeCashFlow` is null
+- No "data unavailable" state in the DCF UI
+- DCF result shown without displaying the input assumptions that produced it
+- Terminal growth rate defaults above 3% (produces absurdly optimistic results)
 
 **Phase to address:** DCF calculator phase
 
 ---
 
-### Pitfall 6: Free API Fundamental Data Is Incomplete or Wrong for Non-US Stocks
+### Pitfall 3: KPI Display Shows 0 Instead of N/A for Null Fundamentals
 
 **What goes wrong:**
-P/E, P/B, EV/EBITDA display fine for S&P 500 stocks. For Frankfurt-listed stocks, Tokyo-listed stocks, or smaller exchanges, yfinance returns `None` for most fundamental fields. Alpha Vantage free tier covers mostly US stocks. Financial Modeling Prep free tier covers global stocks but with strict call limits (250 calls/day). The KPI cards show empty or "N/A" for most non-US holdings, which is the opposite of useful.
+`FundamentalsCache` has all KPI fields as `Decimal?` / `BigInt?` (nullable). When a ticker has no data for a field — common for European and Asian mid-caps — the field is null. If the KPI component does not explicitly handle null and instead falls through to a default number (e.g., TypeScript `?? 0`), it displays P/E: 0.00. A P/E of 0 implies infinite earnings per dollar of stock price: the opposite of what no-data means. EV/EBITDA of 0 is equally meaningless. This actively misleads value investors.
 
 **Why it happens:**
-Developers test with Apple, Microsoft, Google. Then a user adds a German mid-cap and everything is blank. Free data providers prioritize US market coverage. Non-US fundamentals require separate data sources (e.g., Morningstar, Refinitiv) that are not free.
+TypeScript's `Prisma.Decimal | null` pattern is correctly typed, but component authors reach for `value?.toFixed(2) ?? '0.00'` as a quick fallback. The `?? '0.00'` is the bug. The correct fallback is `?? 'N/A'`.
 
 **How to avoid:**
-1. Build KPI cards to gracefully degrade: show available fields, clearly mark missing fields as "Data unavailable" rather than blank or 0.
-2. Do not require KPI data to be complete — allow stocks to be tracked even when fundamentals are missing.
-3. For non-US stocks, supplement with the exchange's own reported data where the user can enter it manually ("override" fields).
-4. Document the data coverage gap in the UI ("Fundamentals coverage is best for US-listed stocks").
-5. Consider a hybrid approach: use FMP for fundamentals (250 calls/day is enough for a small user group if cached aggressively), yfinance for prices.
+Write a single `formatKpi(value: Prisma.Decimal | null | undefined, decimals: number): string` utility that returns `'N/A'` for null/undefined and the formatted number otherwise. Use this function everywhere KPIs are displayed — no inline fallbacks. Add a tooltip or footnote explaining "N/A = data not available from Yahoo Finance for this ticker." Test the KPI display with at least one German stock (e.g., ALV.DE) and one Japanese stock (e.g., 7203.T) before shipping.
 
 **Warning signs:**
-- KPI cards crash or throw exceptions when fundamental fields are None.
-- You display 0 instead of "N/A" for missing fundamentals (a P/E of 0 is actively misleading).
-- You test your KPI display only with large-cap US stocks.
-- There's no caching for fundamental data (fundamentals change quarterly, not daily — 24-hour cache is fine).
+- KPI component has `?? 0` or `?? '0.00'` as a fallback for Decimal fields
+- P/E, P/B, EV/EBITDA display "0.00" for non-US tickers
+- No `formatKpi` utility function exists
+- KPI display only tested with AAPL, MSFT, GOOGL
 
-**Phase to address:** Stock KPI display phase
+**Phase to address:** KPIs phase (first analytics phase)
 
 ---
 
-### Pitfall 7: Auth Becomes a Liability on a Self-Hosted App
+### Pitfall 4: Dividend Calendar Conflates Received Dividends with Upcoming API Data
 
 **What goes wrong:**
-You implement a simple username/password auth. No account lockout. No brute-force protection. The app is exposed on the internet for the "small group of friends" — and a bot discovers it and brute-forces credentials. Or: you implement sessions without CSRF protection. Or: password reset emails are never configured because "we know each other and can share passwords." Six months later the app is running fine but has no recovery path when a user forgets their password.
+The schema has a `Dividend` table with a `source` field ("received" | "announced"). The dividend calendar feature is intended to show upcoming dividends from current holdings and API data. If the calendar UI does not visually distinguish "received" (user-entered fact) from "announced" (API-sourced estimate), users cannot tell whether the $0.85 shown is money they already received or a future estimate. Worse, if upcoming dividend amounts are summed into portfolio income figures, estimates are treated as realized income.
 
 **Why it happens:**
-For a small trusted group, security feels like over-engineering. But "self-hosted on the internet" + "no security measures" = easy target regardless of how small the group is.
+Both use the same `Dividend` table. It feels natural to query them together and display them in one list. The distinction matters deeply to users but feels like a UI detail to developers.
 
 **How to avoid:**
-1. Use an established auth library (e.g., Lucia, NextAuth/Auth.js, or better-auth) rather than rolling your own — they include CSRF protection, secure session handling, and rate limiting by default.
-2. Implement account lockout (5 failed attempts → 15-minute lockout) from day one.
-3. If you skip email verification (reasonable for a closed group), have a clear admin-side account management path (admin can reset passwords).
-4. Use `httpOnly` and `Secure` cookie flags on session tokens.
-5. Run behind HTTPS only — do not expose plain HTTP to the internet.
-6. Consider IP allowlisting as an additional layer for a truly closed group.
+Always filter by `source` explicitly in queries. Never mix "received" and "announced" in aggregate totals. In the calendar UI: received dividends show with a confirmed indicator (e.g., "Received" badge, green); announced dividends show with an estimate indicator (e.g., "Upcoming (estimated)" badge, yellow/muted). The `payDate` field on Dividend is nullable — do not display it as "payment date" when null; show "Pay date TBD." For non-US stocks, yahoo-finance2's `quoteSummary` upcoming dividend coverage is sparse; show "No upcoming dividend data" rather than an empty calendar row.
 
 **Warning signs:**
-- You are writing your own session management code.
-- There is no rate limiting on the login endpoint.
-- Passwords are stored with MD5 or SHA-256 without bcrypt/argon2.
-- The app is reachable on HTTP without redirect to HTTPS.
+- Query fetches `Dividend` table without filtering on `source`
+- Calendar shows a combined income total that includes "announced" amounts
+- Null `payDate` displayed as a date (e.g., epoch or "01 Jan 1970")
+- No visual distinction between received and announced in the UI
 
-**Phase to address:** Authentication phase (first milestone)
+**Phase to address:** Dividend calendar phase
 
 ---
 
-### Pitfall 8: Dividend Tracking Confuses "Dividends Received" with "Upcoming Dividends"
+### Pitfall 5: Performance Graph Snapshot Ignores Multi-Currency Holdings
 
 **What goes wrong:**
-The feature spec says "dividend tracking: log historically received dividends + show upcoming dividends from holdings." These are two fundamentally different data sources. "Historically received" is a user transaction (they tell the app when they received a dividend). "Upcoming dividends" is prediction data from an API (ex-dividend date, payment date, estimated amount). Mixing them in the same UI without distinguishing the source causes confusion: users don't know if the figure shown is actual or estimated.
+`DepotSnapshot` has a `currency` field (the depot's display currency). The snapshot job must convert all holding values to the depot currency before summing. The `Transaction` table has `currency` and `fxRate` fields — cost basis is stored in transaction currency. The `PriceCache` table has a `currency` field — prices are in the stock's local exchange currency. If the snapshot job sums raw prices without FX conversion, a EUR depot holding USD and CHF stocks produces a snapshot value mixing three currencies, making the graph line meaningless and jumping erratically on FX moves.
 
 **Why it happens:**
-The feature sounds unified but requires separate data flows. The free API data for upcoming dividends is also unreliable — upcoming dividend data from yfinance is often delayed, missing, or only available for US stocks.
+The existing `DepotPage` also has this problem — `totalMarketValue` computation on line 119-129 of the current depot page sums raw prices without FX conversion. The snapshot job will copy this pattern if not explicitly designed to handle multi-currency.
 
 **How to avoid:**
-1. Keep two separate data models: `DividendReceived` (user-entered, actual amount, actual date) and `DividendForecast` (API-sourced, estimated amount, ex-date).
-2. Clearly label each in the UI — never combine them in the same sum without indicating the source.
-3. For upcoming dividends, clearly mark amounts as "estimated" and dates as "ex-dividend date" (not payment date, which is 2-4 weeks later).
-4. Do not rely on free APIs for reliable upcoming dividend data for non-US stocks — this coverage is very sparse.
-5. Consider allowing users to manually enter upcoming dividend expectations for stocks where API data is missing.
+At snapshot time, for each holding: look up `PriceCache.currency` for the stock. If it differs from the depot's display currency, fetch an FX rate (using the same `getCachedQuote` pattern for tickers like `EURUSD=X`). Store the FX-converted value in the snapshot. If FX data is unavailable for a pair, log a warning and omit that holding from the snapshot rather than summing in the wrong currency. Accept that graph accuracy degrades gracefully when FX data is missing. In a future phase, expose the currency assumption in the graph UI.
 
 **Warning signs:**
-- A single "dividends" table that mixes received and forecasted.
-- Upcoming dividend data displayed with the same confidence as historical received data.
-- You test upcoming dividend display only with US-listed dividend stocks.
+- Snapshot job sums `PriceCache.close` values directly without checking `PriceCache.currency`
+- Snapshot job does not reference `Transaction.fxRate` for invested capital conversion
+- No FX rate lookup in the snapshot calculation
+- Graph line spikes when EUR/USD moves even though the user made no trades
 
-**Phase to address:** Dividend tracking phase
+**Phase to address:** Performance graph phase
 
 ---
 
-### Pitfall 9: Scope Creep From "Value Investing Features"
+### Pitfall 6: Watchlist Fundamentals Trigger N Uncached API Calls
 
 **What goes wrong:**
-You're building a value investor tool. Value investors love data. The feature list expands continuously: add Graham Number, add Shiller P/E, add historical EPS trend, add debt maturity schedule, add management discussion analysis, add news feed, add earnings calendar... Each individual addition seems small. The v1.0 delivery date slips from 3 months to 12 months. The core transaction tracking (the most valuable feature) still has bugs while advanced KPIs are being added.
+The watchlist page shows KPIs (P/E at minimum) for every entry. If the user has 20 watchlist items, the page calls `getCachedFundamentals()` 20 times in parallel. Each call checks `isFundamentalsStale()` — a DB query — then potentially calls yahoo-finance2. With a 7-day fundamentals TTL, this is usually a cache hit. But on first load for each ticker, or after the TTL expires, all 20 calls go to yahoo-finance2 simultaneously. Yahoo-finance2 (which wraps Yahoo Finance's internal endpoints) may throttle or return errors for burst requests from a single IP. The watchlist page shows blank KPIs for half the tickers.
 
 **Why it happens:**
-Value investing has an enormous universe of analytical frameworks. Each one is individually compelling. The developer shares the intellectual interest and keeps adding "just one more metric."
+`getCachedFundamentals` is already a cache-first function, but the existing usage (depot page) has at most 10-15 tickers. A watchlist may have 30-50 tickers. The burst pattern is qualitatively different.
 
 **How to avoid:**
-1. Lock the KPI list for v1.0: P/E, P/B, Dividend Yield, Debt/Equity, EV/EBITDA — that's it. No additions without removing one.
-2. Treat DCF as a standalone tool, not a permanent data display — a user opens it, adjusts parameters, gets an estimate, closes it.
-3. "Watchlist with tags" is a complexity magnet — keep it simple: stocks + tags, no nested tags, no tag hierarchies.
-4. Defer everything that requires a new external data source to v2.0.
-5. Build a simple "feature request" note in `.planning/` where ideas go to be evaluated later — not directly into the backlog.
+Do not call `getCachedFundamentals` for all watchlist tickers in parallel in the page's RSC render. Instead: (1) read all `FundamentalsCache` records for watchlist tickers in a single Prisma query (one DB round trip); (2) identify which are stale; (3) refresh stale ones via the nightly job, not on page load. The watchlist page should always serve from cache, never trigger live API calls. Accept that fresh-to-cache tickers show "Data loading" until the next nightly refresh. Alternatively, add a manual "refresh" server action that refreshes one ticker at a time on user request.
 
 **Warning signs:**
-- The feature list is growing faster than features are being completed.
-- You are researching data sources for KPIs that aren't in the original spec.
-- "Just one more metric" is a phrase being used.
-- Phase 1 is still incomplete while Phase 3 work has started.
+- Watchlist page calls `getCachedFundamentals()` in a `Promise.all()` over all entries
+- First watchlist page load for a user with 20+ entries takes 15+ seconds
+- Logs show multiple simultaneous yahoo-finance2 calls from the same page load
+- No single-query read path for all watchlist tickers' fundamentals
 
-**Phase to address:** Every phase — enforce at planning time, not during execution
+**Phase to address:** Watchlist phase
 
 ---
 
-### Pitfall 10: Historical Price Data Gaps for Non-US Exchanges
+### Pitfall 7: DCF Override Not Tied to fundamentalsCache fetchedAt — Stale Defaults Silently
 
 **What goes wrong:**
-When building the performance graph or reconstructing historical P&L, you fetch historical prices for each holding. For US stocks, yfinance provides complete daily data going back 20+ years. For Frankfurt (XETRA), Tokyo, Hong Kong, or smaller exchanges, you get data but with gaps: missing days (some are not market holidays), different trading hours reflected in timestamps, and prices in local currency with no FX history aligned to those dates.
+`DcfOverride` stores user-adjusted values per (userId, ticker). The auto-populate path reads from `FundamentalsCache`. When the fundamentals are refreshed (new quarterly earnings, FCF changes), the `DcfOverride` row still exists with the user's old manually-entered values. The user has no way to know the underlying data changed. Worse: if the auto-populate path reads `DcfOverride` first and never shows what the fresh API data says, the user's DCF model silently diverges from reality.
 
 **Why it happens:**
-yfinance's historical data quality varies enormously by exchange. The library uses Yahoo Finance's internal data, which itself has gaps for non-US markets. Developers discover this only when they look at actual data for specific stocks.
+Saves are correct (user overrides persist). But there is no concept of "the data changed since you last saved — here is what the API now says vs. what you have saved."
 
 **How to avoid:**
-1. Test your data fetching with at least one stock from each major exchange you intend to support before building the graph feature.
-2. Build gap tolerance into your snapshot system: if a price is missing for a date, use the last known price (carry-forward).
-3. Do not use historical price reconstruction as the primary graph approach — use daily snapshots instead (see Pitfall 4).
-4. Document the supported exchange coverage explicitly so users have correct expectations.
+Always show two values side by side in the DCF UI: "From API" (current `FundamentalsCache` value) and "Your value" (from `DcfOverride` if it exists). Add a "Reset to latest data" button that clears the override for a field (sets it to null in `DcfOverride`). When the DCF is calculated, log in the output which inputs came from API vs. user override. Do not auto-update `DcfOverride` on fundamentals refresh — user overrides are intentional and must be changed explicitly.
 
 **Warning signs:**
-- You've only tested with NYSE/NASDAQ-listed stocks during development.
-- Your performance graph calculation assumes price data exists for every calendar day.
-- You have no handling for None/NaN in historical price arrays.
+- DCF UI shows only the `DcfOverride` value with no comparison to current API data
+- No "reset to API data" action per field
+- DCF result shown without indicating which inputs are user-overridden vs. API-sourced
 
-**Phase to address:** Performance graph / snapshot architecture phase
+**Phase to address:** DCF calculator phase
+
+---
+
+### Pitfall 8: Charting Library Added Without Dark Mode / RSC Boundary Planning
+
+**What goes wrong:**
+No charting library is currently installed. Adding one for the performance graph (Recharts is the standard choice for React) requires: (1) the library works in a React 19 / Next.js 16 environment; (2) it can be styled for dark mode via Tailwind 4 CSS variables; (3) it must render client-side (charts use browser APIs — they cannot be Server Components). Adding a chart library without a plan for these three constraints produces: a broken chart on the RSC boundary error page, a white chart on a dark background, or a library incompatibility that requires a rewrite.
+
+**Why it happens:**
+Developers add Recharts, put it in a Server Component, and hit the "window is not defined" or "use client required" error. They then wrap everything in `"use client"` and wonder why their data fetching now runs on the client.
+
+**How to avoid:**
+The chart component must be a Client Component (`"use client"`). The data fetching (snapshot query) happens in a Server Component (the page). The Server Component fetches snapshot data, serializes it to plain numbers (no Prisma.Decimal objects across RSC boundary), and passes it as props to the chart Client Component. Recharts 2.x works with React 19 but verify at install time — check for peer dependency warnings. Style via CSS custom properties that Tailwind 4 / shadcn already defines (`--background`, `--foreground`, `--muted`, etc.) rather than hardcoded hex values. Test in dark mode immediately after wiring.
+
+**Warning signs:**
+- Chart component does not have `"use client"` directive
+- Chart colors are hardcoded hex values instead of CSS variables
+- Recharts import causes `window is not defined` during build
+- Chart receives Prisma.Decimal objects as props (will fail at RSC boundary)
+
+**Phase to address:** Performance graph phase
+
+---
+
+### Pitfall 9: Snapshot Job Runs During Market Hours — Captures Intraday Noise
+
+**What goes wrong:**
+The croner job is scheduled at an arbitrary time (e.g., every 24 hours from when the job was first registered). If it runs at 2pm on a weekday, it captures the intraday price — which may be mid-swing, before the market closes. The performance graph shows the depot value jumping up and down intraday rather than a clean end-of-day line. Value investors care about end-of-day settled values, not noise.
+
+**Why it happens:**
+Developers set `"*/24 * * * *"` or "run every 24 hours from startup" without anchoring to a specific wall-clock time.
+
+**How to avoid:**
+Schedule the snapshot job at a fixed time after all relevant markets close. For a global depot (EUR, USD, JPY), the last major market to close is US Eastern time. Schedule the job at 23:00 UTC (7pm ET, after US market close, before Tokyo open for the next day). Use croner's fixed-schedule syntax: `"0 23 * * *"` (23:00 UTC daily). Document this in the job code. Also: if `PriceCache` for a ticker has no entry for today (price fetch failed), carry forward the last known price for the snapshot rather than skipping the holding.
+
+**Warning signs:**
+- Croner job is registered with a relative interval ("every 24 hours") instead of a fixed time
+- Graph shows intraday price fluctuations rather than daily settled values
+- No carry-forward logic when today's price is missing from `PriceCache`
+
+**Phase to address:** Performance graph phase
+
+---
+
+### Pitfall 10: Watchlist Tag Junction Table Used Incorrectly — Tags Not Scoped to User
+
+**What goes wrong:**
+The `Tag` table has `@@unique([userId, name])` — tags are user-scoped, which is correct. `WatchlistTag` is a junction between `WatchlistEntry` and `Tag`. If tag creation and assignment are implemented without enforcing that the `Tag.userId` matches the `WatchlistEntry.userId`, one user can inadvertently see or use another user's tags. This is not a severe security issue (tags are not financial data) but produces a confusing UX where users see tags they didn't create.
+
+**Why it happens:**
+The junction table pattern is straightforward to write but the userId scope check is easily forgotten when creating a new tag alongside a watchlist entry assignment. The Prisma schema enforces the unique constraint but not the cross-user assignment rule.
+
+**How to avoid:**
+Tag creation server actions must always set `userId` from the authenticated session, never from the request body. Before assigning a tag to a watchlist entry, verify `tag.userId === session.user.id`. If a tag is assigned from the request with only a `tagId`, fetch it from DB and verify ownership before inserting into `WatchlistTag`. This check belongs in the server action or Route Handler, not in the component. Add a test case: user A cannot assign user B's tags to their watchlist entries.
+
+**Warning signs:**
+- Tag creation accepts `userId` from request body instead of session
+- Server action assigns tag to entry without verifying `tag.userId === session.user.id`
+- No test for cross-user tag assignment rejection
+
+**Phase to address:** Watchlist phase
 
 ---
 
@@ -261,15 +219,14 @@ yfinance's historical data quality varies enormously by exchange. The library us
 
 | Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
 |----------|-------------------|----------------|-----------------|
-| Call API directly from route handlers (no cache) | Fast to build | Every page load hits rate limit; app breaks when API is down | Never — always cache |
-| No currency field on Price/Transaction | Simpler schema | Complete rewrite when non-US stocks are added | Never — add from day one |
-| Compute P&L from raw transaction sum | Simple math | Breaks with splits, corporate actions | Never for a financial app |
-| Single hardcoded discount rate in DCF | Quick to build | Misleading results for all non-average stocks | Never — must be adjustable |
-| Skip daily snapshot job, reconstruct graph on-demand | No infrastructure needed | Rate limit exhaustion, slow pages, inaccurate for non-US | Never for this approach |
-| Store "shares owned" as a mutable counter | Simple DB reads | Corrupts with any transaction bug; can't reconstruct history | Never — derive from transaction log |
-| Display 0 when fundamental data is missing | No null handling needed | Actively misleading (P/E of 0 means infinite valuation) | Never — always show "N/A" |
-| Roll your own session management | Full control | Missing CSRF, timing attacks, session fixation bugs | Never — use auth library |
-| Merge upcoming and received dividends into one model | Simpler schema | Users can't trust which data is actual vs. estimated | Never — separate models required |
+| Compute performance graph on-demand from historical prices | No snapshot infrastructure | Rate limit exhaustion, 30-second page loads, broken for non-US stocks | Never — use snapshots |
+| Display `?? 0` for null KPI fields | Quick to write | P/E 0, EV/EBITDA 0 are actively misleading to value investors | Never — always `?? 'N/A'` |
+| Skip FX conversion in snapshot job | Simpler calculation | Graph line meaningless and noisy for multi-currency depots | Only if all depot holdings are in one currency — document explicitly |
+| Load all watchlist fundamentals in parallel on page render | Simple code | API burst throttle; slow page for large watchlists | Never — always cache-read first |
+| Put chart component in Server Component | Fewer `"use client"` boundaries | `window is not defined` build error | Never — charts must be Client Components |
+| Show DCF result when FCF is null | Avoids empty state design | $0 intrinsic value shown as fact; destroys user trust | Never — require explicit manual FCF input |
+| Tags sourced from request body `userId` | Simpler form handling | Cross-user tag contamination | Never — always from session |
+| Schedule snapshot job with relative interval | Easy to set up | Captures intraday prices; noisy graph | Never — use fixed UTC time |
 
 ---
 
@@ -277,13 +234,13 @@ yfinance's historical data quality varies enormously by exchange. The library us
 
 | Integration | Common Mistake | Correct Approach |
 |-------------|----------------|------------------|
-| yfinance (Python) | Treat `None` fields as valid data; call for every request | Validate all fields; cache responses in DB; circuit-break on failures |
-| Alpha Vantage free tier | Not detecting rate-limit JSON responses (200 OK with error message) | Check for "Note" / "Information" keys in response before parsing as data |
-| FMP free tier | Exceeding 250 calls/day by fetching fundamentals per-page-view | Cache fundamentals per stock for 24h; batch-fetch on schedule |
-| Yahoo Finance FX rates (EURUSD=X) | Fetching FX on every price display | Cache FX rates for 1h; fetch alongside stock prices in same batch |
-| yfinance `history()` | Mixing adjusted and unadjusted prices (creates split discontinuities) | Pick one; use `auto_adjust=True` consistently throughout |
-| yfinance ticker symbols for non-US | Using wrong exchange suffix (Frankfurt needs `.DE`, not `.F` or no suffix) | Validate ticker + exchange suffix at transaction entry time; test each exchange |
-| yfinance fundamental data | Fields like `forwardPE`, `bookValue` being None for non-US stocks | Graceful None handling on every KPI field; never chain attribute access without guard |
+| yahoo-finance2 v3 `quoteSummary` for FCF | Accessing `result.financialData.freeCashflow` — note lowercase 'c' | Field is `freeCashflow` not `freeCashFlow` (Yahoo inconsistency); already handled in `yahoo-provider.ts` — do not rename in new code |
+| yahoo-finance2 v3 dividend data | Calling `quoteSummary` with `assetProfile` module for dividend info | Use `summaryDetail.dividendRate` and `summaryDetail.exDividendDate` from the already-fetched `summaryDetail` module — no new API calls needed |
+| yahoo-finance2 `FailedYahooValidationError` | Letting validation errors propagate; dropping partial data | The existing pattern in `yahoo-provider.ts` already handles this correctly — copy the try/catch pattern, do not simplify it |
+| Prisma `BigInt` fields across RSC boundary | Passing `BigInt` values as props to Client Components | BigInt is not serializable via JSON; convert to `number` (safe for display) or `string` before crossing RSC boundary — same issue as `Prisma.Decimal`, already handled in depot page via `.toString()` |
+| `DepotSnapshot.marketValue` is `Decimal` | Using `Prisma.Decimal` in chart data arrays | Chart libraries expect `number[]` — call `.toNumber()` on Decimal before building chart dataset |
+| Croner in Next.js 16 | Registering croner job inside a React component or in a Server Action | Croner jobs must be registered in a singleton module loaded at app startup — use `instrumentation.ts` (Next.js instrumentation hook) or a dedicated server-side module; never register inside RSC/SA |
+| `DcfOverride` nullable fields | Treating null override as "user set it to zero" | Null means "no override — use API data"; never treat null override as a user choice of 0; always check `?? apiValue` not `?? 0` |
 
 ---
 
@@ -291,11 +248,11 @@ yfinance's historical data quality varies enormously by exchange. The library us
 
 | Trap | Symptoms | Prevention | When It Breaks |
 |------|----------|------------|----------------|
-| Fetching fresh API data on every depot page load | Page loads take 5-30 seconds; rate limits hit daily | Cache in DB; serve stale-while-revalidate | From the first real user |
-| Computing portfolio market value in Python/application layer with N API calls | O(N) API calls per page where N = number of holdings | Store last known price in DB; update via scheduled job | At 10+ holdings |
-| Generating performance graph from transaction replay + historical prices | Minute-long page loads; API timeouts | Pre-computed daily snapshots | From first graph render |
-| Loading all transactions for P&L in a single query without pagination | Slow queries for users with 100+ transactions | Index on depot_id; paginate transaction list | At ~200 transactions |
-| Fetching fundamentals fresh for every stock in a watchlist view | N API calls per watchlist load | Cache fundamentals in DB with 24h TTL | At 10+ watchlist stocks |
+| N watchlist fundamentals calls on page load | Watchlist page takes 5-30s; API throttle errors in logs | Single Prisma query for all cached fundamentals; stale refresh deferred to nightly job | At 10+ watchlist entries |
+| Snapshot job calls live API for prices | Snapshot job takes minutes; API rate limit hit nightly | Snapshot job reads only from `PriceCache` (already refreshed by price job); no live API calls | From first depot with 10+ holdings |
+| Chart renders with Decimal/BigInt props | Build error or runtime crash at RSC boundary | Serialize all numeric data to `number` or `string` before passing to chart Client Component | Every time a chart is rendered |
+| Performance graph queries all snapshots without date limit | Slow query for depots with years of snapshots | Add date range filter (`last 12 months` default); add Prisma index on `[depotId, date]` — already exists in schema | At 365+ snapshots per depot |
+| DCF recalculation on every keystroke without debounce | Expensive re-render on every character typed in DCF form | Debounce DCF recalculation by 300ms on input change; keep calculation in pure function, not a server action | On every user input |
 
 ---
 
@@ -303,13 +260,11 @@ yfinance's historical data quality varies enormously by exchange. The library us
 
 | Mistake | Risk | Prevention |
 |---------|------|------------|
-| No brute-force protection on login | Account takeover for any user in the group | Rate limit login endpoint: 5 attempts → 15-minute lockout |
-| HTTP without HTTPS on a server exposed to internet | Credentials transmitted in plaintext | Enforce HTTPS; HTTP → HTTPS redirect; HSTS header |
-| Storing passwords with weak hashing (MD5, SHA256, plain bcrypt without work factor increase) | Credential database dump → cracked passwords | Use argon2id or bcrypt with cost factor ≥ 12 |
-| Depot visibility enforced only in UI (not in queries) | User modifies request to see another user's private depot | Enforce privacy in every DB query, not just UI routing |
-| No CSRF protection on state-changing endpoints | Forged requests from external site cause unintended transactions | Use established auth library with CSRF built-in |
-| API keys for financial data stored in frontend code | API key exposed to browser; abused by anyone who visits the app | All API calls to financial APIs must be server-side only |
-| Financial data served without authentication on "public depot" routes | Overly permissive public access | Public depots: read-only, no personal data exposed; all write operations require auth |
+| Tag `userId` accepted from request body | User assigns their tags to another user's watchlist entry (or vice versa) | Always take `userId` from `session.user.id` in server actions — never trust client-supplied userId |
+| DCF overrides not scoped to current user | User reads or overwrites another user's DCF assumptions | Prisma query for `DcfOverride` must always include `userId: session.user.id` in `where` clause |
+| Watchlist entries not scoped to current user | User reads another user's watchlist | All `WatchlistEntry` queries must include `userId: session.user.id` |
+| Public depot snapshot data exposed | Non-owner sees exact portfolio value history via snapshot API | Snapshot data is depot-scoped; apply same `OR [ownerId, isPublic, shares]` guard used in depot page to any snapshot endpoint |
+| Dividend records not scoped to depot | Cross-depot dividend leakage | `Dividend` table is ticker-scoped (not depot-scoped); received dividends must be tied to a depot via the transaction type — verify `Dividend.source === 'received'` entries are linked to a specific depotId via Transaction |
 
 ---
 
@@ -317,28 +272,27 @@ yfinance's historical data quality varies enormously by exchange. The library us
 
 | Pitfall | User Impact | Better Approach |
 |---------|-------------|-----------------|
-| Displaying N/A for every KPI on non-US stocks with no explanation | Users think the app is broken | Show "Data unavailable for this exchange" with context |
-| P&L shown without making cost basis methodology explicit | Confusion when numbers don't match broker statements | Display "Average cost method" or chosen method as a label |
-| Performance graph empty for new users with no explanation | Users think the graph is broken | Show "Graph builds over time from today forward" placeholder message |
-| DCF intrinsic value shown without showing inputs | Users trust a black-box number | Always show key DCF inputs (growth rate, discount rate, years) alongside the output |
-| Currency mixed in depot totals without conversion | Nonsense totals that users can't trust | Show totals only when all values are in the same currency, or make conversion explicit |
-| Transaction entry with no ticker validation | Users enter wrong tickers (typos, wrong exchange) and don't notice | Validate ticker against API at entry time; show stock name for confirmation |
-| Watchlist and depot are separate but the UI makes this confusing | Users add to watchlist thinking it's tracked in a depot | Clear visual distinction between watchlist (monitoring) and depot (ownership) |
+| Performance graph empty for new depots with no message | User thinks chart is broken; questions app reliability | Show "Performance tracking starts from today. Check back tomorrow for your first data point." placeholder with correct icon |
+| DCF intrinsic value shown without input assumptions | User can't verify or understand the output; "black box" | Always display: FCF used, growth rate stage 1/2, discount rate, terminal growth rate, years — collapsible but present |
+| Upcoming dividends shown with same visual weight as received | User treats estimates as confirmed income | Color code: received = solid/confirmed palette; upcoming = muted/estimate palette with explicit "Estimated" label |
+| Watchlist KPIs blank with no explanation | User thinks KPIs are broken, not missing | Blank KPI cell should have tooltip: "No data available for this ticker from Yahoo Finance" |
+| Tag filter on watchlist resets on navigation | User filters by "researching", navigates to depot, returns to watchlist, filter is gone | Persist tag filter in URL query params (`?tag=researching`) so browser back works correctly |
+| Dividend calendar shows only future dates with no past context | User cannot see historical received dividend pattern | Show rolling 12-month view: past 6 months + next 6 months; received in past half, upcoming in future half |
 
 ---
 
 ## "Looks Done But Isn't" Checklist
 
-- [ ] **Transaction P&L:** Cost basis looks correct with simple buys — verify with a sell, then another buy, then check FIFO ordering is correct
-- [ ] **Currency handling:** Depot total looks right for US stocks — verify that a EUR-denominated stock shows the correct converted value, not the raw EUR number
-- [ ] **Stock splits:** Share count and P&L look right — verify using a stock with a known historical split (e.g., Apple 4:1 in 2020)
-- [ ] **API data fallback:** KPI cards display — verify what happens when you disconnect from the internet or the API returns 500
-- [ ] **Non-US fundamentals:** KPIs display for Apple — verify what happens for a Frankfurt-listed stock (expect many N/A fields, should not crash)
-- [ ] **DCF calculator:** Intrinsic value displays — verify the terminal value formula, not just the discounted cash flow sum
-- [ ] **Performance graph:** Graph shows for established user — verify that a brand-new depot shows a useful placeholder, not an empty chart or error
-- [ ] **Private depot isolation:** Private depot is hidden from depot owner's view in private mode — verify by logging in as a different user and confirming depot is not visible OR accessible via direct URL
-- [ ] **Dividend data clarity:** Upcoming dividends display — verify the displayed dates and amounts are clearly marked as "estimated" not "confirmed"
-- [ ] **Rate limit handling:** KPIs load normally — verify what happens when you simulate an API rate limit response (mock the 429 or the Alpha Vantage "Note" JSON)
+- [ ] **KPI display:** Renders for AAPL — verify it renders correctly (N/A fields, no 0s) for ALV.DE (German) and 7203.T (Japanese)
+- [ ] **DCF calculator:** Shows intrinsic value for AAPL — verify it shows "data unavailable" state (not $0) for a stock with null FCF
+- [ ] **DCF calculator:** Saves override — verify "Reset to latest data" restores API values and clears the DcfOverride row
+- [ ] **Performance graph:** Renders for a depot with 30+ snapshots — verify it shows placeholder (not error) for a depot with 0 snapshots
+- [ ] **Performance graph:** Looks correct in dark mode — verify chart colors are CSS variables, not hardcoded hex
+- [ ] **Dividend calendar:** Shows upcoming dividends — verify received and announced entries are visually distinct; verify null payDate does not display as "Jan 1 1970"
+- [ ] **Watchlist fundamentals:** Loads for 5 tickers — verify page load time with 25 tickers (all cache hits); simulate a stale cache and verify no API burst
+- [ ] **Snapshot job:** Runs and records a snapshot — verify it fires at the correct UTC time (not relative interval); verify it carries forward yesterday's price when today's PriceCache is missing
+- [ ] **Multi-currency snapshot:** Snapshot records correct value — verify with a depot holding one EUR stock and one USD stock that the snapshot is not a raw sum of different currencies
+- [ ] **Tag scoping:** Creates a tag — verify user B cannot see or use user A's tags; verify tag assignment server action reads userId from session
 
 ---
 
@@ -346,14 +300,13 @@ yfinance's historical data quality varies enormously by exchange. The library us
 
 | Pitfall | Recovery Cost | Recovery Steps |
 |---------|---------------|----------------|
-| No currency fields (schema without currency) | HIGH | Add currency columns with migration; audit all P&L calculations; potentially re-enter transactions |
-| Wrong DCF formula | LOW | Fix formula; results update on next calculation; add test cases |
-| No API caching layer | MEDIUM | Add cache table/Redis; wrap all API calls in cache-first logic; no data loss but significant refactor |
-| Shares owned stored as counter (not derived) | HIGH | Reconstruct from transaction log; may have data integrity issues; add recalculation job |
-| Mixed adjusted/unadjusted price data | HIGH | Identify which prices are which; rebuild price history table; may require re-fetching all historical data |
-| Missing split handling | MEDIUM | Add corporate_action transaction type; replay known splits; verify against current share counts |
-| Auth rolled manually without CSRF | MEDIUM | Replace with established auth library; session migration; user re-login required |
-| Graph as on-demand historical reconstruction | MEDIUM | Build snapshot job; graph empty until snapshots accumulate; acceptable for v1.0 reset |
+| Graph implemented as on-demand reconstruction (no snapshots) | HIGH | Build snapshot job; backfill is not possible from free APIs; graph will be empty until snapshots accumulate; communicate reset to users |
+| DCF showing $0 for null FCF (deployed to users) | LOW | Fix null guard; add "data unavailable" state; existing DcfOverride rows are unaffected |
+| KPIs showing 0 for missing data | LOW | Replace `?? 0` with `?? 'N/A'` throughout; pure display change, no schema change |
+| Dividend calendar conflating received/announced | LOW-MEDIUM | Add `source` filter to queries; add visual distinction in UI; no schema change needed |
+| Snapshot job fires at wrong time (intraday prices) | LOW | Update croner schedule to fixed UTC time; existing snapshot data is incorrect but only for the first period — purge and restart |
+| Watchlist burst-calling API | MEDIUM | Refactor page to single Prisma batch read; add nightly refresh-only pattern; no data loss |
+| Tag userId sourced from client | MEDIUM | Add session-scoped userId enforcement in server actions; audit existing tag records for cross-user contamination |
 
 ---
 
@@ -361,34 +314,28 @@ yfinance's historical data quality varies enormously by exchange. The library us
 
 | Pitfall | Prevention Phase | Verification |
 |---------|------------------|--------------|
-| Unreliable free API — no abstraction or cache | Phase: Stock Data / API Integration | API provider can be swapped without changing business logic; cache-first verified with mock API |
-| Missing currency fields | Phase: Database Schema (first phase) | Every Price and Transaction record has a currency field |
-| Stock split / corporate action blindspot | Phase: Transaction Logging | Transaction schema has corporate_action type; P&L tested with split-adjusted vs. raw comparison |
-| Performance graph requires snapshots | Phase: Core Architecture | Daily snapshot job exists before graph feature is built |
-| DCF wrong defaults or formula | Phase: DCF Calculator | Formula verified against known example; discount rate is adjustable in UI |
-| Non-US fundamental data is sparse | Phase: Stock KPI Display | All KPI fields handle None gracefully; N/A displayed correctly for Frankfurt test stock |
-| Auth without rate limiting or CSRF | Phase: Authentication | Brute-force protection verified; CSRF tested; HTTPS enforced |
-| Dividend model conflates received vs. forecasted | Phase: Dividend Tracking | Two separate data models; UI clearly distinguishes actual vs. estimated |
-| Scope creep from value investing features | Every phase | Feature list is locked before phase planning; no additions without explicit decision |
-| Historical price gaps for non-US | Phase: Performance Graph | Gap-fill (carry-forward) implemented; tested with Frankfurt-listed stock price history |
+| Graph as on-demand reconstruction | Performance graph phase (snapshot job wired first) | Graph page load < 200ms; snapshot row exists after cron fires |
+| DCF null FCF treated as zero | DCF calculator phase | DCF shows "data unavailable" state for a ticker with null `freeCashFlow` in cache |
+| KPI 0 instead of N/A | KPIs phase | ALV.DE and 7203.T show N/A for sparse fields, not 0 |
+| Dividend calendar conflation | Dividend calendar phase | Received and announced entries are visually distinct; source filter present in all queries |
+| Multi-currency snapshot | Performance graph phase | Depot with EUR + USD holdings produces correct converted snapshot value |
+| Watchlist API burst | Watchlist phase | Page with 20+ entries loads in < 500ms (all cache hits); no live API calls from watchlist page render |
+| DCF override staleness | DCF calculator phase | "From API" vs "Your value" shown side by side; "Reset" button clears override fields |
+| Chart in Server Component | Performance graph phase | Build succeeds with no `window is not defined` error; dark mode chart verified |
+| Snapshot intraday noise | Performance graph phase | Croner job uses `"0 23 * * *"` UTC fixed schedule; documented in code |
+| Tag cross-user contamination | Watchlist phase | Server action test: assigning tagId belonging to another user is rejected |
 
 ---
 
 ## Sources
 
-- Training knowledge on yfinance library behavior, Yahoo Finance API instability history (2023–2024 breaking changes). **Confidence: MEDIUM** — verify against current yfinance GitHub issues before implementation.
-- Training knowledge on Alpha Vantage rate limiting and error response format (200 OK with JSON error message). **Confidence: MEDIUM** — verify current response format from Alpha Vantage documentation.
-- Training knowledge on FMP (Financial Modeling Prep) free tier limits (250 calls/day). **Confidence: LOW** — verify current free tier limits from FMP documentation, as they change frequently.
-- Training knowledge on DCF modeling best practices, value investing frameworks, terminal value calculation. **Confidence: HIGH** — mathematical/financial knowledge, not API-dependent.
-- Training knowledge on portfolio accounting: cost basis methods, corporate action handling, currency conversion requirements. **Confidence: HIGH** — accounting standards, not technology-dependent.
-- Training knowledge on auth security: argon2id, bcrypt cost factors, CSRF, HTTPS enforcement. **Confidence: HIGH** — well-established security practices.
-
-**Note on research limitations:** WebSearch, WebFetch, and Brave Search were unavailable during this research session. All findings are based on training knowledge (cutoff: August 2025). Before implementation, independently verify:
-1. Current yfinance API stability and supported exchanges — check GitHub issues
-2. Current FMP free tier call limits — check FMP pricing page
-3. Current Alpha Vantage rate limit response format — check their documentation
-4. Whether any new free financial data providers have emerged in 2025–2026
+- Codebase inspection (2026-02-25): `prisma/schema.prisma`, `src/lib/stock/yahoo-provider.ts`, `src/lib/stock/cache.ts`, `src/lib/stock/service.ts`, `src/app/(app)/depots/[id]/page.tsx`, `package.json`. HIGH confidence — direct code analysis.
+- Financial domain knowledge: DCF formula behavior with null inputs, value investing KPI semantics (P/E of 0 vs N/A), dividend ex-date vs pay-date distinction. HIGH confidence — stable financial knowledge.
+- yahoo-finance2 v3 library: field names and null behavior for non-US fundamentals derived from existing `yahoo-provider.ts` implementation plus training knowledge. MEDIUM confidence — verify `quoteSummary` module fields against yahoo-finance2 v3 docs or source before implementing new data extraction.
+- Next.js 16 RSC / Client Component boundary: `"use client"` requirement for browser APIs (charting), `Prisma.Decimal` / `BigInt` non-serializability across RSC boundary. HIGH confidence — confirmed by existing depot page pattern in codebase.
+- croner scheduling: fixed cron expression vs. relative interval distinction. HIGH confidence — stable cron behavior.
+- Prisma 7.x nullable field handling: `Decimal?` / `BigInt?` fields in schema map to `Prisma.Decimal | null` in TypeScript. HIGH confidence — confirmed by schema inspection.
 
 ---
-*Pitfalls research for: Value investor portfolio tracker (Depot Manager v1.0)*
-*Researched: 2026-02-22*
+*Pitfalls research for: Depot Manager v1.1 — KPIs, DCF, performance graph, dividend calendar, watchlist*
+*Researched: 2026-02-25*
