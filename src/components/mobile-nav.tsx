@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Briefcase } from "lucide-react";
+import { LayoutDashboard, Briefcase, Bookmark } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/depots", label: "Depots", icon: Briefcase },
+  { href: "/watchlist", label: "Watchlist", icon: Bookmark },
 ];
 
 export function MobileBottomNav() {
