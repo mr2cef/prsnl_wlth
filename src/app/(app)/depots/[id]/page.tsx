@@ -64,6 +64,22 @@ export default async function DepotPage({
   const quotes = await Promise.all(tickers.map((t) => getCachedQuote(t)));
   const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
 
+  // Batch-fetch fundamentals for all held tickers in one SQL query (never getCachedFundamentals per ticker)
+  const fundamentalsRows = await prisma.fundamentalsCache.findMany({
+    where: { ticker: { in: tickers } },
+    select: {
+      ticker: true,
+      peRatio: true,
+      pbRatio: true,
+      dividendYield: true,
+      debtEquity: true,
+      evEbitda: true,
+    },
+  });
+  const fundamentalsMap = new Map(
+    fundamentalsRows.map((row) => [row.ticker, row])
+  );
+
   // Serialize holdings for RSC boundary — Decimal objects cannot cross RSC boundary
   const holdingsDisplay = Array.from(holdingsMap.values()).map((h) => {
     const quote = quoteMap.get(h.ticker);
@@ -77,6 +93,7 @@ export default async function DepotPage({
       unrealizedPnl && !h.totalCost.isZero()
         ? unrealizedPnl.dividedBy(h.totalCost).times(100)
         : null;
+    const fundamentals = fundamentalsMap.get(h.ticker) ?? null;
     return {
       ticker: h.ticker,
       quantity: h.quantity.toFixed(6),
@@ -86,6 +103,13 @@ export default async function DepotPage({
       unrealizedPnl: unrealizedPnl?.toFixed(2) ?? null,
       unrealizedPnlPct: unrealizedPnlPct?.toFixed(2) ?? null,
       currency: quote?.currency ?? "N/A",
+      // KPI fields — serialize Decimal? to string|null; null = no data (show N/A in UI)
+      // Decision [03-03]: Decimal objects cannot cross RSC boundary — must call .toFixed()
+      peRatio: fundamentals?.peRatio?.toFixed(2) ?? null,
+      pbRatio: fundamentals?.pbRatio?.toFixed(2) ?? null,
+      dividendYield: fundamentals?.dividendYield?.toFixed(6) ?? null,  // 6 decimals: 0.023456; display layer ×100 for %
+      debtEquity: fundamentals?.debtEquity?.toFixed(2) ?? null,
+      evEbitda: fundamentals?.evEbitda?.toFixed(2) ?? null,
     };
   });
 
