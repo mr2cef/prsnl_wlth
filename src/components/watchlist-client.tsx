@@ -14,7 +14,56 @@ export function WatchlistClient({ initialRows, initialAllTags }: WatchlistClient
   const [allTags, setAllTags] = useState(initialAllTags);
 
   function handleAdded(newRow: WatchlistRow) {
-    setRows((prev) => [...prev, newRow]);
+    const loadingRow = { ...newRow, kpisLoading: true };
+    setRows((prev) => [...prev, loadingRow]);
+    startKpiPolling(newRow.ticker, newRow.id);
+  }
+
+  function startKpiPolling(ticker: string, entryId: string) {
+    let attempts = 0;
+    const MAX_ATTEMPTS = 20; // 20 × 500ms = 10s max
+
+    function clearLoading(id: string) {
+      setRows((prev) => prev.map((r) => r.id === id ? { ...r, kpisLoading: false } : r));
+    }
+
+    const timer = setInterval(async () => {
+      attempts++;
+      try {
+        const res = await fetch(`/api/stocks/${ticker.toUpperCase()}`);
+        if (!res.ok) {
+          if (attempts >= MAX_ATTEMPTS) { clearInterval(timer); clearLoading(entryId); }
+          return;
+        }
+        const data = await res.json() as {
+          quote: { price: number | null; currency: string | null } | null;
+          fundamentals: { peRatio: number | null; dividendYield: number | null } | null;
+        };
+
+        if (data.quote?.price != null) {
+          clearInterval(timer);
+          setRows((prev) => prev.map((r) => {
+            if (r.id !== entryId) return r;
+            return {
+              ...r,
+              kpisLoading: false,
+              currentPrice: String(data.quote!.price),
+              currency: data.quote!.currency ?? r.currency,
+              peRatio: data.fundamentals?.peRatio != null
+                ? data.fundamentals.peRatio.toFixed(2)
+                : null,
+              dividendYield: data.fundamentals?.dividendYield != null
+                ? data.fundamentals.dividendYield.toFixed(6)
+                : null,
+            };
+          }));
+        } else if (attempts >= MAX_ATTEMPTS) {
+          clearInterval(timer); clearLoading(entryId);
+        }
+      } catch {
+        if (attempts >= MAX_ATTEMPTS) { clearInterval(timer); clearLoading(entryId); }
+      }
+    }, 500);
   }
 
   function handleRemoved(id: string) {
