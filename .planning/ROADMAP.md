@@ -69,7 +69,7 @@ Plans:
 **Goal:** Page renders never block on live API calls; users never see blank KPI values after a stock's first add — skeleton pulses appear while cache warms, then real data fills in automatically
 **Requirements**: CACHE-01
 **Depends on:** Phase 5
-**Plans:** 4 plans
+**Plans:** 1/4 plans executed
 
 Plans:
 - [ ] 05.1-01-PLAN.md — Service layer: add getCachedQuoteSWR (SWR variant) and warmTickerCache to service.ts
@@ -120,7 +120,7 @@ Plans:
 | 03.1.1. Cash & Dividends | v1.0 | 4/4 | Complete | 2026-02-25 |
 | 4. Holdings KPI Display | v1.1 | 2/2 | Complete | 2026-02-25 |
 | 5. Watchlist | v1.1 | 3/3 | Complete | 2026-02-25 |
-| 05.1. Hybrid Price Caching | v1.1 | 0/4 | In progress | - |
+| 05.1. Hybrid Price Caching | 1/4 | In Progress|  | - |
 | 6. DCF Calculator | v1.1 | 0/TBD | Not started | - |
 | 7. Performance Graph | v1.1 | 0/TBD | Not started | - |
 | 8. Dividend Calendar | v1.1 | 0/TBD | Not started | - |
