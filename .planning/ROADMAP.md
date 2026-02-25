@@ -64,6 +64,16 @@ Plans:
 - [ ] 05-02-PLAN.md — RSC page with compound data load, nav links in app-shell and mobile-nav
 - [ ] 05-03-PLAN.md — Client components: WatchlistTable (filter, KPIs, tag editing) + AddToWatchlistDialog
 
+### Phase 05.1: Hybrid Price Caching + Loading States (INSERTED)
+
+**Goal:** [Urgent work - to be planned]
+**Requirements**: TBD
+**Depends on:** Phase 5
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 05.1 to break down)
+
 ### Phase 6: DCF Calculator
 **Goal**: Users can compute an intrinsic value estimate for any stock, with inputs auto-populated from financial data, adjustable by the user, and saved persistently per (user, ticker)
 **Depends on**: Phase 4 (KPI data quality validated, fundamentals cache confirmed reliable)

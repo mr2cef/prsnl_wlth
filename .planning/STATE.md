@@ -83,6 +83,10 @@ Recent decisions affecting v1.1:
 - [Phase 05-03]: StockSearchResult uses symbol (not ticker) field — AddToWatchlistDialog uses selectedStock.symbol for POST body
 - [Phase 05-03]: DropdownMenu used instead of Popover for tag editing — Popover not installed; onCloseAutoFocus prevents unwanted dismiss
 
+### Roadmap Evolution
+
+- Phase 05.1 inserted after Phase 5: Hybrid Price Caching + Loading States (URGENT)
+
 ### Pending Todos
 
 - Add database migration step to initial setup (database)
