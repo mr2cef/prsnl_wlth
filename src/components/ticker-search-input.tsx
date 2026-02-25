@@ -14,7 +14,7 @@ interface TickerSearchInputProps {
   value: string;
   onChange: (value: string) => void;
   onSelect: (result: StockSearchResult) => void;
-  mode: 'BUY' | 'SELL';
+  mode: 'BUY' | 'SELL' | 'DIVIDEND';
   sellOptions?: Array<{ symbol: string; quantity: string }>;
   disabled?: boolean;
 }
@@ -37,13 +37,13 @@ export function TickerSearchInput({
     // Always clear debounce timer at top
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
-    if (mode === 'SELL') {
+    if (mode === 'SELL' || mode === 'DIVIDEND') {
       if (value.length < 1) {
         setResults([]);
         setShowDropdown(false);
         return;
       }
-      // SELL mode: client-side filtering only, no API call
+      // SELL/DIVIDEND mode: client-side filtering only, no API call
       const filtered = (sellOptions ?? [])
         .filter((o) => o.symbol.toUpperCase().startsWith(value.toUpperCase()))
         .slice(0, 5)
