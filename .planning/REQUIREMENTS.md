@@ -63,24 +63,24 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| KPI-01 | — | Pending |
-| WTCH-01 | — | Pending |
-| WTCH-02 | — | Pending |
-| WTCH-03 | — | Pending |
-| WTCH-04 | — | Pending |
-| DCF-01 | — | Pending |
-| DCF-02 | — | Pending |
-| DCF-03 | — | Pending |
-| PERF-01 | — | Pending |
-| PERF-02 | — | Pending |
-| DIVS-01 | — | Pending |
-| DIVS-02 | — | Pending |
+| KPI-01 | Phase 4 | Pending |
+| WTCH-01 | Phase 5 | Pending |
+| WTCH-02 | Phase 5 | Pending |
+| WTCH-03 | Phase 5 | Pending |
+| WTCH-04 | Phase 5 | Pending |
+| DCF-01 | Phase 6 | Pending |
+| DCF-02 | Phase 6 | Pending |
+| DCF-03 | Phase 6 | Pending |
+| PERF-01 | Phase 7 | Pending |
+| PERF-02 | Phase 7 | Pending |
+| DIVS-01 | Phase 8 | Pending |
+| DIVS-02 | Phase 8 | Pending |
 
 **Coverage:**
 - v1.1 requirements: 12 total
-- Mapped to phases: 0
-- Unmapped: 12 ⚠️
+- Mapped to phases: 12
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-02-25*
-*Last updated: 2026-02-25 after initial v1.1 definition*
+*Last updated: 2026-02-25 after v1.1 roadmap creation*

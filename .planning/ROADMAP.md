@@ -3,7 +3,7 @@
 ## Milestones
 
 - ✅ **v1.0 MVP** — Phases 1–3.1.1 (shipped 2026-02-25)
-- 📋 **v1.1 Analytics** — Phases 4–8 (planned)
+- 🚧 **v1.1 Analytics** — Phases 4–8 (in progress)
 
 ## Phases
 
@@ -22,66 +22,67 @@ See archive: `.planning/milestones/v1.0-ROADMAP.md`
 
 </details>
 
-### 📋 v1.1 Analytics (Planned)
+### 🚧 v1.1 Analytics (In Progress)
 
-- [ ] **Phase 4: Holdings & KPI Display** — KPI cards per holding (P/E, P/B, Dividend Yield, Debt/Equity, EV/EBITDA)
-- [ ] **Phase 5: DCF Calculator** — Auto-populated intrinsic value calculator, user-adjustable, saved per (user, ticker)
-- [ ] **Phase 6: Performance Graph** — Daily depot snapshots, invested capital vs. market value timeseries
-- [ ] **Phase 7: Dividend Tracking** — Upcoming dividend calendar from current holdings and API data
-- [ ] **Phase 8: Watchlist** — Personal watchlist with multi-tag support, independent from depots
+**Milestone Goal:** Equip value investors with analytical tools — KPIs per holding, personal watchlist with multi-tag filtering, DCF intrinsic value calculator, performance graph, and dividend calendar.
+
+- [ ] **Phase 4: Holdings KPI Display** — P/E, P/B, Dividend Yield, Debt/Equity, EV/EBITDA per holding row with N/A fallback; establishes formatKpi utility
+- [ ] **Phase 5: Watchlist** — Personal watchlist with add/remove via ticker search, multi-tag support, tag filter, and inline KPIs
+- [ ] **Phase 6: DCF Calculator** — Auto-populated two-stage DCF, user-adjustable inputs, saved overrides per (user, ticker), intrinsic value and margin of safety display
+- [ ] **Phase 7: Performance Graph** — Daily depot snapshots via nightly job, invested capital vs. market value timeseries chart (recharts)
+- [ ] **Phase 8: Dividend Calendar** — Upcoming ex-dates and estimated payouts from current holdings via calendarEvents nightly job extension
 
 ## Phase Details
 
-### Phase 4: Holdings & KPI Display
-**Goal**: Users see their depot holdings in a complete dark-mode UI with value investor KPIs displayed per stock
-**Depends on**: Phase 2, Phase 3
-**Requirements**: KPI-01, KPI-02
+### Phase 4: Holdings KPI Display
+**Goal**: Value investors can see five fundamental KPIs per holding row, with graceful N/A for any unavailable field
+**Depends on**: Phase 2 (FundamentalsCache already populated), Phase 3 (holdings table exists)
+**Requirements**: KPI-01
 **Success Criteria** (what must be TRUE):
-  1. Each holding in a depot displays P/E, P/B, Dividend Yield, Debt/Equity, and EV/EBITDA from the cached fundamentals
-  2. KPI fields show N/A (not zero, not blank, not an error) when API data is unavailable for that field
-  3. The depot holdings page is laid out with dark-mode card components and is usable as the primary daily-use screen
+  1. Each holding row in a depot shows P/E, P/B, Dividend Yield, Debt/Equity, and EV/EBITDA sourced from the FundamentalsCache
+  2. Any KPI field with no data from the API shows "N/A" — never 0, never blank, never an error state
+  3. The formatKpi utility is the single path for rendering all KPI values across the app (holdings table, watchlist, DCF page)
 **Plans**: TBD
 
-### Phase 5: DCF Calculator
-**Goal**: Users can compute an intrinsic value estimate for any stock using auto-populated inputs from financial data, adjust the assumptions to their own view, and save those overrides
-**Depends on**: Phase 2
-**Requirements**: DCF-01, DCF-02, DCF-03, DCF-04
+### Phase 5: Watchlist
+**Goal**: Each user has a personal watchlist where they can track stocks independently of their depots, organized by free-form tags with inline KPI visibility
+**Depends on**: Phase 4 (formatKpi utility required for watchlist KPI columns)
+**Requirements**: WTCH-01, WTCH-02, WTCH-03, WTCH-04
 **Success Criteria** (what must be TRUE):
-  1. Opening the DCF calculator for a stock auto-populates growth rate, discount rate, terminal growth rate, and projection years from cached fundamental data
-  2. User can edit any DCF input and see the computed intrinsic value per share update immediately
-  3. User's adjusted inputs are saved per (user, ticker) so they persist across sessions
-  4. The calculator displays intrinsic value per share alongside current market price, making the valuation gap immediately readable
-  5. User can reset inputs to the API-sourced defaults at any time
+  1. User can add any stock to their watchlist via live ticker search and remove it at any time, with no effect on any depot
+  2. User can create tags and assign multiple tags to a watchlist entry
+  3. User can filter the watchlist by selecting one or more tags, seeing only matching entries
+  4. Each watchlist entry shows current price, P/E, and Dividend Yield sourced from the fundamentals cache (never triggers live API calls at page render)
 **Plans**: TBD
 
-### Phase 6: Performance Graph
-**Goal**: Each depot shows a historical chart of invested capital versus current market value so users can see whether their portfolio is growing relative to what they put in
-**Depends on**: Phase 2, Phase 3
-**Requirements**: GRAPH-01
+### Phase 6: DCF Calculator
+**Goal**: Users can compute an intrinsic value estimate for any stock, with inputs auto-populated from financial data, adjustable by the user, and saved persistently per (user, ticker)
+**Depends on**: Phase 4 (KPI data quality validated, fundamentals cache confirmed reliable)
+**Requirements**: DCF-01, DCF-02, DCF-03
 **Success Criteria** (what must be TRUE):
-  1. Each depot page shows a chart with two lines: invested capital over time and market value over time
-  2. The chart reflects actual historical data accumulated from daily snapshots, not on-demand reconstruction
-  3. For new depots with few snapshots, the chart displays an appropriate placeholder rather than an empty or broken chart
+  1. Opening the DCF calculator for any stock pre-populates growth rate, discount rate, terminal growth, and projection years from cached fundamentals
+  2. Editing any input immediately updates the computed intrinsic value per share without a page reload
+  3. User's adjusted inputs are saved per (user, ticker) and persist across sessions; a "Reset to API data" button restores defaults
+  4. The calculator shows intrinsic value, current market price, and margin of safety side by side; when FCF data is unavailable the calculator shows a "Data unavailable — enter manually" state rather than displaying a zero or misleading value
 **Plans**: TBD
 
-### Phase 7: Dividend Tracking
-**Goal**: Users see an upcoming dividend calendar derived from their current holdings and API data
-**Depends on**: Phase 2, Phase 3
-**Requirements**: DIV-02
+### Phase 7: Performance Graph
+**Goal**: Each depot shows a historical chart of invested capital versus current market value, built from daily snapshots written by the nightly job
+**Depends on**: Phase 3 (computeHoldings and transaction data), Phase 2 (PriceCache for snapshot valuation)
+**Requirements**: PERF-01, PERF-02
 **Success Criteria** (what must be TRUE):
-  1. The app shows an upcoming dividend calendar listing expected ex-dividend dates and estimated amounts for stocks in the user's depots, sourced from the API cache
-  2. Upcoming dividends and already-recorded dividend transactions are visually distinguished (estimated vs. confirmed)
+  1. Each depot page shows a two-series area chart: invested capital over time and current market value over time, using data from accumulated nightly snapshots
+  2. The chart reflects settled end-of-day prices from snapshots written at a fixed UTC time after markets close — not reconstructed on demand from live prices
+  3. A depot with no snapshot history yet shows a "History starts accumulating from today" placeholder instead of an empty or broken chart
 **Plans**: TBD
 
-### Phase 8: Watchlist
-**Goal**: Each user has a personal watchlist where they can monitor stocks independently of their depots, organized with multi-tag filtering
-**Depends on**: Phase 2
-**Requirements**: WATCH-01, WATCH-02, WATCH-03
+### Phase 8: Dividend Calendar
+**Goal**: Users see a dividend calendar of upcoming ex-dates and estimated payouts for all stocks currently held in their depots
+**Depends on**: Phase 7 (nightly job extension pattern established; calendarEvents fetching added alongside snapshot writing)
+**Requirements**: DIVS-01, DIVS-02
 **Success Criteria** (what must be TRUE):
-  1. Each user has exactly one personal watchlist; adding or removing stocks on the watchlist has no effect on any depot
-  2. User can add a stock to the watchlist and apply one or more free-form tags to it
-  3. User can filter the watchlist by tag to see only tagged stocks
-  4. A stock can appear on the watchlist and inside a depot simultaneously with no coupling between the two
+  1. The dividend calendar page lists upcoming ex-dividend dates and estimated payout amounts (shares held × dividend per share) for all stocks in the user's depots
+  2. Tickers with no calendar data from the API are silently omitted — no empty rows, no error states, no broken entries
 **Plans**: TBD
 
 ## Progress
@@ -95,8 +96,8 @@ See archive: `.planning/milestones/v1.0-ROADMAP.md`
 | 3. Transactions & P&L | v1.0 | 3/3 | Complete | 2026-02-24 |
 | 03.1. Ticker Search | v1.0 | 3/3 | Complete | 2026-02-25 |
 | 03.1.1. Cash & Dividends | v1.0 | 4/4 | Complete | 2026-02-25 |
-| 4. Holdings & KPI Display | v1.1 | 0/TBD | Not started | - |
-| 5. DCF Calculator | v1.1 | 0/TBD | Not started | - |
-| 6. Performance Graph | v1.1 | 0/TBD | Not started | - |
-| 7. Dividend Tracking | v1.1 | 0/TBD | Not started | - |
-| 8. Watchlist | v1.1 | 0/TBD | Not started | - |
+| 4. Holdings KPI Display | v1.1 | 0/TBD | Not started | - |
+| 5. Watchlist | v1.1 | 0/TBD | Not started | - |
+| 6. DCF Calculator | v1.1 | 0/TBD | Not started | - |
+| 7. Performance Graph | v1.1 | 0/TBD | Not started | - |
+| 8. Dividend Calendar | v1.1 | 0/TBD | Not started | - |
