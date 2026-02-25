@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-02-25T18:33:39.206Z"
+last_updated: "2026-02-25T18:34:36.848Z"
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 25
-  completed_plans: 22
+  completed_plans: 23
 ---
 
 # Project State
@@ -59,6 +59,7 @@ Progress: [███████░░░] 32%
 | Phase 03.1-02 P02 | 3 | 1 tasks | 1 files |
 | Phase 03.1-stock-ticker-search-when-adding-transactions P03 | 5 | 1 tasks | 2 files |
 | Phase 03.1.1-cash-dividend-transactions P02 | 7 | 3 tasks | 4 files |
+| Phase 03.1.1-cash-dividend-transactions P01 | 7 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -134,6 +135,8 @@ Recent decisions affecting current work:
 - [Phase 03.1.1-02]: computeCashBalance uses price field for cash amount in CASH_IN/CASH_OUT/DIVIDEND (dual-use field)
 - [Phase 03.1.1-02]: TxnInput nullable pattern: ticker/quantity null for cash-only transactions, non-null for stock transactions
 - [Phase 03.1.1-02]: Null-filter pattern in jobs: .filter((tk): tk is string => tk !== null) for ticker arrays from nullable DB column
+- [Phase 03.1.1-01]: CASH_IN/CASH_OUT store ticker=null, quantity=null; DIVIDEND stores ticker, quantity=null — price field stores cash/dividend amount
+- [Phase 03.1.1-01]: superRefine validates per-type requirements at Zod layer; Stock upsert guarded by if(ticker) to avoid FK violation for CASH types
 
 ### Roadmap Evolution
 
@@ -156,6 +159,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-02-24
-Stopped at: Phase 03.1.1 context gathered
-Resume file: .planning/phases/03.1.1-cash-dividend-transactions-deposit-withdraw-cash-and-record-received-dividends-per-depot/03.1.1-CONTEXT.md
+Last session: 2026-02-25
+Stopped at: Completed 03.1.1-01-PLAN.md — schema + API foundation for cash/dividend transactions
+Resume file: .planning/phases/03.1.1-cash-dividend-transactions-deposit-withdraw-cash-and-record-received-dividends-per-depot/03.1.1-01-SUMMARY.md

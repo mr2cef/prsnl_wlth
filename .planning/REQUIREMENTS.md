@@ -41,9 +41,9 @@
 
 ### Cash & Dividend Transactions
 
-- [ ] **CASH-01**: User can deposit (CASH IN) and withdraw (CASH OUT) cash in a depot with amount, date, and optional note
+- [x] **CASH-01**: User can deposit (CASH IN) and withdraw (CASH OUT) cash in a depot with amount, date, and optional note
 - [x] **CASH-02**: Cash balance is derived from transactions (CASH IN + DIVIDEND + SELL add; CASH OUT + BUY subtract) and shown as a CASH row at the bottom of the holdings table
-- [ ] **CASH-03**: User can record a received DIVIDEND against a held stock with amount, date, and optional note; dividend adds to cash balance
+- [x] **CASH-03**: User can record a received DIVIDEND against a held stock with amount, date, and optional note; dividend adds to cash balance
 
 ### KPIs & Display
 
@@ -119,9 +119,9 @@
 | TXN-01 | Phase 3 | Complete |
 | TXN-02 | Phase 3 | Complete |
 | TXN-03 | Phase 3 | Complete |
-| CASH-01 | Phase 03.1.1 | Pending |
+| CASH-01 | Phase 03.1.1 | Complete |
 | CASH-02 | Phase 03.1.1 | Complete |
-| CASH-03 | Phase 03.1.1 | Pending |
+| CASH-03 | Phase 03.1.1 | Complete |
 | KPI-01 | Phase 4 | Pending |
 | KPI-02 | Phase 4 | Pending |
 | DCF-01 | Phase 5 | Pending |
