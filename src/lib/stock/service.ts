@@ -9,6 +9,7 @@
  * finnhub on throw) → write to cache → return. Never throws to caller.
  */
 
+import { after } from 'next/server';
 import {
   isPriceStale,
   isFundamentalsStale,
@@ -61,6 +62,29 @@ export async function getCachedFundamentals(
     await writeFundamentalsCache(ticker, result);
   }
   return result;
+}
+
+/**
+ * getCachedQuoteSWR — stale-while-revalidate variant.
+ * Always returns cached value immediately (even if >24h stale).
+ * If stale, schedules background refresh via after() so next render is fresh.
+ * Returns null only for never-cached tickers.
+ * Never blocks on live API calls — safe for RSC page render paths.
+ */
+export async function getCachedQuoteSWR(ticker: string): Promise<StockQuote | null> {
+  const stale = await isPriceStale(ticker);
+  const cached = (await readLatestPrice(ticker)) as StockQuote | null;
+
+  if (stale) {
+    after(async () => {
+      const result = await fetchQuoteWithFallback(ticker);
+      if (result !== null) {
+        await writePriceCache(ticker, result);
+      }
+    });
+  }
+
+  return cached; // null if never cached; last known value if stale
 }
 
 // ─── Internal fetch helpers ───────────────────────────────────────────────────
