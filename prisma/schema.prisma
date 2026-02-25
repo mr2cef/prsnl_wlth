@@ -134,12 +134,12 @@ model Transaction {
   id        String   @id @default(cuid())
   depotId   String
   depot     Depot    @relation(fields: [depotId], references: [id], onDelete: Cascade)
-  ticker    String
-  stock     Stock    @relation(fields: [ticker], references: [ticker])
-  type      String   // "BUY" | "SELL" | "DIVIDEND" | "SPLIT" | "CORRECTION"
+  ticker    String?                                                          // null for CASH_IN/CASH_OUT
+  stock     Stock?   @relation(fields: [ticker], references: [ticker])      // optional FK
+  type      String   // "BUY" | "SELL" | "CASH_IN" | "CASH_OUT" | "DIVIDEND"
   date      DateTime
-  quantity  Decimal
-  price     Decimal
+  quantity  Decimal?                                                         // null for CASH_IN/CASH_OUT/DIVIDEND
+  price     Decimal  // price/share for BUY/SELL; cash amount for CASH_IN/CASH_OUT/DIVIDEND
   fees      Decimal  @default(0)
   currency  String   // CRITICAL: transaction currency -- must be here from day one
   fxRate    Decimal  @default(1)
