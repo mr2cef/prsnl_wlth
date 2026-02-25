@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Analytics
 status: unknown
-last_updated: "2026-02-25T21:15:49.451Z"
+last_updated: "2026-02-25T21:19:11.794Z"
 progress:
   total_phases: 10
   completed_phases: 9
   total_plans: 34
-  completed_plans: 31
+  completed_plans: 32
 ---
 
 # Project State
@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-25)
 ## Current Position
 
 Phase: 05.1 (Hybrid Price Caching + Loading States)
-Plan: 1 of 4 complete
+Plan: 3 of 4 complete
 Status: In Progress
-Last activity: 2026-02-25 — Phase 05.1 plan 01 complete (getCachedQuoteSWR + warmTickerCache service functions)
+Last activity: 2026-02-25 — Phase 05.1 plan 03 complete (watchlist loading skeletons + kpisLoading polling)
 
 Progress: [█████████░] ~51% (v1.1 at 3/5 phases, phase 5 complete)
 
@@ -59,6 +59,7 @@ Progress: [█████████░] ~51% (v1.1 at 3/5 phases, phase 5 com
 | Phase 05-watchlist P02 | 5 | 2 tasks | 4 files |
 | Phase 05-watchlist P03 | 8 | 2 tasks | 4 files |
 | Phase 05.1-hybrid-price-caching-loading-states P01 | 4 | 2 tasks | 1 files |
+| Phase 05.1-hybrid-price-caching-loading-states P03 | 2 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,9 @@ Recent decisions affecting v1.1:
 - [Phase 05-03]: StockSearchResult uses symbol (not ticker) field — AddToWatchlistDialog uses selectedStock.symbol for POST body
 - [Phase 05-03]: DropdownMenu used instead of Popover for tag editing — Popover not installed; onCloseAutoFocus prevents unwanted dismiss
 - [Phase 05.1-01]: getCachedQuoteSWR calls after() only when stale — no background work for fresh cache; warmTickerCache uses Promise.all for parallel ~300ms price+fundamentals fetch
+- [Phase 05.1-03]: Skeleton shown only when kpisLoading===true AND value===null — existing null rows never show skeleton
+- [Phase 05.1-03]: startKpiPolling uses 500ms linear interval — cache warm completes in ~300ms so first poll nearly always succeeds
+- [Phase 05.1-03]: Polling timeout after 20 attempts (10s) clears kpisLoading silently — no error toast; falls back to dash/N/A
 
 ### Roadmap Evolution
 
@@ -102,5 +106,5 @@ Recent decisions affecting v1.1:
 ## Session Continuity
 
 Last session: 2026-02-25
-Stopped at: Completed 05.1-hybrid-price-caching-loading-states plan 01 (getCachedQuoteSWR + warmTickerCache service functions)
+Stopped at: Completed 05.1-hybrid-price-caching-loading-states plan 03 (watchlist loading skeletons + kpisLoading polling)
 Resume file: None
