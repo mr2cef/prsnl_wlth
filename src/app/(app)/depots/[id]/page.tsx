@@ -94,10 +94,10 @@ export default async function DepotPage({
   // Serialize transaction rows for RSC boundary
   const transactionRows = transactions.map((t) => ({
     id: t.id,
-    ticker: t.ticker,
+    ticker: t.ticker ?? null,
     type: t.type,
     date: t.date.toISOString(),
-    quantity: t.quantity.toString(),
+    quantity: t.quantity?.toString() ?? null,
     price: t.price.toString(),
     fees: t.fees.toString(),
     currency: t.currency,

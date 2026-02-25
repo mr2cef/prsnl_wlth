@@ -26,7 +26,7 @@ export function startStockRefreshJob() {
       ]);
       const allTickers = [
         ...new Set([
-          ...txnTickers.map((t) => t.ticker),
+          ...txnTickers.map((t) => t.ticker).filter((tk): tk is string => tk !== null),
           ...watchlistTickers.map((t) => t.ticker),
         ]),
       ];
