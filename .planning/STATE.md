@@ -1,3 +1,16 @@
+---
+gsd_state_version: 1.0
+milestone: v1.0
+milestone_name: milestone
+status: unknown
+last_updated: "2026-02-25T18:33:39.206Z"
+progress:
+  total_phases: 7
+  completed_phases: 6
+  total_plans: 25
+  completed_plans: 22
+---
+
 # Project State
 
 ## Project Reference
@@ -5,14 +18,14 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
-**Current focus:** Phase 03.1 — Stock Ticker Search When Adding Transactions
+**Current focus:** Phase 03.1.1 — Cash & Dividend Transactions
 
 ## Current Position
 
-Phase: 03.1 (Stock Ticker Search) — All 3 plans complete, human-verified
-Plan: 03.1-03 COMPLETE
-Status: Phase 03.1 complete — ticker search BUY/SELL flow human-verified and approved
-Last activity: 2026-02-24 — Plan 03.1-03: Human verification approved — all 5 test scenarios passed (BUY search, SELL filter, free-text, no-results, z-index)
+Phase: 03.1.1 (Cash & Dividend Transactions) — Plan 02 complete
+Plan: 03.1.1-02 COMPLETE
+Status: In Progress — computeCashBalance TDD implemented; 2 of 4 plans done
+Last activity: 2026-02-25 — Plan 03.1.1-02: computeCashBalance pure function + TxnInput nullable fields via TDD (12 tests pass)
 
 Progress: [███████░░░] 32%
 
@@ -45,6 +58,7 @@ Progress: [███████░░░] 32%
 | Phase 03.1-01 P01 | 2 | 2 tasks | 2 files |
 | Phase 03.1-02 P02 | 3 | 1 tasks | 1 files |
 | Phase 03.1-stock-ticker-search-when-adding-transactions P03 | 5 | 1 tasks | 2 files |
+| Phase 03.1.1-cash-dividend-transactions P02 | 7 | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -117,6 +131,9 @@ Recent decisions affecting current work:
 - [Phase 03.1-02]: onMouseDown+preventDefault on dropdown buttons prevents blur race condition in TickerSearchInput
 - [Phase 03.1-02]: z-50 on TickerSearchInput dropdown required for Dialog stacking context
 - [Phase 03.1-03]: Input import retained alongside TickerSearchInput — ticker field replaced but other form fields still use plain Input
+- [Phase 03.1.1-02]: computeCashBalance uses price field for cash amount in CASH_IN/CASH_OUT/DIVIDEND (dual-use field)
+- [Phase 03.1.1-02]: TxnInput nullable pattern: ticker/quantity null for cash-only transactions, non-null for stock transactions
+- [Phase 03.1.1-02]: Null-filter pattern in jobs: .filter((tk): tk is string => tk !== null) for ticker arrays from nullable DB column
 
 ### Roadmap Evolution
 
