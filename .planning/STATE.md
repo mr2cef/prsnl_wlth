@@ -59,6 +59,7 @@ Progress: [█████████░] ~51% (v1.1 at 3/5 phases, phase 5 com
 | Phase 05-watchlist P02 | 5 | 2 tasks | 4 files |
 | Phase 05-watchlist P03 | 8 | 2 tasks | 4 files |
 | Phase 05.1-hybrid-price-caching-loading-states P01 | 4 | 2 tasks | 1 files |
+| Phase 05.1-hybrid-price-caching-loading-states P02 | 2 | 2 tasks | 4 files |
 | Phase 05.1-hybrid-price-caching-loading-states P03 | 2 | 2 tasks | 2 files |
 
 ## Accumulated Context
@@ -85,6 +86,8 @@ Recent decisions affecting v1.1:
 - [Phase 05-03]: StockSearchResult uses symbol (not ticker) field — AddToWatchlistDialog uses selectedStock.symbol for POST body
 - [Phase 05-03]: DropdownMenu used instead of Popover for tag editing — Popover not installed; onCloseAutoFocus prevents unwanted dismiss
 - [Phase 05.1-01]: getCachedQuoteSWR calls after() only when stale — no background work for fresh cache; warmTickerCache uses Promise.all for parallel ~300ms price+fundamentals fetch
+- [Phase 05.1-02]: after() used for stale-cache warming in POST routes — no latency cost on form submit for already-cached tickers
+- [Phase 05.1-02]: Sync warmTickerCache for null cache — ticker never cached, UI would poll stale immediately otherwise; ~300ms acceptable on form submit
 - [Phase 05.1-03]: Skeleton shown only when kpisLoading===true AND value===null — existing null rows never show skeleton
 - [Phase 05.1-03]: startKpiPolling uses 500ms linear interval — cache warm completes in ~300ms so first poll nearly always succeeds
 - [Phase 05.1-03]: Polling timeout after 20 attempts (10s) clears kpisLoading silently — no error toast; falls back to dash/N/A
