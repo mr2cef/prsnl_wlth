@@ -12,9 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Plus } from "lucide-react";
 import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
+import type { WatchlistRow } from "@/components/watchlist-table";
 
 interface AddToWatchlistDialogProps {
-  onAdded: () => void;
+  onAdded: (row: WatchlistRow) => void;
 }
 
 export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
@@ -35,10 +36,20 @@ export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
     });
     setLoading(false);
     if (res.ok) {
+      const data = await res.json() as { id: string; ticker: string; name: string | null; currency: string | null };
       setOpen(false);
       setSearchValue("");
       setSelectedStock(null);
-      onAdded();
+      onAdded({
+        id: data.id,
+        ticker: data.ticker,
+        name: data.name,
+        tags: [],
+        currentPrice: null,
+        currency: data.currency,
+        peRatio: null,
+        dividendYield: null,
+      });
     } else if (res.status === 409) {
       setError(`${selectedStock.symbol} is already in your watchlist.`);
     } else {

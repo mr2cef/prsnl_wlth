@@ -3,8 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { getCachedQuote } from "@/lib/stock/service";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { WatchlistTable, type WatchlistRow } from "@/components/watchlist-table";
-import { WatchlistActions } from "@/components/watchlist-actions";
+import { type WatchlistRow } from "@/components/watchlist-table";
+import { WatchlistClient } from "@/components/watchlist-client";
 
 export default async function WatchlistPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -15,7 +15,7 @@ export default async function WatchlistPage() {
     where: { userId: session.user.id },
     include: {
       stock: { select: { name: true, currency: true } },
-      tags: { include: { tag: { select: { id: true, name: true } } } },
+      tags: { include: { tag: { select: { id: true, name: true, color: true } } } },
     },
     orderBy: { addedAt: "asc" },
   });
@@ -42,7 +42,7 @@ export default async function WatchlistPage() {
       id: e.id,
       ticker: e.ticker,
       name: e.stock?.name ?? null,
-      tags: e.tags.map((wt) => ({ id: wt.tag.id, name: wt.tag.name })),
+      tags: e.tags.map((wt) => ({ id: wt.tag.id, name: wt.tag.name, color: wt.tag.color ?? null })),
       currentPrice: q?.price != null ? String(q.price) : null,
       currency: q?.currency ?? e.stock?.currency ?? null,
       peRatio: f?.peRatio?.toFixed(2) ?? null,
@@ -54,17 +54,12 @@ export default async function WatchlistPage() {
   const allTags = await prisma.tag.findMany({
     where: { userId: session.user.id },
     orderBy: { name: "asc" },
-    select: { id: true, name: true },
+    select: { id: true, name: true, color: true },
   });
 
   return (
     <div className="p-4 md:p-6 space-y-4 md:space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-foreground">Watchlist</h1>
-        <WatchlistActions />
-      </div>
-
-      <WatchlistTable rows={rows} allTags={allTags} />
+      <WatchlistClient initialRows={rows} initialAllTags={allTags} />
     </div>
   );
 }

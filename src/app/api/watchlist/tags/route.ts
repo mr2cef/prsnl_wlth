@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 const CreateTagSchema = z.object({
   name: z.string().min(1).max(50).transform(s => s.trim()),
+  color: z.string().optional().nullable(),
 });
 
 export async function GET(request: NextRequest) {
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   const tags = await prisma.tag.findMany({
     where: { userId: session.user.id },
     orderBy: { name: 'asc' },
-    select: { id: true, name: true },
+    select: { id: true, name: true, color: true },
   });
 
   return new Response(JSON.stringify(tags), {
@@ -55,9 +56,9 @@ export async function POST(request: NextRequest) {
 
   try {
     const tag = await prisma.tag.create({
-      data: { name: result.data.name, userId: session.user.id },
+      data: { name: result.data.name, color: result.data.color ?? null, userId: session.user.id },
     });
-    return new Response(JSON.stringify({ id: tag.id, name: tag.name }), {
+    return new Response(JSON.stringify({ id: tag.id, name: tag.name, color: tag.color }), {
       status: 201,
       headers: { 'Content-Type': 'application/json' },
     });

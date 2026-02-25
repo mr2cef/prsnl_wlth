@@ -45,8 +45,14 @@ export async function POST(request: NextRequest) {
   try {
     const entry = await prisma.watchlistEntry.create({
       data: { userId: session.user.id, ticker },
+      include: { stock: { select: { name: true, currency: true } } },
     });
-    return new Response(JSON.stringify({ id: entry.id }), {
+    return new Response(JSON.stringify({
+      id: entry.id,
+      ticker: entry.ticker,
+      name: entry.stock?.name ?? null,
+      currency: entry.stock?.currency ?? null,
+    }), {
       status: 201,
       headers: { 'Content-Type': 'application/json' },
     });
