@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-02-25T18:41:53.639Z"
+last_updated: "2026-02-25T18:48:25.884Z"
 progress:
   total_phases: 7
-  completed_phases: 6
+  completed_phases: 7
   total_plans: 25
-  completed_plans: 24
+  completed_plans: 25
 ---
 
 # Project State
@@ -61,6 +61,7 @@ Progress: [████████░░] 35%
 | Phase 03.1.1-cash-dividend-transactions P02 | 7 | 3 tasks | 4 files |
 | Phase 03.1.1-cash-dividend-transactions P01 | 7 | 2 tasks | 5 files |
 | Phase 03.1.1-cash-dividend-transactions P03 | 4 | 2 tasks | 2 files |
+| Phase 03.1.1-cash-dividend-transactions P04 | 8 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -141,6 +142,9 @@ Recent decisions affecting current work:
 - [Phase 03.1.1-03]: DIVIDEND mode in TickerSearchInput reuses SELL branch verbatim — shows holdings with quantity, no API call
 - [Phase 03.1.1-03]: Separate amount field in form for CASH/DIVIDEND avoids price-per-share semantic confusion; mapped to price in onSubmit payload
 - [Phase 03.1.1-03]: showFeesField = BUY/SELL only; useEffect on transactionType resets stale RHF fields on type change
+- [Phase 03.1.1]: TypeBadge lookup table pattern: centralize all badge config in TYPE_BADGE_CONFIG Record, render with single component — cleaner than chained ternary for 5+ types
+- [Phase 03.1.1]: CASH row shows when cashBalance \!== '0.00'; empty state only when both holdings and cash are zero — cash-only depots show CASH row instead of empty state
+- [Phase 03.1.1]: transactionRows reversed before RSC mapping — most-recent-first display without mutating ASC-ordered array used by computeHoldings
 
 ### Roadmap Evolution
 
