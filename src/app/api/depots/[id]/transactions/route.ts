@@ -1,8 +1,10 @@
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { NextRequest } from 'next/server';
+import { NextRequest, after } from 'next/server';
 import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
+import { readLatestPrice } from '@/lib/stock/cache';
+import { warmTickerCache } from '@/lib/stock/service';
 
 // Zod v4: .toUpperCase() dropped from ZodString — use .transform() instead
 const CreateTransactionSchema = z.object({
@@ -166,6 +168,19 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       notes: notes ?? null,
     },
   });
+
+  // Cache warming — only for stock transactions (BUY/SELL/DIVIDEND have a ticker)
+  // CASH_IN/CASH_OUT have no ticker — the existing ticker variable is undefined in those cases
+  if (ticker) {
+    const existingCache = await readLatestPrice(ticker);
+    if (existingCache === null) {
+      // Never cached — warm synchronously (~300ms acceptable; user is already waiting on form submit)
+      await warmTickerCache(ticker);
+    } else {
+      // Cached but stale — background warm via after(), no extra latency
+      after(async () => { await warmTickerCache(ticker); });
+    }
+  }
 
   return new Response(JSON.stringify(serializeRow(transaction)), {
     status: 201,

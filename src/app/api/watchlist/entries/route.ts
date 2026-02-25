@@ -1,7 +1,9 @@
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { NextRequest } from 'next/server';
+import { NextRequest, after } from 'next/server';
 import { z } from 'zod';
+import { readLatestPrice } from '@/lib/stock/cache';
+import { warmTickerCache } from '@/lib/stock/service';
 
 // Zod v4: .toUpperCase() dropped from ZodString — use .transform() instead
 const AddEntrySchema = z.object({
@@ -47,6 +49,16 @@ export async function POST(request: NextRequest) {
       data: { userId: session.user.id, ticker },
       include: { stock: { select: { name: true, currency: true } } },
     });
+    // Cache warming — ticker is always present for watchlist entries
+    const existingCache = await readLatestPrice(ticker);
+    if (existingCache === null) {
+      // Never cached — warm synchronously so data is ready when UI polls after add
+      await warmTickerCache(ticker);
+    } else {
+      // Cached but stale — background warm, no latency cost on POST
+      after(async () => { await warmTickerCache(ticker); });
+    }
+
     return new Response(JSON.stringify({
       id: entry.id,
       ticker: entry.ticker,
