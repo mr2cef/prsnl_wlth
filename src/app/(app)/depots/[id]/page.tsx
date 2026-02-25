@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Settings, Globe, Lock } from "lucide-react";
 import { computeHoldings, computeCashBalance } from "@/lib/holdings";
-import { getCachedQuote } from "@/lib/stock/service";
+import { getCachedQuoteSWR } from "@/lib/stock/service";
 import { Prisma } from "@/generated/prisma/client";
 import { HoldingsTable } from "@/components/holdings-table";
 import { TransactionHistory } from "@/components/transaction-history";
@@ -61,7 +61,7 @@ export default async function DepotPage({
   const cashBalance = computeCashBalance(transactions).toFixed(2);
 
   // Fetch current quotes in parallel for all held tickers
-  const quotes = await Promise.all(tickers.map((t) => getCachedQuote(t)));
+  const quotes = await Promise.all(tickers.map((t) => getCachedQuoteSWR(t)));
   const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
 
   // Batch-fetch fundamentals for all held tickers in one SQL query (never getCachedFundamentals per ticker)

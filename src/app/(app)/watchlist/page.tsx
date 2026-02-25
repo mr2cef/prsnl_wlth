@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getCachedQuote } from "@/lib/stock/service";
+import { getCachedQuoteSWR } from "@/lib/stock/service";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { type WatchlistRow } from "@/components/watchlist-table";
@@ -28,7 +28,7 @@ export default async function WatchlistPage() {
       where: { ticker: { in: tickers } },
       select: { ticker: true, peRatio: true, dividendYield: true },
     }),
-    Promise.all(tickers.map((t) => getCachedQuote(t))),
+    Promise.all(tickers.map((t) => getCachedQuoteSWR(t))),
   ]);
 
   const fundamentalsMap = new Map(fundamentalsRows.map((r) => [r.ticker, r]));
