@@ -13,11 +13,11 @@ import {
 
 export interface TransactionRow {
   id: string;
-  ticker: string | null;  // null for CASH_IN/CASH_OUT
-  type: string;           // 'BUY' | 'SELL' | 'CASH_IN' | 'CASH_OUT' | 'DIVIDEND'
-  date: string;           // ISO string from DB
-  quantity: string | null; // null for CASH_IN/CASH_OUT/DIVIDEND
-  price: string;
+  ticker: string | null;    // null for CASH_IN/CASH_OUT
+  type: string;             // 'BUY' | 'SELL' | 'CASH_IN' | 'CASH_OUT' | 'DIVIDEND'
+  date: string;             // ISO string from DB
+  quantity: string | null;  // null for CASH_IN/CASH_OUT/DIVIDEND
+  price: string;            // always present: price/share or cash amount
   fees: string;
   currency: string;
   notes: string | null;
@@ -25,6 +25,19 @@ export interface TransactionRow {
 
 interface TransactionHistoryProps {
   transactions: TransactionRow[];
+}
+
+const TYPE_BADGE_CONFIG: Record<string, { label: string; className: string; variant: 'secondary' | 'outline' }> = {
+  BUY:      { label: 'BUY',      className: 'text-green-500',  variant: 'secondary' },
+  SELL:     { label: 'SELL',     className: 'text-red-500',    variant: 'outline'   },
+  CASH_IN:  { label: 'CASH IN',  className: 'text-blue-500',   variant: 'secondary' },
+  CASH_OUT: { label: 'CASH OUT', className: 'text-orange-500', variant: 'secondary' },
+  DIVIDEND: { label: 'DIVIDEND', className: 'text-purple-500', variant: 'secondary' },
+};
+
+function TypeBadge({ type }: { type: string }) {
+  const cfg = TYPE_BADGE_CONFIG[type] ?? { label: type, className: '', variant: 'secondary' as const };
+  return <Badge variant={cfg.variant} className={cfg.className}>{cfg.label}</Badge>;
 }
 
 function truncate(text: string, maxLength: number): string {
@@ -63,19 +76,7 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
             </TableCell>
             <TableCell className="font-medium">{row.ticker ?? '—'}</TableCell>
             <TableCell>
-              {row.type === 'BUY' ? (
-                <Badge variant="secondary" className="text-green-500">BUY</Badge>
-              ) : row.type === 'SELL' ? (
-                <Badge variant="outline" className="text-red-500">SELL</Badge>
-              ) : row.type === 'CASH_IN' ? (
-                <Badge variant="secondary" className="text-blue-500">CASH IN</Badge>
-              ) : row.type === 'CASH_OUT' ? (
-                <Badge variant="outline" className="text-orange-500">CASH OUT</Badge>
-              ) : row.type === 'DIVIDEND' ? (
-                <Badge variant="secondary" className="text-yellow-500">DIVIDEND</Badge>
-              ) : (
-                <Badge variant="outline">{row.type}</Badge>
-              )}
+              <TypeBadge type={row.type} />
             </TableCell>
             <TableCell>{row.quantity ?? '—'}</TableCell>
             <TableCell>{row.price}</TableCell>

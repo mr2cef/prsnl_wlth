@@ -22,6 +22,8 @@ export interface HoldingRow {
 
 interface HoldingsTableProps {
   holdings: HoldingRow[];
+  cashBalance: string;    // Decimal.toFixed(2), "0.00" when no cash
+  depotCurrency: string;  // from depot.currency (e.g. "EUR")
 }
 
 /** Strip trailing zeros from a fixed-decimal string e.g. "10.000000" -> "10" */
@@ -30,8 +32,8 @@ function stripTrailingZeros(value: string): string {
   return value.replace(/\.?0+$/, '');
 }
 
-export function HoldingsTable({ holdings }: HoldingsTableProps) {
-  if (holdings.length === 0) {
+export function HoldingsTable({ holdings, cashBalance, depotCurrency }: HoldingsTableProps) {
+  if (holdings.length === 0 && cashBalance === '0.00') {
     return (
       <div className="py-12 text-center">
         <p className="text-muted-foreground text-sm">
@@ -103,6 +105,19 @@ export function HoldingsTable({ holdings }: HoldingsTableProps) {
             </TableRow>
           );
         })}
+        {cashBalance !== '0.00' && (
+          <TableRow className="border-t border-border/50">
+            <TableCell className="font-medium text-muted-foreground italic">CASH</TableCell>
+            <TableCell className="text-muted-foreground">—</TableCell>
+            <TableCell className="text-muted-foreground">—</TableCell>
+            <TableCell className={parseFloat(cashBalance) < 0 ? 'text-red-500' : ''}>
+              {cashBalance}{' '}
+              <span className="text-muted-foreground text-xs">{depotCurrency}</span>
+            </TableCell>
+            <TableCell className="text-muted-foreground">—</TableCell>
+            <TableCell className="text-muted-foreground">—</TableCell>
+          </TableRow>
+        )}
       </TableBody>
     </Table>
   );
