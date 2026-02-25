@@ -15,7 +15,7 @@ Requirements for the Analytics milestone. Each maps to roadmap phases.
 
 - [x] **WTCH-01**: User can add and remove stocks from their personal watchlist via live ticker search
 - [x] **WTCH-02**: User can create tags and assign multiple tags to watchlist entries
-- [ ] **WTCH-03**: User can filter their watchlist by one or more tags
+- [x] **WTCH-03**: User can filter their watchlist by one or more tags
 - [x] **WTCH-04**: User can see current price, P/E, and Dividend Yield for each watchlist entry
 
 ### DCF
@@ -66,7 +66,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | KPI-01 | Phase 4 | Complete |
 | WTCH-01 | Phase 5 | Complete |
 | WTCH-02 | Phase 5 | Complete |
-| WTCH-03 | Phase 5 | Pending |
+| WTCH-03 | Phase 5 | Complete |
 | WTCH-04 | Phase 5 | Complete |
 | DCF-01 | Phase 6 | Pending |
 | DCF-02 | Phase 6 | Pending |

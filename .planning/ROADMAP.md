@@ -27,7 +27,7 @@ See archive: `.planning/milestones/v1.0-ROADMAP.md`
 **Milestone Goal:** Equip value investors with analytical tools — KPIs per holding, personal watchlist with multi-tag filtering, DCF intrinsic value calculator, performance graph, and dividend calendar.
 
 - [x] **Phase 4: Holdings KPI Display** — P/E, P/B, Dividend Yield, Debt/Equity, EV/EBITDA per holding row with N/A fallback; establishes formatKpi utility (completed 2026-02-25)
-- [ ] **Phase 5: Watchlist** — Personal watchlist with add/remove via ticker search, multi-tag support, tag filter, and inline KPIs
+- [x] **Phase 5: Watchlist** — Personal watchlist with add/remove via ticker search, multi-tag support, tag filter, and inline KPIs (completed 2026-02-25)
 - [ ] **Phase 6: DCF Calculator** — Auto-populated two-stage DCF, user-adjustable inputs, saved overrides per (user, ticker), intrinsic value and margin of safety display
 - [ ] **Phase 7: Performance Graph** — Daily depot snapshots via nightly job, invested capital vs. market value timeseries chart (recharts)
 - [ ] **Phase 8: Dividend Calendar** — Upcoming ex-dates and estimated payouts from current holdings via calendarEvents nightly job extension
@@ -106,7 +106,7 @@ Plans:
 | 03.1. Ticker Search | v1.0 | 3/3 | Complete | 2026-02-25 |
 | 03.1.1. Cash & Dividends | v1.0 | 4/4 | Complete | 2026-02-25 |
 | 4. Holdings KPI Display | v1.1 | 2/2 | Complete | 2026-02-25 |
-| 5. Watchlist | 2/3 | In Progress|  | - |
+| 5. Watchlist | 3/3 | Complete   | 2026-02-25 | - |
 | 6. DCF Calculator | v1.1 | 0/TBD | Not started | - |
 | 7. Performance Graph | v1.1 | 0/TBD | Not started | - |
 | 8. Dividend Calendar | v1.1 | 0/TBD | Not started | - |

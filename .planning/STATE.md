@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Analytics
 status: unknown
-last_updated: "2026-02-25T20:13:56.722Z"
+last_updated: "2026-02-25T20:25:00Z"
 progress:
   total_phases: 9
   completed_phases: 8
@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-02-25)
 ## Current Position
 
 Phase: 5 of 9 (Watchlist)
-Plan: 2 of 3 complete
-Status: Phase 5 In Progress
-Last activity: 2026-02-25 — Phase 5 plan 02 complete (watchlist RSC page with nav integration)
+Plan: 3 of 3 complete
+Status: Phase 5 Complete
+Last activity: 2026-02-25 — Phase 5 plan 03 complete (watchlist UI components — WatchlistTable, AddToWatchlistDialog)
 
-Progress: [█████████░] ~47% (v1.1 at 2/5 phases, phase 5 plan 02 complete)
+Progress: [█████████░] ~51% (v1.1 at 3/5 phases, phase 5 complete)
 
 ## Performance Metrics
 
@@ -57,6 +57,7 @@ Progress: [█████████░] ~47% (v1.1 at 2/5 phases, phase 5 pla
 | Phase 04-holdings-kpi-display P02 | 5 | 2 tasks | 2 files |
 | Phase 05-watchlist P01 | 2 | 2 tasks | 4 files |
 | Phase 05-watchlist P02 | 5 | 2 tasks | 4 files |
+| Phase 05-watchlist P03 | 8 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -79,6 +80,8 @@ Recent decisions affecting v1.1:
 - [Phase 05-01]: Tag ownership verified before $transaction in PUT tags route — prevents cross-user tag assignment
 - [Phase 05-02]: WatchlistRow interface exported from watchlist-table.tsx stub; page.tsx imports it; Plan 05-03 fills in implementation
 - [Phase 05-02]: Watchlist page uses single batch prisma.fundamentalsCache.findMany for all tickers — no per-entry API calls at render time
+- [Phase 05-03]: StockSearchResult uses symbol (not ticker) field — AddToWatchlistDialog uses selectedStock.symbol for POST body
+- [Phase 05-03]: DropdownMenu used instead of Popover for tag editing — Popover not installed; onCloseAutoFocus prevents unwanted dismiss
 
 ### Pending Todos
 
@@ -93,5 +96,5 @@ Recent decisions affecting v1.1:
 ## Session Continuity
 
 Last session: 2026-02-25
-Stopped at: Completed 05-watchlist plan 02 (watchlist RSC page with nav integration)
+Stopped at: Completed 05-watchlist plan 03 (watchlist UI components — WatchlistTable, AddToWatchlistDialog)
 Resume file: None
