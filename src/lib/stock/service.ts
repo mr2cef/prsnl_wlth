@@ -87,6 +87,26 @@ export async function getCachedQuoteSWR(ticker: string): Promise<StockQuote | nu
   return cached; // null if never cached; last known value if stale
 }
 
+/**
+ * warmTickerCache — synchronously primes both price and fundamentals caches.
+ * Used by POST routes when a ticker has never been cached before.
+ * Runs both fetches in parallel (~300ms total). Callers await this before
+ * returning the 201 response so the data is ready when the UI polls.
+ * Never throws — provider failures are swallowed (same as getCachedQuote).
+ */
+export async function warmTickerCache(ticker: string): Promise<void> {
+  await Promise.all([
+    (async () => {
+      const quote = await fetchQuoteWithFallback(ticker);
+      if (quote !== null) await writePriceCache(ticker, quote);
+    })(),
+    (async () => {
+      const fundamentals = await fetchFundamentalsWithFallback(ticker);
+      if (fundamentals !== null) await writeFundamentalsCache(ticker, fundamentals);
+    })(),
+  ]);
+}
+
 // ─── Internal fetch helpers ───────────────────────────────────────────────────
 
 async function fetchQuoteWithFallback(ticker: string): Promise<StockQuote | null> {
