@@ -4,6 +4,7 @@ import { getCachedQuote } from "@/lib/stock/service";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { WatchlistTable, type WatchlistRow } from "@/components/watchlist-table";
+import { WatchlistActions } from "@/components/watchlist-actions";
 
 export default async function WatchlistPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -60,20 +61,8 @@ export default async function WatchlistPage() {
     <div className="p-4 md:p-6 space-y-4 md:space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground">Watchlist</h1>
-        <button
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
-          disabled
-        >
-          Add Stock
-        </button>
+        <WatchlistActions />
       </div>
-
-      {rows.length === 0 && (
-        <div className="text-center py-12 text-muted-foreground">
-          <p className="text-lg font-medium">Your watchlist is empty.</p>
-          <p className="text-sm mt-1">Add stocks to track them here.</p>
-        </div>
-      )}
 
       <WatchlistTable rows={rows} allTags={allTags} />
     </div>
