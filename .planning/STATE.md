@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Analytics
 status: unknown
-last_updated: "2026-02-25T19:55:15.631Z"
+last_updated: "2026-02-25T20:13:56.722Z"
 progress:
-  total_phases: 8
+  total_phases: 9
   completed_phases: 8
-  total_plans: 27
-  completed_plans: 27
+  total_plans: 30
+  completed_plans: 29
 ---
 
 # Project State
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-02-25)
 
 **Core value:** Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
-**Current focus:** Phase 4 — Holdings KPI Display
+**Current focus:** Phase 5 — Watchlist
 
 ## Current Position
 
-Phase: 4 of 8 (Holdings KPI Display)
-Plan: 2 of 2 complete (phase complete)
-Status: Phase 4 Complete
-Last activity: 2026-02-25 — Phase 4 plan 02 complete (KPI columns in holdings table with batch FundamentalsCache query)
+Phase: 5 of 9 (Watchlist)
+Plan: 1 of ? complete
+Status: Phase 5 In Progress
+Last activity: 2026-02-25 — Phase 5 plan 01 complete (watchlist API routes)
 
-Progress: [████████░░] 40% (v1.0 complete; v1.1 at 1/5 phases, phase 4 complete)
+Progress: [█████████░] ~45% (v1.1 at 2/5 phases, phase 5 plan 01 complete)
 
 ## Performance Metrics
 
@@ -55,6 +55,8 @@ Progress: [████████░░] 40% (v1.0 complete; v1.1 at 1/5 phase
 *Updated after each plan completion*
 | Phase 04-holdings-kpi-display P01 | 1 | 1 tasks | 2 files |
 | Phase 04-holdings-kpi-display P02 | 5 | 2 tasks | 2 files |
+| Phase 05-watchlist P01 | 2 | 2 tasks | 4 files |
+| Phase 05-watchlist P02 | 5 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -73,6 +75,10 @@ Recent decisions affecting v1.1:
 - [Phase 04-01]: formatKpi returns 'N/A' for null/undefined/NaN — never '0' or blank, enforced by dedicated test case
 - [Phase 04-01]: Decimal-to-display conversion (e.g., dividendYield x 100) is the caller's responsibility — formatKpi only formats
 - [Phase 04-02]: Dividend yield stored at 6 decimal precision; display layer multiplies x100 for percentage display
+- [Phase 05-01]: deleteMany (not delete) for DELETE endpoint avoids throw on missing row; ownership check built-in via userId filter
+- [Phase 05-01]: Tag ownership verified before $transaction in PUT tags route — prevents cross-user tag assignment
+- [Phase 05-02]: WatchlistRow interface exported from watchlist-table.tsx stub; page.tsx imports it; Plan 05-03 fills in implementation
+- [Phase 05-02]: Watchlist page uses single batch prisma.fundamentalsCache.findMany for all tickers — no per-entry API calls at render time
 
 ### Pending Todos
 
@@ -87,5 +93,5 @@ Recent decisions affecting v1.1:
 ## Session Continuity
 
 Last session: 2026-02-25
-Stopped at: Completed 04-holdings-kpi-display plan 02 (KPI columns in holdings table)
+Stopped at: Completed 05-watchlist plan 01 (watchlist API routes)
 Resume file: None

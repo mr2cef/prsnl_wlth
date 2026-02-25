@@ -106,7 +106,7 @@ Plans:
 | 03.1. Ticker Search | v1.0 | 3/3 | Complete | 2026-02-25 |
 | 03.1.1. Cash & Dividends | v1.0 | 4/4 | Complete | 2026-02-25 |
 | 4. Holdings KPI Display | v1.1 | 2/2 | Complete | 2026-02-25 |
-| 5. Watchlist | v1.1 | 0/3 | Not started | - |
+| 5. Watchlist | 2/3 | In Progress|  | - |
 | 6. DCF Calculator | v1.1 | 0/TBD | Not started | - |
 | 7. Performance Graph | v1.1 | 0/TBD | Not started | - |
 | 8. Dividend Calendar | v1.1 | 0/TBD | Not started | - |
