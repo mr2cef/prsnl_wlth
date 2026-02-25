@@ -114,7 +114,7 @@ Plans:
 **Goal:** Users can deposit and withdraw cash from a depot and record received dividends per stock; the cash balance is derived from transactions and shown as a dedicated CASH row in the holdings table, included in the depot's total value
 **Depends on:** Phase 3.1
 **Requirements:** CASH-01, CASH-02, CASH-03
-**Plans:** 2/4 plans executed
+**Plans:** 3/4 plans executed
 
 Plans:
 - [ ] 03.1.1-01-PLAN.md — Prisma schema migration (nullable ticker/quantity) + transaction API extended to 5 types

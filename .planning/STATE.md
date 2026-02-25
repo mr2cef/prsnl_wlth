@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-02-25T18:34:36.848Z"
+last_updated: "2026-02-25T18:41:53.639Z"
 progress:
   total_phases: 7
   completed_phases: 6
   total_plans: 25
-  completed_plans: 23
+  completed_plans: 24
 ---
 
 # Project State
@@ -22,12 +22,12 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 03.1.1 (Cash & Dividend Transactions) — Plan 02 complete
-Plan: 03.1.1-02 COMPLETE
-Status: In Progress — computeCashBalance TDD implemented; 2 of 4 plans done
-Last activity: 2026-02-25 — Plan 03.1.1-02: computeCashBalance pure function + TxnInput nullable fields via TDD (12 tests pass)
+Phase: 03.1.1 (Cash & Dividend Transactions) — Plan 03 complete
+Plan: 03.1.1-03 COMPLETE
+Status: In Progress — form layer with 5-type dialog implemented; 3 of 4 plans done
+Last activity: 2026-02-25 — Plan 03.1.1-03: AddTransactionDialog extended with 5-type support (CASH IN/OUT/DIVIDEND) and conditional field rendering
 
-Progress: [███████░░░] 32%
+Progress: [████████░░] 35%
 
 ## Performance Metrics
 
@@ -60,6 +60,7 @@ Progress: [███████░░░] 32%
 | Phase 03.1-stock-ticker-search-when-adding-transactions P03 | 5 | 1 tasks | 2 files |
 | Phase 03.1.1-cash-dividend-transactions P02 | 7 | 3 tasks | 4 files |
 | Phase 03.1.1-cash-dividend-transactions P01 | 7 | 2 tasks | 5 files |
+| Phase 03.1.1-cash-dividend-transactions P03 | 4 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -137,6 +138,9 @@ Recent decisions affecting current work:
 - [Phase 03.1.1-02]: Null-filter pattern in jobs: .filter((tk): tk is string => tk !== null) for ticker arrays from nullable DB column
 - [Phase 03.1.1-01]: CASH_IN/CASH_OUT store ticker=null, quantity=null; DIVIDEND stores ticker, quantity=null — price field stores cash/dividend amount
 - [Phase 03.1.1-01]: superRefine validates per-type requirements at Zod layer; Stock upsert guarded by if(ticker) to avoid FK violation for CASH types
+- [Phase 03.1.1-03]: DIVIDEND mode in TickerSearchInput reuses SELL branch verbatim — shows holdings with quantity, no API call
+- [Phase 03.1.1-03]: Separate amount field in form for CASH/DIVIDEND avoids price-per-share semantic confusion; mapped to price in onSubmit payload
+- [Phase 03.1.1-03]: showFeesField = BUY/SELL only; useEffect on transactionType resets stale RHF fields on type change
 
 ### Roadmap Evolution
 
@@ -160,5 +164,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-02-25
-Stopped at: Completed 03.1.1-01-PLAN.md — schema + API foundation for cash/dividend transactions
-Resume file: .planning/phases/03.1.1-cash-dividend-transactions-deposit-withdraw-cash-and-record-received-dividends-per-depot/03.1.1-01-SUMMARY.md
+Stopped at: Completed 03.1.1-03-PLAN.md — form layer with 5-type AddTransactionDialog and DIVIDEND mode TickerSearchInput
+Resume file: .planning/phases/03.1.1-cash-dividend-transactions-deposit-withdraw-cash-and-record-received-dividends-per-depot/03.1.1-03-SUMMARY.md
