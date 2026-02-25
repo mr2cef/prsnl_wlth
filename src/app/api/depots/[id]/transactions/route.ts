@@ -6,14 +6,24 @@ import { Prisma } from '@/generated/prisma/client';
 
 // Zod v4: .toUpperCase() dropped from ZodString — use .transform() instead
 const CreateTransactionSchema = z.object({
-  ticker: z.string().min(1).max(20).transform(s => s.toUpperCase().trim()),
-  type: z.enum(['BUY', 'SELL']),
+  type: z.enum(['BUY', 'SELL', 'CASH_IN', 'CASH_OUT', 'DIVIDEND']),
+  ticker: z.string().min(1).max(20).transform(s => s.toUpperCase().trim()).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
-  quantity: z.coerce.number().positive(),
-  price: z.coerce.number().positive(),
+  quantity: z.coerce.number().positive().optional(),
+  price: z.coerce.number().positive(), // always required — cash amount for CASH/DIVIDEND types
   fees: z.coerce.number().min(0).default(0),
   currency: z.string().length(3).transform(s => s.toUpperCase()),
   notes: z.string().max(500).optional(),
+}).superRefine((data, ctx) => {
+  if (data.type === 'BUY' || data.type === 'SELL') {
+    if (!data.ticker) ctx.addIssue({ code: 'custom', path: ['ticker'], message: 'Required for BUY/SELL' });
+    if (data.quantity == null) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Required for BUY/SELL' });
+  }
+  if (data.type === 'DIVIDEND') {
+    if (!data.ticker) ctx.addIssue({ code: 'custom', path: ['ticker'], message: 'Required for DIVIDEND' });
+    // price is always required (already in base schema), quantity stays null
+  }
+  // CASH_IN, CASH_OUT: no ticker or quantity required; price is required (already in base schema)
 });
 
 type RouteParams = { params: Promise<{ id: string }> };
@@ -132,20 +142,23 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   const { ticker, type, date, quantity, price, fees, currency, notes } =
     result.data;
 
-  // Upsert Stock FK before creating Transaction to avoid FK constraint error
-  await prisma.stock.upsert({
-    where: { ticker },
-    create: { ticker },
-    update: {},
-  });
+  // Upsert Stock FK only when ticker is present (BUY/SELL/DIVIDEND)
+  // CASH_IN/CASH_OUT have no ticker — skip Stock upsert to avoid FK violation
+  if (ticker) {
+    await prisma.stock.upsert({
+      where: { ticker },
+      create: { ticker },
+      update: {},
+    });
+  }
 
   const transaction = await prisma.transaction.create({
     data: {
       depotId: id,
-      ticker,
+      ticker: ticker ?? null,
       type,
       date: new Date(date + 'T00:00:00.000Z'),
-      quantity: new Prisma.Decimal(quantity),
+      quantity: quantity != null ? new Prisma.Decimal(quantity) : null,
       price: new Prisma.Decimal(price),
       fees: new Prisma.Decimal(fees),
       currency,
