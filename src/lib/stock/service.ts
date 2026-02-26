@@ -22,6 +22,22 @@ import { yahooProvider } from './yahoo-provider';
 import { finnhubProvider } from './finnhub-provider';
 import type { StockFundamentals, StockQuote } from './provider';
 
+// Maps a PriceCache DB row to StockQuote. PriceCache stores price as `close`
+// (date-series schema); StockQuote exposes it as `price`.
+function priceCacheToQuote(
+  row: Awaited<ReturnType<typeof readLatestPrice>>
+): StockQuote | null {
+  if (!row) return null;
+  return {
+    ticker: row.ticker,
+    price: row.close != null ? row.close.toNumber() : null,
+    currency: row.currency,
+    name: null,
+    exchange: null,
+    marketState: null,
+  };
+}
+
 // ─── getCachedQuote ───────────────────────────────────────────────────────────
 
 /**
@@ -32,7 +48,7 @@ export async function getCachedQuote(ticker: string): Promise<StockQuote | null>
   // Cache hit — serve from DB without calling any provider
   const stale = await isPriceStale(ticker);
   if (!stale) {
-    return readLatestPrice(ticker) as Promise<StockQuote | null>;
+    return priceCacheToQuote(await readLatestPrice(ticker));
   }
 
   // Cache miss — fetch from providers (yahoo first, finnhub fallback)
@@ -73,7 +89,7 @@ export async function getCachedFundamentals(
  */
 export async function getCachedQuoteSWR(ticker: string): Promise<StockQuote | null> {
   const stale = await isPriceStale(ticker);
-  const cached = (await readLatestPrice(ticker)) as StockQuote | null;
+  const cached = priceCacheToQuote(await readLatestPrice(ticker));
 
   if (stale) {
     after(async () => {

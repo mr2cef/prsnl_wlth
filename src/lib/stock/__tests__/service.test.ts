@@ -84,7 +84,15 @@ describe('getCachedQuote', () => {
 
     const result = await getCachedQuote('AAPL');
 
-    expect(result).toEqual(cachedPriceRow);
+    // PriceCache row is mapped: close → price (number), extra DB fields stripped
+    expect(result).toEqual({
+      ticker: 'AAPL',
+      price: 150.25,
+      currency: 'USD',
+      name: null,
+      exchange: null,
+      marketState: null,
+    });
     expect(mockYahoo.getQuote).not.toHaveBeenCalled();
     expect(mockFinnhub.getQuote).not.toHaveBeenCalled();
     expect(mockCache.writePriceCache).not.toHaveBeenCalled();
