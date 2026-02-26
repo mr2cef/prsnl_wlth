@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
   Table,
   TableBody,
@@ -84,7 +85,11 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
 
             return (
               <TableRow key={row.ticker}>
-                <TableCell className="font-medium">{row.ticker}</TableCell>
+                <TableCell className="font-medium">
+                  <Link href={`/dcf/${row.ticker}`} className="hover:underline hover:text-primary">
+                    {row.ticker}
+                  </Link>
+                </TableCell>
                 <TableCell>{stripTrailingZeros(row.quantity)}</TableCell>
                 <TableCell>
                   {row.avgCost}{' '}
