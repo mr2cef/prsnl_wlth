@@ -249,16 +249,19 @@ model WatchlistTag {
 }
 
 model DcfOverride {
-  id              String   @id @default(cuid())
-  userId          String
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  ticker          String
-  growthRate1     Decimal?
-  growthRate2     Decimal?
-  discountRate    Decimal?
-  projectionYears Int?
-  notes           String?
-  updatedAt       DateTime @updatedAt
+  id                 String   @id @default(cuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticker             String
+  baseFcf            Decimal?
+  growthRate1        Decimal?
+  growthRate2        Decimal?
+  terminalGrowthRate Decimal?
+  discountRate       Decimal?
+  stage1Years        Int?
+  stage2Years        Int?
+  notes              String?
+  updatedAt          DateTime @updatedAt
 
   @@unique([userId, ticker])
 }
