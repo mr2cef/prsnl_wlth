@@ -86,7 +86,12 @@ Plans:
   2. Editing any input immediately updates the computed intrinsic value per share without a page reload
   3. User's adjusted inputs are saved per (user, ticker) and persist across sessions; a "Reset to API data" button restores defaults
   4. The calculator shows intrinsic value, current market price, and margin of safety side by side; when FCF data is unavailable the calculator shows a "Data unavailable — enter manually" state rather than displaying a zero or misleading value
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 06-01-PLAN.md — TDD: Migrate DcfOverride schema to three-stage model + computeDcf() pure function with unit tests
+- [ ] 06-02-PLAN.md — RSC page at /dcf/[ticker], PUT/DELETE API route, DcfCalculator client component with dual display and auto-save
+- [ ] 06-03-PLAN.md — Entry-point links: make ticker cells in HoldingsTable and WatchlistTable link to /dcf/[ticker]
 
 ### Phase 7: Performance Graph
 **Goal**: Each depot shows a historical chart of invested capital versus current market value, built from daily snapshots written by the nightly job
