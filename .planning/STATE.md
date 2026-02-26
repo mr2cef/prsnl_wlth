@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Analytics
 status: unknown
-last_updated: "2026-02-25T21:19:11.794Z"
+last_updated: "2026-02-26T20:09:27.707Z"
 progress:
   total_phases: 10
-  completed_phases: 9
+  completed_phases: 10
   total_plans: 34
-  completed_plans: 32
+  completed_plans: 34
 ---
 
 # Project State
@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-02-25)
 ## Current Position
 
 Phase: 05.1 (Hybrid Price Caching + Loading States)
-Plan: 3 of 4 complete
-Status: In Progress
-Last activity: 2026-02-25 — Phase 05.1 plan 03 complete (watchlist loading skeletons + kpisLoading polling)
+Plan: 4 of 4 complete
+Status: Complete
+Last activity: 2026-02-25 — Phase 05.1 plan 04 complete (depot holdings loading skeleton + DepotHoldingsSection)
 
 Progress: [█████████░] ~51% (v1.1 at 3/5 phases, phase 5 complete)
 
@@ -61,6 +61,7 @@ Progress: [█████████░] ~51% (v1.1 at 3/5 phases, phase 5 com
 | Phase 05.1-hybrid-price-caching-loading-states P01 | 4 | 2 tasks | 1 files |
 | Phase 05.1-hybrid-price-caching-loading-states P02 | 2 | 2 tasks | 4 files |
 | Phase 05.1-hybrid-price-caching-loading-states P03 | 2 | 2 tasks | 2 files |
+| Phase 05.1-hybrid-price-caching-loading-states P04 | 5 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -91,6 +92,8 @@ Recent decisions affecting v1.1:
 - [Phase 05.1-03]: Skeleton shown only when kpisLoading===true AND value===null — existing null rows never show skeleton
 - [Phase 05.1-03]: startKpiPolling uses 500ms linear interval — cache warm completes in ~300ms so first poll nearly always succeeds
 - [Phase 05.1-03]: Polling timeout after 20 attempts (10s) clears kpisLoading silently — no error toast; falls back to dash/N/A
+- [Phase 05.1-04]: DepotHoldingsSection uses useRef to track previous holdings reference — isRefreshing clears when RSC sends new array reference after router.refresh()
+- [Phase 05.1-04]: Skeleton shown only for 6 cells (currentPrice, KPI fields); unrealizedPnl excluded to avoid conflicting with established N/A UX for zero-price holdings
 
 ### Roadmap Evolution
 
@@ -109,5 +112,5 @@ Recent decisions affecting v1.1:
 ## Session Continuity
 
 Last session: 2026-02-25
-Stopped at: Completed 05.1-hybrid-price-caching-loading-states plan 03 (watchlist loading skeletons + kpisLoading polling)
+Stopped at: Completed 05.1-hybrid-price-caching-loading-states plan 04 (depot holdings loading skeleton + DepotHoldingsSection)
 Resume file: None
