@@ -20,9 +20,9 @@ Requirements for the Analytics milestone. Each maps to roadmap phases.
 
 ### DCF
 
-- [ ] **DCF-01**: User can open a DCF calculator for any stock, pre-populated with fundamentals data from the cache
-- [ ] **DCF-02**: User can adjust DCF inputs (growth rates, discount rate, projection years) and save overrides per (user, ticker)
-- [ ] **DCF-03**: User can see intrinsic value and margin of safety, with "From API vs Your value" dual display
+- [x] **DCF-01**: User can open a DCF calculator for any stock, pre-populated with fundamentals data from the cache
+- [x] **DCF-02**: User can adjust DCF inputs (growth rates, discount rate, projection years) and save overrides per (user, ticker)
+- [x] **DCF-03**: User can see intrinsic value and margin of safety, with "From API vs Your value" dual display
 
 ### Performance Graph
 
@@ -68,9 +68,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | WTCH-02 | Phase 5 | Complete |
 | WTCH-03 | Phase 5 | Complete |
 | WTCH-04 | Phase 5 | Complete |
-| DCF-01 | Phase 6 | Pending |
-| DCF-02 | Phase 6 | Pending |
-| DCF-03 | Phase 6 | Pending |
+| DCF-01 | Phase 6 | Complete |
+| DCF-02 | Phase 6 | Complete |
+| DCF-03 | Phase 6 | Complete |
 | PERF-01 | Phase 7 | Pending |
 | PERF-02 | Phase 7 | Pending |
 | DIVS-01 | Phase 8 | Pending |
