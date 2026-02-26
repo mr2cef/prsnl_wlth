@@ -22,10 +22,10 @@ See: .planning/PROJECT.md (updated 2026-02-25)
 
 ## Current Position
 
-Phase: 05.1 (Hybrid Price Caching + Loading States)
-Plan: 4 of 4 complete
-Status: Complete
-Last activity: 2026-02-25 — Phase 05.1 plan 04 complete (depot holdings loading skeleton + DepotHoldingsSection)
+Phase: 06 (DCF Calculator)
+Plan: 1 of 3 complete
+Status: In Progress
+Last activity: 2026-02-26 — Phase 06 plan 01 complete (three-stage DCF engine TDD + schema migration)
 
 Progress: [█████████░] ~51% (v1.1 at 3/5 phases, phase 5 complete)
 
