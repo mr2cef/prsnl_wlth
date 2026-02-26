@@ -4,8 +4,8 @@
 
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import { scryptAsync } from "@noble/hashes/scrypt";
-import { bytesToHex } from "@noble/hashes/utils";
+import { scryptAsync } from "@noble/hashes/scrypt.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 import * as dotenv from "dotenv";
 
 dotenv.config();
@@ -25,7 +25,24 @@ async function main() {
   });
 
   if (existing) {
-    console.log(`Admin user already exists: ${existing.email}`);
+    if (!process.argv.includes("--reset")) {
+      console.log(`Admin user already exists: ${existing.email}`);
+      return;
+    }
+    // Reset password
+    const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+    const salt = bytesToHex(saltBytes);
+    const key = await scryptAsync("admin1234".normalize("NFKC"), salt, {
+      N: 16384, r: 16, p: 1, dkLen: 64,
+      maxmem: 128 * 16384 * 16 * 2,
+    });
+    const hashedPassword = `${salt}:${bytesToHex(key)}`;
+    await prisma.account.updateMany({
+      where: { userId: existing.id, providerId: "credential" },
+      data: { password: hashedPassword, updatedAt: new Date() },
+    });
+    console.log(`Password reset for ${existing.email}`);
+    console.log("  New password: admin1234");
     return;
   }
 
