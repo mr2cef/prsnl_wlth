@@ -6,7 +6,7 @@
 <domain>
 ## Phase Boundary
 
-Each depot shows a historical chart of invested capital versus current market value, built from daily snapshots written by a nightly job. Includes KPI score cards summarizing return metrics. Time range presets with brush selection for custom ranges.
+Each depot shows a historical chart of invested capital versus current market value, computed on-demand from transaction history + historical prices. No snapshot table or nightly job — the chart is a derived view of existing data. Includes KPI score cards summarizing return metrics. Time range presets with brush selection for custom ranges.
 
 </domain>
 
@@ -25,13 +25,12 @@ Each depot shows a historical chart of invested capital versus current market va
 - Green/red color coding on gain/loss values (green positive, red negative)
 - Mobile layout: Claude's discretion (2-column grid or horizontal scroll based on existing patterns)
 
-### Snapshot strategy
-- Nightly job runs at 00:00 UTC daily
-- Aggregate-only snapshots: one row per depot per day with total invested capital and total market value
-- Reconstruct historical snapshots from transaction history + historical prices for existing depots
-- Skip gaps where historical price data is unavailable in PriceCache (chart will have gaps but stays accurate)
-- Snapshot all depots nightly, but skip depots with zero holdings (no empty-depot rows)
-- API route callable on-demand (manual trigger for testing/backfill) plus cron for nightly automation
+### Data strategy
+- No snapshot table or nightly job — compute on-demand from transactions + historical prices
+- Replay transaction history to build a daily timeline of invested capital and market value
+- Use PriceCache + yahoo-finance2 fallback for historical prices
+- Skip days where no price data is available (chart gaps, not errors)
+- Score cards compute from today's data (current holdings + current prices)
 
 ### Time range & interaction
 - Time range preset buttons: 1M, 3M, 6M, 1Y, All
@@ -40,7 +39,6 @@ Each depot shows a historical chart of invested capital versus current market va
 - Presets + brush — both available
 
 ### Claude's Discretion
-- Backfill idempotency approach (one-time seed vs. upsert)
 - Mobile score card layout pattern
 - Loading skeleton design
 - Exact chart colors, spacing, typography within the design system
