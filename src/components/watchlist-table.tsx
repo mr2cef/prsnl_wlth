@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Table,
   TableBody,
@@ -295,7 +296,11 @@ export function WatchlistTable({ rows, allTags, onRemove, onTagsUpdated, onTagCr
                 const hiddenCount = row.tags.length - visibleTags.length;
                 return (
                   <TableRow key={row.id}>
-                    <TableCell><span className="font-bold">{row.ticker}</span></TableCell>
+                    <TableCell>
+                      <Link href={`/dcf/${row.ticker}`} className="font-bold hover:underline hover:text-primary">
+                        {row.ticker}
+                      </Link>
+                    </TableCell>
                     <TableCell className="text-muted-foreground">{row.name ?? "—"}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1">
