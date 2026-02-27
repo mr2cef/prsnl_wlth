@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Analytics
 status: unknown
-last_updated: "2026-02-27T20:07:40.069Z"
+last_updated: "2026-02-27T20:26:44.192Z"
 progress:
-  total_phases: 13
-  completed_phases: 13
-  total_plans: 41
-  completed_plans: 41
+  total_phases: 14
+  completed_phases: 14
+  total_plans: 42
+  completed_plans: 42
 ---
 
 # Project State
@@ -62,6 +62,7 @@ Progress: [█████████░] ~51% (v1.1 at 3/5 phases, phase 5 com
 | Phase 05.1-hybrid-price-caching-loading-states P02 | 2 | 2 tasks | 4 files |
 | Phase 05.1-hybrid-price-caching-loading-states P03 | 2 | 2 tasks | 2 files |
 | Phase 05.1-hybrid-price-caching-loading-states P04 | 5 | 2 tasks | 4 files |
+| Phase 09-ux-polish-nav-gaps P01 | 5 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -94,6 +95,8 @@ Recent decisions affecting v1.1:
 - [Phase 05.1-03]: Polling timeout after 20 attempts (10s) clears kpisLoading silently — no error toast; falls back to dash/N/A
 - [Phase 05.1-04]: DepotHoldingsSection uses useRef to track previous holdings reference — isRefreshing clears when RSC sends new array reference after router.refresh()
 - [Phase 05.1-04]: Skeleton shown only for 6 cells (currentPrice, KPI fields); unrealizedPnl excluded to avoid conflicting with established N/A UX for zero-price holdings
+- [Phase 09-01]: DCF empty state CTA placed in watchlist-client.tsx not watchlist-table.tsx — add-to-watchlist-dialog.tsx imports WatchlistRow from watchlist-table.tsx; reverse import would be circular
+- [Phase 09-01]: DCF nav label is 'DCF' (not 'DCF Calculator') — mobile bottom bar requires short labels
 
 ### Roadmap Evolution
 
