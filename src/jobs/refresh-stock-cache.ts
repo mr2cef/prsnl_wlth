@@ -1,6 +1,7 @@
 import { Cron } from 'croner';
 import { prisma } from '@/lib/prisma';
 import { getCachedQuote, getCachedFundamentals } from '@/lib/stock/service';
+import { fetchAndUpsertCalendarEvents } from '@/lib/stock/dividend-events';
 
 let jobStarted = false; // Guard against double-registration in dev HMR
 
@@ -37,6 +38,7 @@ export function startStockRefreshJob() {
         try {
           await getCachedQuote(ticker); // cache.ts handles staleness — may skip if fresh
           await getCachedFundamentals(ticker); // same
+          await fetchAndUpsertCalendarEvents(ticker); // Phase 8: dividend calendar events
         } catch (err) {
           console.error(`[stock-refresh] Error refreshing ${ticker}:`, err);
         }
