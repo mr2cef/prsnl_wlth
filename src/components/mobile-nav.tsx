@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Briefcase, Bookmark, CalendarDays } from "lucide-react";
+import { LayoutDashboard, Briefcase, Bookmark, CalendarDays, Calculator } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -9,6 +9,7 @@ const navItems = [
   { href: "/depots", label: "Depots", icon: Briefcase },
   { href: "/watchlist", label: "Watchlist", icon: Bookmark },
   { href: "/dividends", label: "Dividends", icon: CalendarDays },
+  { href: "/dcf", label: "DCF", icon: Calculator },
 ];
 
 export function MobileBottomNav() {
