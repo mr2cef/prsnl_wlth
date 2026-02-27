@@ -82,12 +82,14 @@ export async function computePerformanceTimeline(
   const days = eachDayOfInterval({ start: rangeStart, end: rangeEnd });
 
   for (const ticker of allTickers) {
-    // Check if we have any data for this ticker - if not, try to backfill
-    const hasData = days.some((d) =>
+    // Check coverage for this ticker — backfill if less than 80% of trading days
+    // (weekends/holidays mean ~70% of calendar days have prices normally)
+    const coveredDays = days.filter((d) =>
       priceMap.has(`${ticker}:${format(d, 'yyyy-MM-dd')}`),
-    );
+    ).length;
+    const coverageRatio = days.length > 0 ? coveredDays / days.length : 1;
 
-    if (!hasData) {
+    if (coverageRatio < 0.5) {
       try {
         const historical = await yf.historical(ticker, {
           period1: rangeStart,
@@ -108,17 +110,17 @@ export async function computePerformanceTimeline(
             currency: depotCurrency, // TODO: multi-currency FX conversion for market value
           }));
 
-          // Insert prices one-by-one with upsert to handle duplicates
+          // Batch upsert in a single transaction — ~750 writes become one DB round-trip
           // (SQLite adapter doesn't support skipDuplicates in createMany)
-          for (const row of priceData) {
-            await prisma.priceCache.upsert({
-              where: {
-                ticker_date: { ticker: row.ticker, date: row.date },
-              },
-              update: {},
-              create: row,
-            });
-          }
+          await prisma.$transaction(
+            priceData.map((row) =>
+              prisma.priceCache.upsert({
+                where: { ticker_date: { ticker: row.ticker, date: row.date } },
+                update: {},
+                create: row,
+              }),
+            ),
+          );
 
           // Add to the in-memory price map
           for (const row of historical) {
