@@ -16,11 +16,11 @@ interface DepotPerformanceSectionProps {
   hasTransactions: boolean;
 }
 
-type TimePreset = "1M" | "3M" | "6M" | "1Y" | "All";
+type TimePreset = "1M" | "3M" | "6M" | "1Y" | "All" | "Custom";
 
-const TIME_PRESETS: TimePreset[] = ["1M", "3M", "6M", "1Y", "All"];
+const TIME_PRESETS: Exclude<TimePreset, "Custom">[] = ["1M", "3M", "6M", "1Y", "All"];
 
-function getPresetDate(preset: TimePreset): Date | null {
+function getPresetDate(preset: Exclude<TimePreset, "Custom">): Date | null {
   const now = new Date();
   switch (preset) {
     case "1M":
@@ -44,6 +44,8 @@ export function DepotPerformanceSection({
   const [allData, setAllData] = useState<ChartPoint[]>([]);
   const [visibleData, setVisibleData] = useState<ChartPoint[]>([]);
   const [activePreset, setActivePreset] = useState<TimePreset>("All");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -71,8 +73,10 @@ export function DepotPerformanceSection({
   }, [depotId, hasTransactions]);
 
   const applyPreset = useCallback(
-    (preset: TimePreset) => {
+    (preset: Exclude<TimePreset, "Custom">) => {
       setActivePreset(preset);
+      setCustomFrom("");
+      setCustomTo("");
       const fromDate = getPresetDate(preset);
 
       if (!fromDate) {
@@ -82,6 +86,20 @@ export function DepotPerformanceSection({
 
       const fromStr = format(fromDate, "yyyy-MM-dd");
       const filtered = allData.filter((point) => point.date >= fromStr);
+      setVisibleData(filtered.length > 0 ? filtered : allData);
+    },
+    [allData],
+  );
+
+  const applyCustomRange = useCallback(
+    (from: string, to: string) => {
+      if (!from && !to) return;
+      setActivePreset("Custom");
+      const filtered = allData.filter((point) => {
+        if (from && point.date < from) return false;
+        if (to && point.date > to) return false;
+        return true;
+      });
       setVisibleData(filtered.length > 0 ? filtered : allData);
     },
     [allData],
@@ -155,9 +173,9 @@ export function DepotPerformanceSection({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-lg font-semibold text-foreground">Performance</h2>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {TIME_PRESETS.map((preset) => (
             <Button
               key={preset}
@@ -169,6 +187,28 @@ export function DepotPerformanceSection({
               {preset}
             </Button>
           ))}
+          <span className="mx-1 text-muted-foreground text-xs">|</span>
+          <input
+            type="date"
+            value={customFrom}
+            onChange={(e) => {
+              setCustomFrom(e.target.value);
+              applyCustomRange(e.target.value, customTo);
+            }}
+            className="h-7 px-1.5 text-xs border rounded bg-background text-foreground"
+            aria-label="From date"
+          />
+          <span className="text-muted-foreground text-xs">–</span>
+          <input
+            type="date"
+            value={customTo}
+            onChange={(e) => {
+              setCustomTo(e.target.value);
+              applyCustomRange(customFrom, e.target.value);
+            }}
+            className="h-7 px-1.5 text-xs border rounded bg-background text-foreground"
+            aria-label="To date"
+          />
         </div>
       </div>
 
