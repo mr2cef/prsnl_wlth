@@ -31,6 +31,7 @@ See archive: `.planning/milestones/v1.0-ROADMAP.md`
 - [ ] **Phase 6: DCF Calculator** — Auto-populated two-stage DCF, user-adjustable inputs, saved overrides per (user, ticker), intrinsic value and margin of safety display
 - [ ] **Phase 7: Performance Graph** — Daily depot snapshots via nightly job, invested capital vs. market value timeseries chart (recharts)
 - [ ] **Phase 8: Dividend Calendar** — Upcoming ex-dates and estimated payouts from current holdings via calendarEvents nightly job extension
+- [ ] **Phase 9: UX Polish & Nav Gaps** — DCF nav entry in sidebar/mobile, watchlist empty state fix (gap closure from audit)
 
 ## Phase Details
 
@@ -121,6 +122,20 @@ Plans:
 - [ ] 08-01-PLAN.md — Data pipeline: fetchAndUpsertCalendarEvents helper, nightly job extension, manual refresh API route
 - [ ] 08-02-PLAN.md — UI: /dividends RSC page with DividendCalendarTable, nav wiring (sidebar + mobile)
 
+### Phase 9: UX Polish & Nav Gaps
+**Goal**: Close non-critical gaps from v1.1 audit — add DCF calculator nav entry points and fix watchlist empty state UX
+**Depends on**: Phase 6 (DCF page exists), Phase 5 (watchlist page exists)
+**Requirements**: DCF-01 (discoverability), WTCH-01 (empty state UX)
+**Gap Closure:** Closes integration gap DCF-NAV, flow gap DCF-DIRECT-NAV, tech debt items from v1.1 audit
+**Success Criteria** (what must be TRUE):
+  1. Sidebar and mobile nav include a DCF Calculator link that navigates to /dcf
+  2. Watchlist empty state shows "Add Stock" button instead of "Refresh" button
+  3. All 3 tech debt items from v1.1-MILESTONE-AUDIT.md are resolved
+**Plans**: TBD
+
+Plans:
+- [ ] 09-01-PLAN.md — Add DCF nav link to sidebar (app-shell.tsx) and mobile nav (mobile-nav.tsx); fix watchlist empty state button
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -138,3 +153,4 @@ Plans:
 | 6. DCF Calculator | v1.1 | 0/TBD | Not started | - |
 | 7. Performance Graph | v1.1 | 0/TBD | Not started | - |
 | 8. Dividend Calendar | v1.1 | 0/TBD | Not started | - |
+| 9. UX Polish & Nav Gaps | v1.1 | 0/TBD | Not started | - |
