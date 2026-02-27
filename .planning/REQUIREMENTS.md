@@ -31,8 +31,8 @@ Requirements for the Analytics milestone. Each maps to roadmap phases.
 
 ### Dividend Calendar
 
-- [ ] **DIVS-01**: User can see a dividend calendar showing upcoming ex-dates and estimated payouts for their current holdings
-- [ ] **DIVS-02**: Dividend calendar entries are omitted gracefully for tickers with no calendar data
+- [x] **DIVS-01**: User can see a dividend calendar showing upcoming ex-dates and estimated payouts for their current holdings
+- [x] **DIVS-02**: Dividend calendar entries are omitted gracefully for tickers with no calendar data
 
 ## v1.2 Requirements
 
@@ -73,8 +73,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DCF-03 | Phase 6 | Complete |
 | PERF-01 | Phase 7 | Complete |
 | PERF-02 | Phase 7 | Complete |
-| DIVS-01 | Phase 8 | Pending |
-| DIVS-02 | Phase 8 | Pending |
+| DIVS-01 | Phase 8 | Complete |
+| DIVS-02 | Phase 8 | Complete |
 
 **Coverage:**
 - v1.1 requirements: 12 total
