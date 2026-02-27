@@ -94,14 +94,19 @@ Plans:
 - [ ] 06-03-PLAN.md — Entry-point links: make ticker cells in HoldingsTable and WatchlistTable link to /dcf/[ticker]
 
 ### Phase 7: Performance Graph
-**Goal**: Each depot shows a historical chart of invested capital versus current market value, built from daily snapshots written by the nightly job
-**Depends on**: Phase 3 (computeHoldings and transaction data), Phase 2 (PriceCache for snapshot valuation)
+**Goal**: Each depot shows an interactive performance chart (invested capital vs. market value) with KPI score cards, time range presets, and brush scrubber — computed on-demand from transaction history + historical prices (no snapshot table)
+**Depends on**: Phase 3 (computeHoldings and transaction data), Phase 2 (PriceCache for historical price lookup)
 **Requirements**: PERF-01, PERF-02
 **Success Criteria** (what must be TRUE):
-  1. Each depot page shows a two-series area chart: invested capital over time and current market value over time, using data from accumulated nightly snapshots
-  2. The chart reflects settled end-of-day prices from snapshots written at a fixed UTC time after markets close — not reconstructed on demand from live prices
-  3. A depot with no snapshot history yet shows a "History starts accumulating from today" placeholder instead of an empty or broken chart
-**Plans**: TBD
+  1. Each depot page shows a two-series area/line chart: invested capital (subtle area) and market value (bold line), with green/red gap fill indicating profit/loss periods
+  2. KPI score cards above the chart show total return %, CAGR, total invested, market value, and gain/loss — updating when the visible time range changes
+  3. Time range preset buttons (1M, 3M, 6M, 1Y, All) and a brush/scrubber control the visible chart domain
+  4. A depot with no transactions shows a "History starts accumulating from today" placeholder instead of an empty chart
+**Plans**: 2 plans
+
+Plans:
+- [ ] 07-01-PLAN.md — Computation engine (computePerformanceTimeline) + API route + install shadcn chart
+- [ ] 07-02-PLAN.md — Chart UI components (DepotPerformanceChart, KPI cards, presets, brush) + wire into depot page
 
 ### Phase 8: Dividend Calendar
 **Goal**: Users see a dividend calendar of upcoming ex-dates and estimated payouts for all stocks currently held in their depots
