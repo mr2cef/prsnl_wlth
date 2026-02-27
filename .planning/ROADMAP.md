@@ -115,7 +115,11 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. The dividend calendar page lists upcoming ex-dividend dates and estimated payout amounts (shares held × dividend per share) for all stocks in the user's depots
   2. Tickers with no calendar data from the API are silently omitted — no empty rows, no error states, no broken entries
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+- [ ] 08-01-PLAN.md — Data pipeline: fetchAndUpsertCalendarEvents helper, nightly job extension, manual refresh API route
+- [ ] 08-02-PLAN.md — UI: /dividends RSC page with DividendCalendarTable, nav wiring (sidebar + mobile)
 
 ## Progress
 
