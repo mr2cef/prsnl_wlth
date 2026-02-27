@@ -11,6 +11,7 @@ import { getCachedQuoteSWR } from "@/lib/stock/service";
 import { Prisma } from "@/generated/prisma/client";
 import { TransactionHistory } from "@/components/transaction-history";
 import { DepotHoldingsSection } from "@/components/depot-holdings-section";
+import { DepotPerformanceSection } from "@/components/depot-performance-section";
 
 export default async function DepotPage({
   params,
@@ -191,6 +192,13 @@ export default async function DepotPage({
           </Button>
         )}
       </div>
+
+      {/* Performance section */}
+      <DepotPerformanceSection
+        depotId={id}
+        depotCurrency={depot.currency}
+        hasTransactions={transactions.length > 0}
+      />
 
       {/* Holdings section */}
       <DepotHoldingsSection
