@@ -87,13 +87,20 @@ export function WatchlistClient({ initialRows, initialAllTags }: WatchlistClient
         <h1 className="text-2xl font-bold text-foreground">Watchlist</h1>
         <AddToWatchlistDialog onAdded={handleAdded} />
       </div>
-      <WatchlistTable
-        rows={rows}
-        allTags={allTags}
-        onRemove={handleRemoved}
-        onTagsUpdated={handleTagsUpdated}
-        onTagCreated={handleTagCreated}
-      />
+      {rows.length === 0 ? (
+        <div className="text-center py-12 space-y-4">
+          <p className="text-muted-foreground">Your watchlist is empty.</p>
+          <AddToWatchlistDialog onAdded={handleAdded} />
+        </div>
+      ) : (
+        <WatchlistTable
+          rows={rows}
+          allTags={allTags}
+          onRemove={handleRemoved}
+          onTagsUpdated={handleTagsUpdated}
+          onTagCreated={handleTagCreated}
+        />
+      )}
     </>
   );
 }
