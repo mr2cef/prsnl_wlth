@@ -87,14 +87,7 @@ export function DepotPerformanceSection({
     [allData],
   );
 
-  const handleBrushChange = useCallback(
-    (startIndex: number, endIndex: number) => {
-      const brushed = allData.slice(startIndex, endIndex + 1);
-      setVisibleData(brushed);
-      setActivePreset("All"); // Clear preset when brush is used manually
-    },
-    [allData],
-  );
+
 
   // Empty state: no transactions
   if (!hasTransactions) {
@@ -183,10 +176,7 @@ export function DepotPerformanceSection({
 
       <Card>
         <CardContent className="pt-4 pb-2">
-          <DepotPerformanceChart
-            data={visibleData}
-            onBrushChange={handleBrushChange}
-          />
+          <DepotPerformanceChart data={visibleData} />
         </CardContent>
       </Card>
     </div>

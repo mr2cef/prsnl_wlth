@@ -4,7 +4,6 @@ import {
   ComposedChart,
   Area,
   Line,
-  Brush,
   CartesianGrid,
   XAxis,
   YAxis,
@@ -16,7 +15,6 @@ import type { ChartPoint } from "@/lib/performance";
 
 interface DepotPerformanceChartProps {
   data: ChartPoint[];
-  onBrushChange?: (startIndex: number, endIndex: number) => void;
 }
 
 function formatCurrencyShort(value: number): string {
@@ -91,7 +89,6 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
 
 export function DepotPerformanceChart({
   data,
-  onBrushChange,
 }: DepotPerformanceChartProps) {
   if (data.length === 0) return null;
 
@@ -99,11 +96,11 @@ export function DepotPerformanceChart({
   const last = data[data.length - 1];
   const isOverallPositive = last.marketValue >= last.investedCapital;
   const gapFillColor = isOverallPositive
-    ? "rgba(34, 197, 94, 0.12)"
-    : "rgba(239, 68, 68, 0.12)";
+    ? "rgba(34, 197, 94, 0.25)"
+    : "rgba(239, 68, 68, 0.25)";
   const gapStrokeColor = isOverallPositive
-    ? "rgba(34, 197, 94, 0.4)"
-    : "rgba(239, 68, 68, 0.4)";
+    ? "rgba(34, 197, 94, 0.6)"
+    : "rgba(239, 68, 68, 0.6)";
 
   return (
     <ResponsiveContainer width="100%" height={350}>
@@ -167,22 +164,6 @@ export function DepotPerformanceChart({
           name="Market Value"
         />
 
-        <Brush
-          dataKey="date"
-          height={25}
-          stroke="hsl(var(--border))"
-          tickFormatter={(d: string) => format(parseISO(d), "MMM yy")}
-          onChange={(range) => {
-            if (
-              onBrushChange &&
-              range &&
-              typeof range.startIndex === "number" &&
-              typeof range.endIndex === "number"
-            ) {
-              onBrushChange(range.startIndex, range.endIndex);
-            }
-          }}
-        />
       </ComposedChart>
     </ResponsiveContainer>
   );
