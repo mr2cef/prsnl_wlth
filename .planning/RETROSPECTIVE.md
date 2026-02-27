@@ -50,6 +50,49 @@
 
 ---
 
+## Milestone: v1.1 — Analytics
+
+**Shipped:** 2026-02-27
+**Phases:** 7 | **Plans:** 17 | **Feature commits:** 35
+**Timeline:** 2026-02-25 → 2026-02-27 (3 days active development)
+
+### What Was Built
+- Holdings KPI Display: 5 fundamental KPIs per holding with formatKpi utility and N/A fallback
+- Personal Watchlist: CRUD API, multi-tag organization, AND-filter, inline KPIs, AddToWatchlistDialog
+- Hybrid Price Caching: SWR-style getCachedQuoteSWR, warmTickerCache, skeleton loading in watchlist + holdings
+- DCF Calculator: computeDcf/computeMarginOfSafety with 10 unit tests, dual "API vs Your" display, auto-save
+- Performance Graph: On-demand computation from transactions + PriceCache, Recharts chart, KPI cards, time presets
+- Dividend Calendar: fetchAndUpsertCalendarEvents, nightly job extension, manual refresh, calendar table UI
+- UX Polish: DCF nav entries in sidebar/mobile, watchlist empty state CTA fix
+
+### What Worked
+- **Gap closure via audit** — v1.1 audit caught 3 UX gaps (DCF nav, watchlist empty state); Phase 9 closed all in one plan
+- **On-demand performance computation** — Eliminated daily snapshot job complexity; compute from transactions + PriceCache on each request
+- **TDD for pure functions** — formatKpi (6 tests), computeDcf (10 tests) both caught edge cases before UI wiring
+- **SWR caching pattern** — getCachedQuoteSWR with after() for stale refresh eliminated all blocking API calls from page renders
+
+### What Was Inefficient
+- **Phase 5 VERIFICATION.md noted empty state issue** — but it wasn't fixed until Phase 9; could have caught in Phase 5 execution
+- **Roadmap progress table not auto-updated** — Several phases show "0/TBD" and "Not started" despite being complete; manual tracking lagged
+
+### Patterns Established
+- SWR-style caching with `after()` for background refresh — reusable pattern for any cached data source
+- Skeleton loading: `kpisLoading && value === null` guard — prevents flash on existing data while showing loading for new entries
+- Circular import avoidance: place shared dialog renders in parent client component, not in sibling that exports types
+- DCF dual-column pattern: "API Defaults" vs "Your Inputs" — reusable for any comparison display
+
+### Key Lessons
+1. **Run milestone audit before closing** — caught real gaps that would have shipped as invisible UX debt
+2. **On-demand computation > snapshot jobs** — for small user bases, computing on request is simpler and avoids job management
+3. **Batch all DB queries in RSC pages** — single `findMany` with `ticker: { in: tickers }` pattern prevents N+1 queries
+
+### Cost Observations
+- Model mix: sonnet (executor + verifier + researcher), inherit (planner)
+- Phases executed across ~4 sessions
+- Phase 9 (gap closure) planned + executed in single auto-advance pipeline — most efficient phase
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -57,6 +100,7 @@
 | Milestone | Phases | Plans | Days | Parallel Waves |
 |-----------|--------|-------|------|----------------|
 | v1.0 MVP | 7 | 25 | 4 | Yes (03.1.1 Wave 1) |
+| v1.1 Analytics | 7 | 17 | 3 | No (single-plan phases) |
 
 ### Recurring Patterns
 
