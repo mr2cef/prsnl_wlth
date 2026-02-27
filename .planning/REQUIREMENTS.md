@@ -26,8 +26,8 @@ Requirements for the Analytics milestone. Each maps to roadmap phases.
 
 ### Performance Graph
 
-- [ ] **PERF-01**: User can see a performance graph for each depot showing invested capital vs. current market value over time
-- [ ] **PERF-02**: Performance graph shows a "History accumulating from today" placeholder on depots with no snapshot data yet
+- [x] **PERF-01**: User can see a performance graph for each depot showing invested capital vs. current market value over time
+- [x] **PERF-02**: Performance graph shows a "History accumulating from today" placeholder on depots with no snapshot data yet
 
 ### Dividend Calendar
 
@@ -71,8 +71,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DCF-01 | Phase 6 | Complete |
 | DCF-02 | Phase 6 | Complete |
 | DCF-03 | Phase 6 | Complete |
-| PERF-01 | Phase 7 | Pending |
-| PERF-02 | Phase 7 | Pending |
+| PERF-01 | Phase 7 | Complete |
+| PERF-02 | Phase 7 | Complete |
 | DIVS-01 | Phase 8 | Pending |
 | DIVS-02 | Phase 8 | Pending |
 
