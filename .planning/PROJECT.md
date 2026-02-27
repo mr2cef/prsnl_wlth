@@ -30,14 +30,25 @@ Value investors can see what their money is actually worth relative to what they
 
 ### Active
 
-(None — define in next milestone via `/gsd:new-milestone`)
+- [ ] Portfolio dashboard with total value, P&L, and allocation across all depots
+- [ ] Sparklines / trend indicators on stock rows (holdings, watchlist, dashboard)
+- [ ] Remove redundant bottom nav; keep hamburger menu only
+- [ ] Reduce navigation clicks between key destinations
+- [ ] Multi-row spreadsheet-like transaction entry
+- [ ] Quick-add repeat mode (form stays open pre-filled after each entry)
+- [ ] CSV import and export of transactions
+- [ ] Easier transaction editing and correction
+- [ ] Fix valuation not loading for newly added stocks (blank until page refresh)
+- [ ] DCF sensitivity table (growth rate × discount rate matrix)
+- [ ] Watchlist "In Depot" indicator showing which watchlist stocks user already owns
+- [ ] Multi-currency dividend support
 
 ### Out of Scope
 
 - Real-time price streaming — delayed/daily refresh is sufficient for value investing
 - Mobile native app — responsive web is sufficient
 - Paid data sources — only free APIs (Yahoo Finance, etc.)
-- Broker integration / automated trade import — manual transaction entry only
+- Broker integration / automated trade execution — manual entry only (CSV import is in scope)
 - Social features (comments, likes, following) — visibility is read-only, not social
 - Benchmark comparison in performance graph — TWR calculation complexity
 - Historical KPI charts (P/E over time) — requires daily fundamentals history
@@ -48,6 +59,7 @@ Value investors can see what their money is actually worth relative to what they
 
 - **Shipped v1.0** (2026-02-25): Auth, multi-depot, sharing, mobile UI, stock cache, transactions, P&L
 - **Shipped v1.1** (2026-02-27): KPIs, watchlist, hybrid caching, DCF calculator, performance graph, dividend calendar, UX polish
+- **v2.0 focus**: Dashboard, navigation cleanup, bulk data entry, CSV import/export, inline sparklines, valuation bug fix, DCF sensitivity, multi-currency dividends
 - ~39,260 LOC TypeScript/TSX | Next.js 16, Prisma, SQLite, Better Auth, shadcn/ui, Yahoo Finance v3, Recharts
 - Self-hosted on a small private server; small trusted user group
 - "Depot" is the user's term for portfolio — use throughout
@@ -76,5 +88,18 @@ Value investors can see what their money is actually worth relative to what they
 | On-demand performance computation | No snapshot table; compute from transactions + PriceCache | ✓ Good — simpler than daily snapshot job |
 | formatKpi returns N/A for null/undefined | Never show 0 or blank for missing data | ✓ Good — consistent across all KPI displays |
 
+## Current Milestone: v2.0 User Experience
+
+**Goal:** Transform the app from functional tool to polished daily-driver — dashboard overview, streamlined navigation, bulk data entry with CSV support, inline trend context, and targeted analytics additions.
+
+**Target features:**
+- Portfolio dashboard (total value, P&L, allocation, sparklines)
+- Navigation cleanup (remove bottom nav, reduce clicks)
+- Bulk transaction entry (multi-row form, quick-add repeat, CSV import/export)
+- Transaction editing improvements
+- Inline sparklines / trend indicators everywhere
+- Valuation loading bug fix
+- DCF sensitivity table, watchlist "In Depot" indicator, multi-currency dividends
+
 ---
-*Last updated: 2026-02-27 after v1.1 milestone*
+*Last updated: 2026-02-27 after v2.0 milestone start*
