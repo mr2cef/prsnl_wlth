@@ -46,6 +46,7 @@ export function DepotPerformanceSection({
   const [activePreset, setActivePreset] = useState<TimePreset>("All");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
+  const [showCustom, setShowCustom] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -77,6 +78,7 @@ export function DepotPerformanceSection({
       setActivePreset(preset);
       setCustomFrom("");
       setCustomTo("");
+      setShowCustom(false);
       const fromDate = getPresetDate(preset);
 
       if (!fromDate) {
@@ -187,28 +189,41 @@ export function DepotPerformanceSection({
               {preset}
             </Button>
           ))}
-          <span className="mx-1 text-muted-foreground text-xs">|</span>
-          <input
-            type="date"
-            value={customFrom}
-            onChange={(e) => {
-              setCustomFrom(e.target.value);
-              applyCustomRange(e.target.value, customTo);
-            }}
-            className="h-7 px-1.5 text-xs border rounded bg-background text-foreground"
-            aria-label="From date"
-          />
-          <span className="text-muted-foreground text-xs">–</span>
-          <input
-            type="date"
-            value={customTo}
-            onChange={(e) => {
-              setCustomTo(e.target.value);
-              applyCustomRange(customFrom, e.target.value);
-            }}
-            className="h-7 px-1.5 text-xs border rounded bg-background text-foreground"
-            aria-label="To date"
-          />
+          <div className="relative">
+            <Button
+              variant={activePreset === "Custom" ? "default" : "outline"}
+              size="sm"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setShowCustom((prev) => !prev)}
+            >
+              Custom
+            </Button>
+            {showCustom && (
+              <div className="absolute right-0 top-full mt-1 z-10 flex items-center gap-1.5 rounded-md border bg-background px-2 py-1.5 shadow-md">
+                <input
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => {
+                    setCustomFrom(e.target.value);
+                    applyCustomRange(e.target.value, customTo);
+                  }}
+                  className="h-7 px-1.5 text-xs border rounded bg-background text-foreground"
+                  aria-label="From date"
+                />
+                <span className="text-muted-foreground text-xs">–</span>
+                <input
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => {
+                    setCustomTo(e.target.value);
+                    applyCustomRange(customFrom, e.target.value);
+                  }}
+                  className="h-7 px-1.5 text-xs border rounded bg-background text-foreground"
+                  aria-label="To date"
+                />
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
