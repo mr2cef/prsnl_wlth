@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { type WatchlistRow } from "@/components/watchlist-table";
 import { WatchlistClient } from "@/components/watchlist-client";
+import { computeHoldings } from "@/lib/holdings";
 
 export default async function WatchlistPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -50,6 +51,17 @@ export default async function WatchlistPage() {
     };
   });
 
+  // Query owned tickers across user's depots for "In Depot" badge
+  const ownedTransactions = await prisma.transaction.findMany({
+    where: { depot: { ownerId: session.user.id } },
+    select: { ticker: true, type: true, quantity: true, price: true, fees: true },
+    orderBy: { date: "asc" },
+  });
+  const ownedHoldings = computeHoldings(ownedTransactions);
+  const ownedTickers = [...ownedHoldings.entries()]
+    .filter(([, h]) => h.quantity.greaterThan(0))
+    .map(([ticker]) => ticker);
+
   // Load all user tags for tag filter strip and tag assignment UI
   const allTags = await prisma.tag.findMany({
     where: { userId: session.user.id },
@@ -59,7 +71,7 @@ export default async function WatchlistPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-4 md:space-y-6">
-      <WatchlistClient initialRows={rows} initialAllTags={allTags} />
+      <WatchlistClient initialRows={rows} initialAllTags={allTags} ownedTickers={ownedTickers} />
     </div>
   );
 }

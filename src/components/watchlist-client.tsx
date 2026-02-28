@@ -7,9 +7,10 @@ import { AddToWatchlistDialog } from "@/components/add-to-watchlist-dialog";
 interface WatchlistClientProps {
   initialRows: WatchlistRow[];
   initialAllTags: Array<{ id: string; name: string; color: string | null }>;
+  ownedTickers: string[];
 }
 
-export function WatchlistClient({ initialRows, initialAllTags }: WatchlistClientProps) {
+export function WatchlistClient({ initialRows, initialAllTags, ownedTickers }: WatchlistClientProps) {
   const [rows, setRows] = useState<WatchlistRow[]>(initialRows);
   const [allTags, setAllTags] = useState(initialAllTags);
 
@@ -96,6 +97,7 @@ export function WatchlistClient({ initialRows, initialAllTags }: WatchlistClient
         <WatchlistTable
           rows={rows}
           allTags={allTags}
+          ownedTickers={ownedTickers}
           onRemove={handleRemoved}
           onTagsUpdated={handleTagsUpdated}
           onTagCreated={handleTagCreated}

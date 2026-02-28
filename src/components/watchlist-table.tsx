@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { X, Tag, Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { formatKpi } from "@/lib/format-kpi";
 import { TAG_COLORS, getTagColor } from "@/lib/tag-colors";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,6 +38,7 @@ export interface WatchlistRow {
 interface WatchlistTableProps {
   rows: WatchlistRow[];
   allTags: Array<{ id: string; name: string; color: string | null }>;
+  ownedTickers: string[];
   onRemove: (id: string) => void;
   onTagsUpdated: (entryId: string, newTags: Array<{ id: string; name: string; color: string | null }>) => void;
   onTagCreated: (tag: { id: string; name: string; color: string | null }) => void;
@@ -204,7 +206,7 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
   );
 }
 
-export function WatchlistTable({ rows, allTags, onRemove, onTagsUpdated, onTagCreated }: WatchlistTableProps) {
+export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUpdated, onTagCreated }: WatchlistTableProps) {
   const [selectedTagIds, setSelectedTagIds] = useState<Set<string>>(new Set());
 
   function toggleFilter(id: string) {
@@ -297,9 +299,14 @@ export function WatchlistTable({ rows, allTags, onRemove, onTagsUpdated, onTagCr
                 return (
                   <TableRow key={row.id}>
                     <TableCell>
-                      <Link href={`/dcf/${row.ticker}`} className="font-bold hover:underline hover:text-primary">
-                        {row.ticker}
-                      </Link>
+                      <div className="flex items-center gap-1.5">
+                        <Link href={`/dcf/${row.ticker}`} className="font-bold hover:underline hover:text-primary">
+                          {row.ticker}
+                        </Link>
+                        {ownedTickers.includes(row.ticker) && (
+                          <Badge variant="secondary" className="text-xs">In Depot</Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{row.name ?? "—"}</TableCell>
                     <TableCell>
@@ -319,17 +326,17 @@ export function WatchlistTable({ rows, allTags, onRemove, onTagsUpdated, onTagCr
                         />
                       </div>
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
+                    <TableCell className="text-right text-muted-foreground tabular-nums">
                       {row.kpisLoading && row.currentPrice === null
                         ? <Skeleton className="h-4 w-12 ml-auto" />
                         : row.currentPrice ? `${row.currentPrice} ${row.currency ?? ""}`.trim() : "—"}
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
+                    <TableCell className="text-right text-muted-foreground tabular-nums">
                       {row.kpisLoading && row.peRatio === null
                         ? <Skeleton className="h-4 w-10 ml-auto" />
                         : formatKpi(row.peRatio)}
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
+                    <TableCell className="text-right text-muted-foreground tabular-nums">
                       {row.kpisLoading && row.dividendYield === null
                         ? <Skeleton className="h-4 w-10 ml-auto" />
                         : row.dividendYield !== null
