@@ -4,7 +4,7 @@
 
 - ✅ **v1.0 MVP** — Phases 1–3.1.1 (shipped 2026-02-25)
 - ✅ **v1.1 Analytics** — Phases 4–9 (shipped 2026-02-27)
-- 🚧 **v2.0 User Experience** — Phases 10–13 (in progress)
+- 🚧 **v2.0 User Experience** — Phases 10–14 (in progress)
 
 ## Phases
 
@@ -46,6 +46,7 @@ See archive: `.planning/milestones/v1.1-ROADMAP.md`
 - [x] **Phase 11: Display Enhancements** — Sparklines and DCF sensitivity table over existing data (completed 2026-02-28)
 - [x] **Phase 12: Portfolio Dashboard** — Aggregate totals, allocation chart, and depot card sparklines (completed 2026-02-28)
 - [x] **Phase 13: Bulk Data Entry and CSV** — Multi-row form, CSV export, and CSV import with validation (completed 2026-02-28)
+- [ ] **Phase 14: v2.0 Cleanup** — Remove orphaned dead code, verify clean build for milestone archival
 
 ## Phase Details
 
@@ -98,14 +99,26 @@ See archive: `.planning/milestones/v1.1-ROADMAP.md`
   3. User can upload a CSV file, see a preview table with per-row validation errors highlighted, and confirm import — duplicate transactions are flagged before any rows are written
 **Plans**: TBD
 
+### Phase 14: v2.0 Cleanup
+**Goal**: Remove orphaned dead code from Phase 10 and confirm a clean build — milestone is ready to archive
+**Gap Closure**: Addresses tech debt from v2.0 milestone audit
+**Depends on**: Phase 13
+**Requirements**: (none — cleanup only, no new requirements)
+**Success Criteria** (what must be TRUE):
+  1. `src/components/mobile-nav.tsx` is deleted; `grep -r MobileBottomNav src/` returns no results
+  2. `npm run build` completes with no TypeScript errors after the deletion
+**Plans**: 1 plan
+  - [ ] 14-01-PLAN.md — Delete mobile-nav.tsx dead code and verify clean build
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 10 → 11 → 12 → 13
+Phases execute in numeric order: 10 → 11 → 12 → 13 → 14
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 10. Foundation Fixes | v2.0 | 3/3 | Complete | 2026-02-28 |
-| 11. Display Enhancements | 3/3 | Complete    | 2026-02-28 | - |
-| 12. Portfolio Dashboard | 3/3 | Complete    | 2026-02-28 | - |
-| 13. Bulk Data Entry and CSV | 3/3 | Complete    | 2026-02-28 | - |
+| 11. Display Enhancements | v2.0 | 3/3 | Complete | 2026-02-28 |
+| 12. Portfolio Dashboard | v2.0 | 3/3 | Complete | 2026-02-28 |
+| 13. Bulk Data Entry and CSV | v2.0 | 3/3 | Complete | 2026-02-28 |
+| 14. v2.0 Cleanup | v2.0 | 0/1 | Pending | - |

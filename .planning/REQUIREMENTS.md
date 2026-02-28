@@ -27,9 +27,9 @@ Requirements for milestone v2.0 User Experience. Each maps to roadmap phases.
 - [x] **TXN-01**: User can edit an existing transaction via dialog pre-filled with current values
 - [x] **TXN-02**: User can delete a transaction with confirmation dialog
 - [x] **TXN-03**: Quick-add repeat mode keeps form open pre-filled after each submission
-- [ ] **TXN-04**: Multi-row spreadsheet form allows batch entry of multiple transactions at once
-- [ ] **TXN-05**: User can export all transactions for a depot as CSV file
-- [ ] **TXN-06**: User can import transactions from CSV with preview, per-row validation, and duplicate detection
+- [x] **TXN-04**: Multi-row spreadsheet form allows batch entry of multiple transactions at once
+- [x] **TXN-05**: User can export all transactions for a depot as CSV file
+- [x] **TXN-06**: User can import transactions from CSV with preview, per-row validation, and duplicate detection
 
 ### Display Enhancements
 
@@ -101,9 +101,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DASH-02 | Phase 12 | Complete |
 | DASH-03 | Phase 12 | Complete |
 | DASH-04 | Phase 12 | Complete |
-| TXN-04 | Phase 13 | Pending |
-| TXN-05 | Phase 13 | Pending |
-| TXN-06 | Phase 13 | Pending |
+| TXN-04 | Phase 13 | Complete |
+| TXN-05 | Phase 13 | Complete |
+| TXN-06 | Phase 13 | Complete |
 
 **Coverage:**
 - v2.0 requirements: 21 total
@@ -112,4 +112,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-02-28*
-*Last updated: 2026-02-28 after roadmap creation — all 21 requirements mapped*
+*Last updated: 2026-02-28 — TXN-04/05/06 marked Complete; Phase 14 cleanup added to roadmap*
