@@ -59,7 +59,10 @@ See archive: `.planning/milestones/v1.1-ROADMAP.md`
   3. Valuation data (P/E, P/B, EV/EBITDA) loads correctly for a newly added stock without requiring a manual page refresh
   4. User can open an edit dialog pre-filled with a transaction's current values, change them, and save; user can delete a transaction with a confirmation step
   5. Watchlist shows an "In Depot" badge on any stock the user already owns; dividend calendar shows the native currency per dividend row
-**Plans**: TBD
+**Plans**: 3 plans
+  - [ ] 10-01-PLAN.md — Navigation polish and typography (NAV-01, NAV-02, NAV-03, NAV-04, NAV-05)
+  - [ ] 10-02-PLAN.md — Transaction edit, delete, and quick-add repeat (TXN-01, TXN-02, TXN-03)
+  - [ ] 10-03-PLAN.md — Data correctness: watchlist badge, dividend currency, valuation fix (ANLX-01, ANLX-02, FIX-01)
 
 ### Phase 11: Display Enhancements
 **Goal**: Holdings, watchlist, and DCF pages show richer data displays — trend sparklines and sensitivity table — without any new API or schema work
@@ -99,7 +102,7 @@ Phases execute in numeric order: 10 → 11 → 12 → 13
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 10. Foundation Fixes | v2.0 | 0/TBD | Not started | - |
+| 10. Foundation Fixes | v2.0 | 0/3 | Planned | - |
 | 11. Display Enhancements | v2.0 | 0/TBD | Not started | - |
 | 12. Portfolio Dashboard | v2.0 | 0/TBD | Not started | - |
 | 13. Bulk Data Entry and CSV | v2.0 | 0/TBD | Not started | - |
