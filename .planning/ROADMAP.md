@@ -46,7 +46,7 @@ See archive: `.planning/milestones/v1.1-ROADMAP.md`
 - [x] **Phase 11: Display Enhancements** — Sparklines and DCF sensitivity table over existing data (completed 2026-02-28)
 - [x] **Phase 12: Portfolio Dashboard** — Aggregate totals, allocation chart, and depot card sparklines (completed 2026-02-28)
 - [x] **Phase 13: Bulk Data Entry and CSV** — Multi-row form, CSV export, and CSV import with validation (completed 2026-02-28)
-- [ ] **Phase 14: v2.0 Cleanup** — Remove orphaned dead code, verify clean build for milestone archival
+- [x] **Phase 14: v2.0 Cleanup** — Remove orphaned dead code, verify clean build for milestone archival (completed 2026-02-28)
 
 ## Phase Details
 
@@ -108,7 +108,7 @@ See archive: `.planning/milestones/v1.1-ROADMAP.md`
   1. `src/components/mobile-nav.tsx` is deleted; `grep -r MobileBottomNav src/` returns no results
   2. `npm run build` completes with no TypeScript errors after the deletion
 **Plans**: 1 plan
-  - [ ] 14-01-PLAN.md — Delete mobile-nav.tsx dead code and verify clean build
+  - [x] 14-01-PLAN.md — Delete mobile-nav.tsx dead code and verify clean build
 
 ## Progress
 
@@ -121,4 +121,4 @@ Phases execute in numeric order: 10 → 11 → 12 → 13 → 14
 | 11. Display Enhancements | v2.0 | 3/3 | Complete | 2026-02-28 |
 | 12. Portfolio Dashboard | v2.0 | 3/3 | Complete | 2026-02-28 |
 | 13. Bulk Data Entry and CSV | v2.0 | 3/3 | Complete | 2026-02-28 |
-| 14. v2.0 Cleanup | v2.0 | 0/1 | Pending | - |
+| 14. v2.0 Cleanup | v2.0 | 1/1 | Complete | 2026-02-28 |
