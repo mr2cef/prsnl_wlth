@@ -72,7 +72,10 @@ See archive: `.planning/milestones/v1.1-ROADMAP.md`
   1. Each row in the holdings table shows a 30-day price sparkline for that ticker, colored by trend direction
   2. Each row in the watchlist table shows a 30-day price sparkline for that ticker
   3. The DCF page shows a 5x5 sensitivity table (discount rate vs. terminal growth rate) with cells color-coded green/red relative to the current stock price
-**Plans**: TBD
+**Plans**: 3 plans
+  - [ ] 11-01-PLAN.md — PriceSparkline component + holdings table sparklines (DISP-01)
+  - [ ] 11-02-PLAN.md — Watchlist table sparklines (DISP-02)
+  - [ ] 11-03-PLAN.md — DCF sensitivity table + tabular-nums formatting (DISP-03)
 
 ### Phase 12: Portfolio Dashboard
 **Goal**: Users have a single "morning check" screen showing total portfolio value, P&L, and allocation across all owned depots, with per-depot sparklines
@@ -103,6 +106,6 @@ Phases execute in numeric order: 10 → 11 → 12 → 13
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 10. Foundation Fixes | v2.0 | 3/3 | Complete | 2026-02-28 |
-| 11. Display Enhancements | v2.0 | 0/TBD | Not started | - |
+| 11. Display Enhancements | v2.0 | 0/3 | Not started | - |
 | 12. Portfolio Dashboard | v2.0 | 0/TBD | Not started | - |
 | 13. Bulk Data Entry and CSV | v2.0 | 0/TBD | Not started | - |
