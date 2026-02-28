@@ -93,12 +93,30 @@ type FormValues = z.infer<typeof formSchema>;
 interface AddTransactionDialogProps {
   depotId: string;
   sellOptions: Array<{ symbol: string; quantity: string }>;
-  onAdded?: () => void;
+  onAdded?: (ticker?: string) => void;
+  // Edit mode props
+  mode?: 'add' | 'edit';
+  initialValues?: Partial<FormValues> & { id?: string };
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export function AddTransactionDialog({ depotId, sellOptions, onAdded }: AddTransactionDialogProps) {
-  const [open, setOpen] = useState(false);
+export function AddTransactionDialog({
+  depotId,
+  sellOptions,
+  onAdded,
+  mode = 'add',
+  initialValues,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+}: AddTransactionDialogProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const [quickAddSuccess, setQuickAddSuccess] = useState(false);
   const router = useRouter();
+
+  const isEdit = mode === 'edit' && !!initialValues?.id;
+  const isOpen = controlledOpen ?? internalOpen;
+  const setIsOpen = controlledOnOpenChange ?? setInternalOpen;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -115,6 +133,23 @@ export function AddTransactionDialog({ depotId, sellOptions, onAdded }: AddTrans
     },
   });
 
+  // Pre-fill form when opening in edit mode
+  useEffect(() => {
+    if (isOpen && isEdit && initialValues) {
+      form.reset({
+        type: (initialValues.type as FormValues['type']) ?? 'BUY',
+        ticker: initialValues.ticker ?? '',
+        date: initialValues.date ?? new Date().toISOString().split('T')[0],
+        quantity: initialValues.quantity ?? '',
+        price: initialValues.price ?? '',
+        amount: initialValues.amount ?? '',
+        fees: initialValues.fees ?? '0',
+        currency: initialValues.currency ?? 'EUR',
+        notes: initialValues.notes ?? '',
+      });
+    }
+  }, [isOpen, isEdit]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const { isSubmitting } = form.formState;
   const transactionType = form.watch('type');
 
@@ -125,8 +160,9 @@ export function AddTransactionDialog({ depotId, sellOptions, onAdded }: AddTrans
   const showAmountField = transactionType === 'CASH_IN' || transactionType === 'CASH_OUT' || transactionType === 'DIVIDEND';
   const showFeesField = transactionType === 'BUY' || transactionType === 'SELL';
 
-  // Reset stale fields when type changes
+  // Reset stale fields when type changes (only in add mode)
   useEffect(() => {
+    if (isEdit) return;
     if (transactionType === 'CASH_IN' || transactionType === 'CASH_OUT') {
       form.setValue('ticker', '');
       form.setValue('quantity', '');
@@ -137,9 +173,51 @@ export function AddTransactionDialog({ depotId, sellOptions, onAdded }: AddTrans
     } else if (transactionType === 'BUY' || transactionType === 'SELL') {
       form.setValue('amount', '');
     }
-  }, [transactionType, form]);
+  }, [transactionType, form, isEdit]);
 
   async function onSubmit(data: FormValues) {
+    if (isEdit) {
+      // Edit mode: PUT to individual transaction endpoint
+      const payload: Record<string, unknown> = {
+        date: data.date,
+        currency: data.currency,
+        notes: data.notes,
+      };
+
+      if (data.type === 'BUY' || data.type === 'SELL') {
+        payload.quantity = parseFloat(data.quantity || '0');
+        payload.price = parseFloat(data.price || '0');
+        payload.fees = parseFloat(data.fees || '0');
+      } else if (data.type === 'DIVIDEND') {
+        payload.price = parseFloat(data.amount || '0');
+      } else {
+        payload.price = parseFloat(data.amount || '0');
+      }
+
+      const response = await fetch(`/api/depots/${depotId}/transactions/${initialValues!.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        let message = 'Failed to update transaction';
+        try {
+          const json = await response.json();
+          message = json.error ?? json.message ?? message;
+        } catch {
+          // ignore parse error
+        }
+        form.setError('root', { message });
+        return;
+      }
+
+      setIsOpen(false);
+      router.refresh();
+      return;
+    }
+
+    // Add mode: POST
     const payload: Record<string, unknown> = {
       type: data.type,
       date: data.date,
@@ -154,10 +232,10 @@ export function AddTransactionDialog({ depotId, sellOptions, onAdded }: AddTrans
       payload.fees = parseFloat(data.fees || '0');
     } else if (data.type === 'DIVIDEND') {
       payload.ticker = data.ticker;
-      payload.price = parseFloat(data.amount || '0'); // amount → price in API
+      payload.price = parseFloat(data.amount || '0'); // amount -> price in API
     } else {
       // CASH_IN, CASH_OUT
-      payload.price = parseFloat(data.amount || '0'); // amount → price in API
+      payload.price = parseFloat(data.amount || '0'); // amount -> price in API
     }
 
     const response = await fetch(`/api/depots/${depotId}/transactions`, {
@@ -178,24 +256,52 @@ export function AddTransactionDialog({ depotId, sellOptions, onAdded }: AddTrans
       return;
     }
 
-    setOpen(false);
-    form.reset();
-    onAdded?.();
+    // Quick-add repeat: keep type, ticker, currency, date pre-filled; clear numeric fields
+    const keepType = data.type;
+    const keepTicker = data.ticker;
+    const keepCurrency = data.currency;
+    const keepDate = data.date;
+    form.reset({
+      type: keepType,
+      ticker: keepTicker ?? '',
+      date: keepDate,
+      quantity: '',
+      price: '',
+      amount: '',
+      fees: '0',
+      currency: keepCurrency,
+      notes: '',
+    });
+
+    // Brief success flash
+    setQuickAddSuccess(true);
+    setTimeout(() => setQuickAddSuccess(false), 1500);
+
+    onAdded?.(data.ticker);
     router.refresh();
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) form.reset(); }}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          <PlusIcon className="h-4 w-4 mr-2" />
-          Add Transaction
-        </Button>
-      </DialogTrigger>
+    <Dialog open={isOpen} onOpenChange={(v) => { setIsOpen(v); if (!v) { form.reset(); setQuickAddSuccess(false); } }}>
+      {/* Only show trigger button in add mode */}
+      {!isEdit && (
+        <DialogTrigger asChild>
+          <Button variant="outline" size="sm">
+            <PlusIcon className="h-4 w-4 mr-2" />
+            Add Transaction
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add Transaction</DialogTitle>
+          <DialogTitle>{isEdit ? 'Edit Transaction' : 'Add Transaction'}</DialogTitle>
         </DialogHeader>
+
+        {quickAddSuccess && (
+          <div className="bg-green-500/10 text-green-600 text-sm px-3 py-2 rounded-md">
+            Transaction added! Add another or close.
+          </div>
+        )}
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -209,21 +315,25 @@ export function AddTransactionDialog({ depotId, sellOptions, onAdded }: AddTrans
                     <FormItem>
                       <FormLabel>Ticker</FormLabel>
                       <FormControl>
-                        <TickerSearchInput
-                          value={field.value ?? ''}
-                          onChange={field.onChange}
-                          onSelect={(result: StockSearchResult) => {
-                            form.setValue('ticker', result.symbol, { shouldValidate: true });
-                            const currency = exchangeToCurrency(result.exchange);
-                            if (currency) form.setValue('currency', currency);
-                            if (transactionType === 'BUY' || transactionType === 'SELL') {
-                              form.setFocus('quantity');
-                            }
-                          }}
-                          mode={transactionType as 'BUY' | 'SELL' | 'DIVIDEND'}
-                          sellOptions={sellOptions}
-                          disabled={isSubmitting}
-                        />
+                        {isEdit ? (
+                          <Input readOnly value={field.value ?? ''} className="bg-muted" />
+                        ) : (
+                          <TickerSearchInput
+                            value={field.value ?? ''}
+                            onChange={field.onChange}
+                            onSelect={(result: StockSearchResult) => {
+                              form.setValue('ticker', result.symbol, { shouldValidate: true });
+                              const currency = exchangeToCurrency(result.exchange);
+                              if (currency) form.setValue('currency', currency);
+                              if (transactionType === 'BUY' || transactionType === 'SELL') {
+                                form.setFocus('quantity');
+                              }
+                            }}
+                            mode={transactionType as 'BUY' | 'SELL' | 'DIVIDEND'}
+                            sellOptions={sellOptions}
+                            disabled={isSubmitting}
+                          />
+                        )}
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -239,10 +349,11 @@ export function AddTransactionDialog({ depotId, sellOptions, onAdded }: AddTrans
                     <FormLabel>Type</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={field.value}
+                      value={field.value}
+                      disabled={isEdit}
                     >
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className={isEdit ? 'bg-muted' : ''}>
                           <SelectValue placeholder="Select type" />
                         </SelectTrigger>
                       </FormControl>
@@ -432,7 +543,9 @@ export function AddTransactionDialog({ depotId, sellOptions, onAdded }: AddTrans
             )}
 
             <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Adding...' : 'Add Transaction'}
+              {isSubmitting
+                ? (isEdit ? 'Saving...' : 'Adding...')
+                : (isEdit ? 'Save Changes' : 'Add Transaction')}
             </Button>
           </form>
         </Form>
