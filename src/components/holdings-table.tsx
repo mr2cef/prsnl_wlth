@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/table';
 import { formatKpi } from '@/lib/format-kpi';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PriceSparkline } from '@/components/price-sparkline';
 
 export interface HoldingRow {
   ticker: string;
@@ -27,6 +28,7 @@ export interface HoldingRow {
   dividendYield: string | null;  // stored as decimal fraction e.g. 0.023 = 2.3%
   debtEquity: string | null;
   evEbitda: string | null;
+  sparklineData: Array<{ close: number }>; // empty array = no history; renders — in PriceSparkline
 }
 
 interface HoldingsTableProps {
@@ -62,6 +64,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
             <TableHead>Qty</TableHead>
             <TableHead>Avg Cost</TableHead>
             <TableHead>Current Price</TableHead>
+            <TableHead className="hidden sm:table-cell w-24">Trend</TableHead>
             <TableHead>Unrealized P&amp;L</TableHead>
             <TableHead>P&amp;L %</TableHead>
             <TableHead className="text-right">P/E</TableHead>
@@ -106,6 +109,9 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
                       ) : (
                         <span className="text-muted-foreground">N/A</span>
                       )}
+                </TableCell>
+                <TableCell className="hidden sm:table-cell w-24 p-1">
+                  <PriceSparkline data={row.sparklineData} />
                 </TableCell>
                 <TableCell className={`tabular-nums ${pnlClass}`}>
                   {row.unrealizedPnl !== null ? (
@@ -155,6 +161,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
                 {cashBalance}{' '}
                 <span className="text-muted-foreground text-xs">{depotCurrency}</span>
               </TableCell>
+              <TableCell className="hidden sm:table-cell text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>

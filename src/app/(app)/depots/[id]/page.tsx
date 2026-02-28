@@ -78,6 +78,28 @@ export default async function DepotPage({
     fundamentalsRows.map((row) => [row.ticker, row])
   );
 
+  // Batch-fetch 30-day price history for sparklines
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+  const priceHistoryRows = await prisma.priceCache.findMany({
+    where: {
+      ticker: { in: tickers },
+      date: { gte: thirtyDaysAgo },
+    },
+    select: { ticker: true, close: true },  // omit date — only close needed client-side
+    orderBy: { date: "asc" },               // chronological for left-to-right sparkline
+  });
+
+  // Group by ticker; .toNumber() REQUIRED — Prisma Decimal cannot cross RSC boundary
+  const sparklineMap = new Map<string, Array<{ close: number }>>();
+  for (const row of priceHistoryRows) {
+    if (row.close == null) continue;
+    const arr = sparklineMap.get(row.ticker) ?? [];
+    arr.push({ close: row.close.toNumber() });
+    sparklineMap.set(row.ticker, arr);
+  }
+
   // Serialize holdings for RSC boundary — Decimal objects cannot cross RSC boundary
   const holdingsDisplay = Array.from(holdingsMap.values()).map((h) => {
     const quote = quoteMap.get(h.ticker);
@@ -108,6 +130,7 @@ export default async function DepotPage({
       dividendYield: fundamentals?.dividendYield?.toFixed(6) ?? null,  // 6 decimals: 0.023456; display layer ×100 for %
       debtEquity: fundamentals?.debtEquity?.toFixed(2) ?? null,
       evEbitda: fundamentals?.evEbitda?.toFixed(2) ?? null,
+      sparklineData: sparklineMap.get(h.ticker) ?? [],  // empty array = no history
     };
   });
 
