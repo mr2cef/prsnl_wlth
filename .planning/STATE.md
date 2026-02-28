@@ -61,6 +61,7 @@ Recent decisions affecting current work:
 - Dividends should count as return on investment — total return % and portfolio performance display (ui)
 - Portfolio graph: dynamic Y axis + gray area should show cash (not invested capital) (ui)
 - Multicurrency support: all values computed in depot currency, except dividend calendar (ui)
+- Stock analysis page per ticker: price chart, fundamentals, DCF, news — accessible from watchlist and holdings (ui)
 
 ### Blockers/Concerns
 
