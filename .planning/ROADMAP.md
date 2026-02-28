@@ -42,7 +42,7 @@ See archive: `.planning/milestones/v1.1-ROADMAP.md`
 
 **Milestone Goal:** Transform the app from functional tool to polished daily-driver — stable baseline with no regressions, inline trend context, portfolio overview dashboard, and full data portability via CSV.
 
-- [ ] **Phase 10: Foundation Fixes** — Eliminate regressions and add zero-dependency UX improvements
+- [x] **Phase 10: Foundation Fixes** — 3/3 plans — completed 2026-02-28
 - [ ] **Phase 11: Display Enhancements** — Sparklines and DCF sensitivity table over existing data
 - [ ] **Phase 12: Portfolio Dashboard** — Aggregate totals, allocation chart, and depot card sparklines
 - [ ] **Phase 13: Bulk Data Entry and CSV** — Multi-row form, CSV export, and CSV import with validation
@@ -60,9 +60,9 @@ See archive: `.planning/milestones/v1.1-ROADMAP.md`
   4. User can open an edit dialog pre-filled with a transaction's current values, change them, and save; user can delete a transaction with a confirmation step
   5. Watchlist shows an "In Depot" badge on any stock the user already owns; dividend calendar shows the native currency per dividend row
 **Plans**: 3 plans
-  - [ ] 10-01-PLAN.md — Navigation polish and typography (NAV-01, NAV-02, NAV-03, NAV-04, NAV-05)
-  - [ ] 10-02-PLAN.md — Transaction edit, delete, and quick-add repeat (TXN-01, TXN-02, TXN-03)
-  - [ ] 10-03-PLAN.md — Data correctness: watchlist badge, dividend currency, valuation fix (ANLX-01, ANLX-02, FIX-01)
+  - [x] 10-01-PLAN.md — Navigation polish and typography (NAV-01, NAV-02, NAV-03, NAV-04, NAV-05)
+  - [x] 10-02-PLAN.md — Transaction edit, delete, and quick-add repeat (TXN-01, TXN-02, TXN-03)
+  - [x] 10-03-PLAN.md — Data correctness: watchlist badge, dividend currency, valuation fix (ANLX-01, ANLX-02, FIX-01)
 
 ### Phase 11: Display Enhancements
 **Goal**: Holdings, watchlist, and DCF pages show richer data displays — trend sparklines and sensitivity table — without any new API or schema work
@@ -102,7 +102,7 @@ Phases execute in numeric order: 10 → 11 → 12 → 13
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 10. Foundation Fixes | v2.0 | 0/3 | Planned | - |
+| 10. Foundation Fixes | v2.0 | 3/3 | Complete | 2026-02-28 |
 | 11. Display Enhancements | v2.0 | 0/TBD | Not started | - |
 | 12. Portfolio Dashboard | v2.0 | 0/TBD | Not started | - |
 | 13. Bulk Data Entry and CSV | v2.0 | 0/TBD | Not started | - |

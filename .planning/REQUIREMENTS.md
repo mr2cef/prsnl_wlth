@@ -9,11 +9,11 @@ Requirements for milestone v2.0 User Experience. Each maps to roadmap phases.
 
 ### Navigation & Layout
 
-- [ ] **NAV-01**: User sees only one navigation mechanism on mobile (hamburger menu); bottom tab bar is removed
-- [ ] **NAV-02**: Holdings and watchlist rows link directly to `/dcf/[ticker]` for that stock
-- [ ] **NAV-03**: All financial numbers use tabular-nums spacing; KPI card values use large typography (text-2xl+)
-- [ ] **NAV-04**: Mobile top bar uses frosted glass effect (`backdrop-blur`) with contextual page title
-- [ ] **NAV-05**: Active nav item uses left border accent instead of background highlight
+- [x] **NAV-01**: User sees only one navigation mechanism on mobile (hamburger menu); bottom tab bar is removed
+- [x] **NAV-02**: Holdings and watchlist rows link directly to `/dcf/[ticker]` for that stock
+- [x] **NAV-03**: All financial numbers use tabular-nums spacing; KPI card values use large typography (text-2xl+)
+- [x] **NAV-04**: Mobile top bar uses frosted glass effect (`backdrop-blur`) with contextual page title
+- [x] **NAV-05**: Active nav item uses left border accent instead of background highlight
 
 ### Dashboard
 
@@ -24,9 +24,9 @@ Requirements for milestone v2.0 User Experience. Each maps to roadmap phases.
 
 ### Transactions
 
-- [ ] **TXN-01**: User can edit an existing transaction via dialog pre-filled with current values
-- [ ] **TXN-02**: User can delete a transaction with confirmation dialog
-- [ ] **TXN-03**: Quick-add repeat mode keeps form open pre-filled after each submission
+- [x] **TXN-01**: User can edit an existing transaction via dialog pre-filled with current values
+- [x] **TXN-02**: User can delete a transaction with confirmation dialog
+- [x] **TXN-03**: Quick-add repeat mode keeps form open pre-filled after each submission
 - [ ] **TXN-04**: Multi-row spreadsheet form allows batch entry of multiple transactions at once
 - [ ] **TXN-05**: User can export all transactions for a depot as CSV file
 - [ ] **TXN-06**: User can import transactions from CSV with preview, per-row validation, and duplicate detection
@@ -39,12 +39,12 @@ Requirements for milestone v2.0 User Experience. Each maps to roadmap phases.
 
 ### Analytics
 
-- [ ] **ANLX-01**: Watchlist shows "In Depot" badge for stocks user already owns in any depot
-- [ ] **ANLX-02**: Dividend calendar displays native currency per dividend row (no FX conversion)
+- [x] **ANLX-01**: Watchlist shows "In Depot" badge for stocks user already owns in any depot
+- [x] **ANLX-02**: Dividend calendar displays native currency per dividend row (no FX conversion)
 
 ### Bug Fixes
 
-- [ ] **FIX-01**: Valuation data loads correctly for newly added stocks without requiring page refresh
+- [x] **FIX-01**: Valuation data loads correctly for newly added stocks without requiring page refresh
 
 ## Future Requirements
 
@@ -83,17 +83,17 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| NAV-01 | Phase 10 | Pending |
-| NAV-02 | Phase 10 | Pending |
-| NAV-03 | Phase 10 | Pending |
-| NAV-04 | Phase 10 | Pending |
-| NAV-05 | Phase 10 | Pending |
-| TXN-01 | Phase 10 | Pending |
-| TXN-02 | Phase 10 | Pending |
-| TXN-03 | Phase 10 | Pending |
-| ANLX-01 | Phase 10 | Pending |
-| ANLX-02 | Phase 10 | Pending |
-| FIX-01 | Phase 10 | Pending |
+| NAV-01 | Phase 10 | Complete |
+| NAV-02 | Phase 10 | Complete |
+| NAV-03 | Phase 10 | Complete |
+| NAV-04 | Phase 10 | Complete |
+| NAV-05 | Phase 10 | Complete |
+| TXN-01 | Phase 10 | Complete |
+| TXN-02 | Phase 10 | Complete |
+| TXN-03 | Phase 10 | Complete |
+| ANLX-01 | Phase 10 | Complete |
+| ANLX-02 | Phase 10 | Complete |
+| FIX-01 | Phase 10 | Complete |
 | DISP-01 | Phase 11 | Pending |
 | DISP-02 | Phase 11 | Pending |
 | DISP-03 | Phase 11 | Pending |
