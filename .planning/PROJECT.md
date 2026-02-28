@@ -46,6 +46,11 @@ Value investors can see what their money is actually worth relative to what they
 
 ### Active
 
+#### Current Milestone: v2.1 Analytics & Polish
+
+**Goal:** Deepen analytical capabilities (total return with dividends, multicurrency, stock analysis page) and polish remaining UX gaps (thousand separators, graph fixes, responsive bulk entry).
+
+**Target features:**
 - [ ] Dividends counted in total return on investment (ROI/TWR calculation update)
 - [ ] Multicurrency support — compute all values in depot base currency via FX rates
 - [ ] Portfolio performance graph: dynamic Y axis scaling; gray area shows cash (not invested capital)
@@ -54,6 +59,8 @@ Value investors can see what their money is actually worth relative to what they
 - [ ] Thousand separator for all numbers throughout the app
 - [ ] Stock analysis page per ticker (price chart, fundamentals, DCF, news)
 - [ ] Differentiate shared/public depot visual appearance (background color)
+- [ ] Add database migration step to initial setup documentation
+- [ ] Delete dead code: src/components/watchlist-actions.tsx
 
 ### Out of Scope
 
@@ -112,4 +119,4 @@ Value investors can see what their money is actually worth relative to what they
 | prisma.$transaction for bulk insert (v2.0) | Atomic: all rows succeed or none | ✓ Good — consistent with single-row |
 
 ---
-*Last updated: 2026-02-28 after v2.0 User Experience milestone*
+*Last updated: 2026-02-28 after v2.1 Analytics & Polish milestone started*

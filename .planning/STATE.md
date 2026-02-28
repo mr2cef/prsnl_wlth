@@ -1,14 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.0
-milestone_name: User Experience
-status: unknown
-last_updated: "2026-02-28T22:49:57.714Z"
+milestone: v2.1
+milestone_name: Analytics & Polish
+status: requirements
+last_updated: "2026-02-28"
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 13
-  completed_plans: 13
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
 ---
 
 # Project State
@@ -18,27 +18,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-02-28)
 
 **Core value:** Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
-**Current focus:** Planning next milestone (v2.0 shipped 2026-02-28)
+**Current focus:** Defining requirements for v2.1 Analytics & Polish
 
 ## Current Position
 
-Milestone: v2.0 User Experience — SHIPPED 2026-02-28
-Status: Complete — ready for /gsd:new-milestone
-Last activity: 2026-02-28 — v2.0 archived (5 phases, 13 plans)
-
-Progress: [██████████] 100%
-
-## Performance Metrics
-
-**Velocity:**
-- Total plans completed: 3 (v2.0)
-- Average duration: ~7 min/plan
-
-**By Phase:**
-
-| Phase | Plans | Total | Avg/Plan |
-|-------|-------|-------|----------|
-| 10 | 3 | ~20 min | ~7 min |
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-02-28 — Milestone v2.1 started
 
 ## Accumulated Context
 
@@ -66,11 +53,10 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-- [Phase 12]: Dashboard must filter by `ownerId` only — not the visibility OR clause — to prevent shared depots inflating portfolio totals
-- [Phase 12]: Multi-currency totals must be grouped by currency — never summed across currency boundaries
+(None)
 
 ## Session Continuity
 
 Last session: 2026-02-28
-Stopped at: Phase 11 Display Enhancements approved — ready for Phase 12 planning
+Stopped at: Milestone v2.1 started — defining requirements
 Resume file: None
