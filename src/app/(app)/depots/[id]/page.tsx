@@ -198,6 +198,7 @@ export default async function DepotPage({
         depotId={id}
         depotCurrency={depot.currency}
         hasTransactions={transactions.length > 0}
+        transactionCount={transactions.length}
       />
 
       {/* Holdings section */}
