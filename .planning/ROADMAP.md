@@ -107,5 +107,5 @@ Phases execute in numeric order: 10 → 11 → 12 → 13
 |-------|-----------|----------------|--------|-----------|
 | 10. Foundation Fixes | v2.0 | 3/3 | Complete | 2026-02-28 |
 | 11. Display Enhancements | 3/3 | Complete    | 2026-02-28 | - |
-| 12. Portfolio Dashboard | 3/3 | Complete   | 2026-02-28 | - |
+| 12. Portfolio Dashboard | 3/3 | Complete    | 2026-02-28 | - |
 | 13. Bulk Data Entry and CSV | v2.0 | 0/TBD | Not started | - |
