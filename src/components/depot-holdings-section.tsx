@@ -40,9 +40,41 @@ export function DepotHoldingsSection({
     }
   }, [holdings]);
 
-  function handleAdded() {
+  // FIX-01: Poll for KPI data after adding a new stock transaction.
+  // After warmTickerCache writes fundamentals to DB, router.refresh() picks them up.
+  function startKpiPolling(ticker: string) {
+    let attempts = 0;
+    const MAX_ATTEMPTS = 20; // 20 x 500ms = 10s max
+
+    const timer = setInterval(async () => {
+      attempts++;
+      if (attempts >= MAX_ATTEMPTS) {
+        clearInterval(timer);
+        return;
+      }
+      try {
+        const res = await fetch(`/api/stocks/${ticker.toUpperCase()}`);
+        if (!res.ok) return;
+        const data = await res.json() as {
+          fundamentals?: { peRatio: number | null; pbRatio: number | null } | null;
+        };
+        if (data.fundamentals?.peRatio != null || data.fundamentals?.pbRatio != null) {
+          clearInterval(timer);
+          router.refresh(); // Re-render RSC now that fundamentals are in DB
+        }
+      } catch {
+        /* ignore network errors during polling */
+      }
+    }, 500);
+  }
+
+  function handleTransactionAdded(ticker?: string) {
     setIsRefreshing(true);
     router.refresh();
+    // If a ticker was provided (new BUY/SELL), poll for KPIs
+    if (ticker) {
+      startKpiPolling(ticker);
+    }
   }
 
   return (
@@ -53,7 +85,7 @@ export function DepotHoldingsSection({
           <AddTransactionDialog
             depotId={depotId}
             sellOptions={sellOptions}
-            onAdded={handleAdded}
+            onAdded={handleTransactionAdded}
           />
         )}
       </div>
