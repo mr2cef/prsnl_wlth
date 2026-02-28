@@ -1,5 +1,5 @@
 ---
-status: complete
+status: diagnosed
 phase: 10-foundation-fixes
 source: 10-01-SUMMARY.md, 10-02-SUMMARY.md, 10-03-SUMMARY.md
 started: 2026-02-28T12:00:00Z
@@ -65,11 +65,18 @@ skipped: 0
 ## Gaps
 
 - truth: "After adding a BUY transaction for a new stock, valuations load without manual refresh; editing/deleting a transaction refreshes the UI"
-  status: failed
+  status: fixed
   reason: "User reported: nope the scorecards arent refreshed. also when deleting or editing a transaction nothing is refreshed"
   severity: major
   test: 9
-  root_cause: ""
-  artifacts: []
-  missing: []
+  root_cause: "AddTransactionDialog called router.refresh() directly, racing with parent's onAdded callback which also called router.refresh(). Edit mode had no callback — called router.refresh() internally with no parent coordination."
+  artifacts:
+    - path: "src/components/add-transaction-dialog.tsx"
+      issue: "Duplicate router.refresh() racing with parent callback; edit mode missing onEdited callback"
+    - path: "src/components/transaction-history.tsx"
+      issue: "Edit dialog not passing onEdited callback"
+  missing:
+    - "Remove router.refresh() from AddTransactionDialog — let parents handle refresh via onAdded/onEdited"
+    - "Add onEdited callback prop, TransactionHistory passes () => router.refresh()"
   debug_session: ""
+  fix_commit: "407dbf1"
