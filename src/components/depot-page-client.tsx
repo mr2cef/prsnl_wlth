@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { DepotPerformanceSection } from "@/components/depot-performance-section";
 import { DepotHoldingsSection } from "@/components/depot-holdings-section";
 import { TransactionHistory, type TransactionRow } from "@/components/transaction-history";
+import { BulkTransactionForm } from "@/components/bulk-transaction-form";
 import type { HoldingRow } from "@/components/holdings-table";
 
 interface DepotPageClientProps {
@@ -67,9 +68,14 @@ export function DepotPageClient({
 
       {/* Transaction history section */}
       <div className="space-y-2">
-        <h2 className="text-lg font-semibold text-foreground">
-          Transaction History
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-foreground">
+            Transaction History
+          </h2>
+          {canWrite && (
+            <BulkTransactionForm depotId={depotId} onSubmitted={handleMutation} />
+          )}
+        </div>
         <TransactionHistory
           transactions={transactions}
           depotId={depotId}
