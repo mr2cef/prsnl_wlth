@@ -81,7 +81,7 @@ export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
           <CardContent className="px-4 py-0">
             <p className="text-xs text-muted-foreground">{kpi.label}</p>
             <p
-              className={`text-sm font-bold mt-0.5 ${
+              className={`text-2xl font-bold tabular-nums mt-0.5 ${
                 kpi.colored
                   ? kpi.positive
                     ? "text-green-500"

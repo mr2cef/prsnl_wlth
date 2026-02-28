@@ -90,12 +90,12 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
                     {row.ticker}
                   </Link>
                 </TableCell>
-                <TableCell>{stripTrailingZeros(row.quantity)}</TableCell>
-                <TableCell>
+                <TableCell className="tabular-nums">{stripTrailingZeros(row.quantity)}</TableCell>
+                <TableCell className="tabular-nums">
                   {row.avgCost}{' '}
                   <span className="text-muted-foreground text-xs">{row.currency}</span>
                 </TableCell>
-                <TableCell>
+                <TableCell className="tabular-nums">
                   {isLoading && row.currentPrice === null
                     ? <Skeleton className="h-4 w-20" />
                     : row.currentPrice !== null ? (
@@ -107,7 +107,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
                         <span className="text-muted-foreground">N/A</span>
                       )}
                 </TableCell>
-                <TableCell className={pnlClass}>
+                <TableCell className={`tabular-nums ${pnlClass}`}>
                   {row.unrealizedPnl !== null ? (
                     <>
                       {row.unrealizedPnl}{' '}
@@ -117,30 +117,30 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
                     <span className="text-muted-foreground">N/A</span>
                   )}
                 </TableCell>
-                <TableCell className={pnlClass}>
+                <TableCell className={`tabular-nums ${pnlClass}`}>
                   {row.unrealizedPnlPct !== null ? (
                     <>{row.unrealizedPnlPct}%</>
                   ) : (
                     <span className="text-muted-foreground">N/A</span>
                   )}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground text-sm">
+                <TableCell className="text-right text-muted-foreground text-sm tabular-nums">
                   {isLoading && row.peRatio === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.peRatio)}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground text-sm">
+                <TableCell className="text-right text-muted-foreground text-sm tabular-nums">
                   {isLoading && row.pbRatio === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.pbRatio)}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground text-sm">
+                <TableCell className="text-right text-muted-foreground text-sm tabular-nums">
                   {isLoading && row.dividendYield === null
                     ? <Skeleton className="h-4 w-10 ml-auto" />
                     : row.dividendYield !== null
                       ? `${(parseFloat(row.dividendYield) * 100).toFixed(2)}%`
                       : <span className="text-muted-foreground">N/A</span>}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground text-sm">
+                <TableCell className="text-right text-muted-foreground text-sm tabular-nums">
                   {isLoading && row.debtEquity === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.debtEquity)}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground text-sm">
+                <TableCell className="text-right text-muted-foreground text-sm tabular-nums">
                   {isLoading && row.evEbitda === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.evEbitda)}
                 </TableCell>
               </TableRow>
