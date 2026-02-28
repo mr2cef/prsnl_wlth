@@ -217,7 +217,7 @@ export default async function DepotPage({
         <h2 className="text-lg font-semibold text-foreground">
           Transaction History
         </h2>
-        <TransactionHistory transactions={transactionRows} />
+        <TransactionHistory transactions={transactionRows} depotId={id} sellOptions={sellOptions} />
       </div>
     </div>
   );

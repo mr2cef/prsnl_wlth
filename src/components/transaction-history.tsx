@@ -1,7 +1,11 @@
 'use client';
 
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
+import { MoreVertical } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -10,6 +14,23 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { AddTransactionDialog } from '@/components/add-transaction-dialog';
 
 export interface TransactionRow {
   id: string;
@@ -25,6 +46,8 @@ export interface TransactionRow {
 
 interface TransactionHistoryProps {
   transactions: TransactionRow[];
+  depotId: string;
+  sellOptions: Array<{ symbol: string; quantity: string }>;
 }
 
 const TYPE_BADGE_CONFIG: Record<string, { label: string; className: string; variant: 'secondary' | 'outline' }> = {
@@ -42,10 +65,15 @@ function TypeBadge({ type }: { type: string }) {
 
 function truncate(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
-  return text.slice(0, maxLength) + '…';
+  return text.slice(0, maxLength) + '\u2026';
 }
 
-export function TransactionHistory({ transactions }: TransactionHistoryProps) {
+export function TransactionHistory({ transactions, depotId, sellOptions }: TransactionHistoryProps) {
+  const router = useRouter();
+  const [editTarget, setEditTarget] = useState<TransactionRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   if (transactions.length === 0) {
     return (
       <div className="py-12 text-center">
@@ -54,40 +82,118 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
     );
   }
 
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      const res = await fetch(`/api/depots/${depotId}/transactions/${deleteTarget}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        router.refresh();
+      }
+    } finally {
+      setIsDeleting(false);
+      setDeleteTarget(null);
+    }
+  }
+
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Date</TableHead>
-          <TableHead>Ticker</TableHead>
-          <TableHead>Type</TableHead>
-          <TableHead>Qty</TableHead>
-          <TableHead>Price</TableHead>
-          <TableHead>Fees</TableHead>
-          <TableHead>Currency</TableHead>
-          <TableHead>Notes</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {transactions.map((row) => (
-          <TableRow key={row.id}>
-            <TableCell className="text-muted-foreground">
-              {format(new Date(row.date), 'dd MMM yyyy')}
-            </TableCell>
-            <TableCell className="font-medium">{row.ticker ?? '—'}</TableCell>
-            <TableCell>
-              <TypeBadge type={row.type} />
-            </TableCell>
-            <TableCell>{row.quantity ?? '—'}</TableCell>
-            <TableCell>{row.price}</TableCell>
-            <TableCell>{row.fees}</TableCell>
-            <TableCell>{row.currency}</TableCell>
-            <TableCell className="text-muted-foreground">
-              {row.notes ? truncate(row.notes, 50) : '—'}
-            </TableCell>
+    <>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Date</TableHead>
+            <TableHead>Ticker</TableHead>
+            <TableHead>Type</TableHead>
+            <TableHead>Qty</TableHead>
+            <TableHead>Price</TableHead>
+            <TableHead>Fees</TableHead>
+            <TableHead>Currency</TableHead>
+            <TableHead>Notes</TableHead>
+            <TableHead className="w-10" />
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {transactions.map((row) => (
+            <TableRow key={row.id}>
+              <TableCell className="text-muted-foreground">
+                {format(new Date(row.date), 'dd MMM yyyy')}
+              </TableCell>
+              <TableCell className="font-medium">{row.ticker ?? '\u2014'}</TableCell>
+              <TableCell>
+                <TypeBadge type={row.type} />
+              </TableCell>
+              <TableCell className="tabular-nums">{row.quantity ?? '\u2014'}</TableCell>
+              <TableCell className="tabular-nums">{row.price}</TableCell>
+              <TableCell className="tabular-nums">{row.fees}</TableCell>
+              <TableCell>{row.currency}</TableCell>
+              <TableCell className="text-muted-foreground">
+                {row.notes ? truncate(row.notes, 50) : '\u2014'}
+              </TableCell>
+              <TableCell>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                      <MoreVertical className="h-4 w-4" />
+                      <span className="sr-only">Actions</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setEditTarget(row)}>Edit</DropdownMenuItem>
+                    <DropdownMenuItem className="text-destructive" onSelect={() => setDeleteTarget(row.id)}>Delete</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+
+      {/* Edit dialog */}
+      {editTarget && (
+        <AddTransactionDialog
+          depotId={depotId}
+          sellOptions={sellOptions}
+          mode="edit"
+          initialValues={{
+            id: editTarget.id,
+            type: editTarget.type as 'BUY' | 'SELL' | 'CASH_IN' | 'CASH_OUT' | 'DIVIDEND',
+            ticker: editTarget.ticker ?? '',
+            date: editTarget.date.split('T')[0],
+            quantity: editTarget.quantity ?? '',
+            price: editTarget.price,
+            fees: editTarget.fees,
+            currency: editTarget.currency,
+            notes: editTarget.notes ?? '',
+            amount: editTarget.price,
+          }}
+          open={!!editTarget}
+          onOpenChange={(open) => { if (!open) setEditTarget(null); }}
+        />
+      )}
+
+      {/* Delete confirmation dialog */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(v) => { if (!v) setDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This transaction will be permanently deleted. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={isDeleting}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {isDeleting ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
