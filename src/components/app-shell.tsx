@@ -9,7 +9,7 @@ import { LayoutDashboard, Briefcase, LogOut, Menu, Bookmark, CalendarDays, Calcu
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { MobileBottomNav } from "@/components/mobile-nav";
+
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -45,7 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={cn(
                 "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
                 pathname.startsWith(href)
-                  ? "bg-accent text-accent-foreground"
+                  ? "border-l-2 border-primary text-foreground bg-accent/30 pl-[10px]"
                   : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
               )}
             >
@@ -68,9 +68,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main content */}
-      <main className="flex-1 overflow-auto pb-16 md:pb-0">
+      <main className="flex-1 overflow-auto">
         {/* Mobile top bar — visible only on mobile */}
-        <div className="flex md:hidden h-14 items-center px-4 border-b border-border sticky top-0 bg-background z-10">
+        <div className="flex md:hidden h-14 items-center px-4 border-b border-border sticky top-0 bg-background/80 backdrop-blur-md z-10">
           <Button
             variant="ghost"
             size="icon"
@@ -100,7 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={cn(
                   "flex items-center gap-3 px-3 py-3 rounded-md text-sm transition-colors min-h-[44px]",
                   pathname.startsWith(href)
-                    ? "bg-accent text-accent-foreground"
+                    ? "border-l-2 border-primary text-foreground bg-accent/30 pl-[10px]"
                     : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                 )}
               >
@@ -123,8 +123,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </SheetContent>
       </Sheet>
 
-      {/* Bottom nav — visible only on mobile */}
-      <MobileBottomNav />
     </div>
   );
 }
