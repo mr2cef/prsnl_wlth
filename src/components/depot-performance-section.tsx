@@ -14,7 +14,7 @@ interface DepotPerformanceSectionProps {
   depotId: string;
   depotCurrency: string;
   hasTransactions: boolean;
-  transactionCount?: number;
+  refreshKey?: number;
 }
 
 type TimePreset = "1M" | "3M" | "6M" | "1Y" | "All" | "Custom";
@@ -41,7 +41,7 @@ export function DepotPerformanceSection({
   depotId,
   depotCurrency,
   hasTransactions,
-  transactionCount,
+  refreshKey,
 }: DepotPerformanceSectionProps) {
   const [allData, setAllData] = useState<ChartPoint[]>([]);
   const [visibleData, setVisibleData] = useState<ChartPoint[]>([]);
@@ -73,7 +73,7 @@ export function DepotPerformanceSection({
     }
 
     fetchData();
-  }, [depotId, hasTransactions, transactionCount]);
+  }, [depotId, hasTransactions, refreshKey]);
 
   const applyPreset = useCallback(
     (preset: Exclude<TimePreset, "Custom">) => {

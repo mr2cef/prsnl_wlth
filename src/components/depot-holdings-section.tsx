@@ -14,6 +14,7 @@ interface DepotHoldingsSectionProps {
   canWrite: boolean;
   totalMarketValue: string | null;
   hasPriceData: boolean;
+  onMutation?: () => void;
 }
 
 export function DepotHoldingsSection({
@@ -25,6 +26,7 @@ export function DepotHoldingsSection({
   canWrite,
   totalMarketValue,
   hasPriceData,
+  onMutation,
 }: DepotHoldingsSectionProps) {
   const router = useRouter();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -70,7 +72,11 @@ export function DepotHoldingsSection({
 
   function handleTransactionAdded(ticker?: string) {
     setIsRefreshing(true);
-    router.refresh();
+    if (onMutation) {
+      onMutation();
+    } else {
+      router.refresh();
+    }
     // If a ticker was provided (new BUY/SELL), poll for KPIs
     if (ticker) {
       startKpiPolling(ticker);

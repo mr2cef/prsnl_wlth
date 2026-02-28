@@ -1,0 +1,80 @@
+"use client";
+
+import { useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { DepotPerformanceSection } from "@/components/depot-performance-section";
+import { DepotHoldingsSection } from "@/components/depot-holdings-section";
+import { TransactionHistory, type TransactionRow } from "@/components/transaction-history";
+import type { HoldingRow } from "@/components/holdings-table";
+
+interface DepotPageClientProps {
+  depotId: string;
+  depotCurrency: string;
+  hasTransactions: boolean;
+  holdings: HoldingRow[];
+  cashBalance: string;
+  sellOptions: Array<{ symbol: string; quantity: string }>;
+  canWrite: boolean;
+  totalMarketValue: string | null;
+  hasPriceData: boolean;
+  transactions: TransactionRow[];
+}
+
+export function DepotPageClient({
+  depotId,
+  depotCurrency,
+  hasTransactions,
+  holdings,
+  cashBalance,
+  sellOptions,
+  canWrite,
+  totalMarketValue,
+  hasPriceData,
+  transactions,
+}: DepotPageClientProps) {
+  const router = useRouter();
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const handleMutation = useCallback(() => {
+    setRefreshKey((k) => k + 1);
+    router.refresh();
+  }, [router]);
+
+  return (
+    <>
+      {/* Performance section */}
+      <DepotPerformanceSection
+        depotId={depotId}
+        depotCurrency={depotCurrency}
+        hasTransactions={hasTransactions}
+        refreshKey={refreshKey}
+      />
+
+      {/* Holdings section */}
+      <DepotHoldingsSection
+        holdings={holdings}
+        cashBalance={cashBalance}
+        depotCurrency={depotCurrency}
+        depotId={depotId}
+        sellOptions={sellOptions}
+        canWrite={canWrite}
+        totalMarketValue={totalMarketValue}
+        hasPriceData={hasPriceData}
+        onMutation={handleMutation}
+      />
+
+      {/* Transaction history section */}
+      <div className="space-y-2">
+        <h2 className="text-lg font-semibold text-foreground">
+          Transaction History
+        </h2>
+        <TransactionHistory
+          transactions={transactions}
+          depotId={depotId}
+          sellOptions={sellOptions}
+          onMutation={handleMutation}
+        />
+      </div>
+    </>
+  );
+}

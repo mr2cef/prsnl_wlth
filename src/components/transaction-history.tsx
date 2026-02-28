@@ -48,6 +48,7 @@ interface TransactionHistoryProps {
   transactions: TransactionRow[];
   depotId: string;
   sellOptions: Array<{ symbol: string; quantity: string }>;
+  onMutation?: () => void;
 }
 
 const TYPE_BADGE_CONFIG: Record<string, { label: string; className: string; variant: 'secondary' | 'outline' }> = {
@@ -68,7 +69,7 @@ function truncate(text: string, maxLength: number): string {
   return text.slice(0, maxLength) + '\u2026';
 }
 
-export function TransactionHistory({ transactions, depotId, sellOptions }: TransactionHistoryProps) {
+export function TransactionHistory({ transactions, depotId, sellOptions, onMutation }: TransactionHistoryProps) {
   const router = useRouter();
   const [editTarget, setEditTarget] = useState<TransactionRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -90,7 +91,7 @@ export function TransactionHistory({ transactions, depotId, sellOptions }: Trans
         method: 'DELETE',
       });
       if (res.ok) {
-        router.refresh();
+        onMutation ? onMutation() : router.refresh();
       }
     } finally {
       setIsDeleting(false);
@@ -170,7 +171,7 @@ export function TransactionHistory({ transactions, depotId, sellOptions }: Trans
           }}
           open={!!editTarget}
           onOpenChange={(open) => { if (!open) setEditTarget(null); }}
-          onEdited={() => router.refresh()}
+          onEdited={() => onMutation ? onMutation() : router.refresh()}
         />
       )}
 

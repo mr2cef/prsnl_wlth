@@ -9,9 +9,7 @@ import { Settings, Globe, Lock } from "lucide-react";
 import { computeHoldings, computeCashBalance } from "@/lib/holdings";
 import { getCachedQuoteSWR } from "@/lib/stock/service";
 import { Prisma } from "@/generated/prisma/client";
-import { TransactionHistory } from "@/components/transaction-history";
-import { DepotHoldingsSection } from "@/components/depot-holdings-section";
-import { DepotPerformanceSection } from "@/components/depot-performance-section";
+import { DepotPageClient } from "@/components/depot-page-client";
 
 export default async function DepotPage({
   params,
@@ -193,33 +191,18 @@ export default async function DepotPage({
         )}
       </div>
 
-      {/* Performance section */}
-      <DepotPerformanceSection
+      <DepotPageClient
         depotId={id}
         depotCurrency={depot.currency}
         hasTransactions={transactions.length > 0}
-        transactionCount={transactions.length}
-      />
-
-      {/* Holdings section */}
-      <DepotHoldingsSection
         holdings={holdingsDisplay}
         cashBalance={cashBalance}
-        depotCurrency={depot.currency}
-        depotId={id}
         sellOptions={sellOptions}
         canWrite={isOwner || canWriteShare}
         totalMarketValue={totalMarketValue}
         hasPriceData={hasPriceData}
+        transactions={transactionRows}
       />
-
-      {/* Transaction history section */}
-      <div className="space-y-2">
-        <h2 className="text-lg font-semibold text-foreground">
-          Transaction History
-        </h2>
-        <TransactionHistory transactions={transactionRows} depotId={id} sellOptions={sellOptions} />
-      </div>
     </div>
   );
 }
