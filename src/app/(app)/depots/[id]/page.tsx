@@ -216,6 +216,7 @@ export default async function DepotPage({
 
       <DepotPageClient
         depotId={id}
+        depotName={depot.name}
         depotCurrency={depot.currency}
         hasTransactions={transactions.length > 0}
         holdings={holdingsDisplay}

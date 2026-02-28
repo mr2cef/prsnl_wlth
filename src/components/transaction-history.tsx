@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
-import { MoreVertical } from 'lucide-react';
+import { MoreVertical, DownloadIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,8 +47,42 @@ export interface TransactionRow {
 interface TransactionHistoryProps {
   transactions: TransactionRow[];
   depotId: string;
+  depotName: string;
   sellOptions: Array<{ symbol: string; quantity: string }>;
   onMutation?: () => void;
+}
+
+function exportTransactionsAsCsv(transactions: TransactionRow[], depotName: string): void {
+  const headers = ['date', 'ticker', 'type', 'quantity', 'price', 'fees', 'currency', 'notes'];
+
+  const escapeField = (value: string): string =>
+    `"${value.replace(/"/g, '""')}"`;
+
+  const rows = transactions.map((t) =>
+    [
+      t.date.split('T')[0],
+      t.ticker ?? '',
+      t.type,
+      t.quantity ?? '',
+      t.price,
+      t.fees,
+      t.currency,
+      t.notes ?? '',
+    ].map(escapeField).join(',')
+  );
+
+  const csv = [headers.map(escapeField).join(','), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const today = new Date().toISOString().split('T')[0];
+  const safeName = depotName.replace(/[^a-zA-Z0-9-_]/g, '-').toLowerCase();
+  const filename = `${safeName}-transactions-${today}.csv`;
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 const TYPE_BADGE_CONFIG: Record<string, { label: string; className: string; variant: 'secondary' | 'outline' }> = {
@@ -69,19 +103,11 @@ function truncate(text: string, maxLength: number): string {
   return text.slice(0, maxLength) + '\u2026';
 }
 
-export function TransactionHistory({ transactions, depotId, sellOptions, onMutation }: TransactionHistoryProps) {
+export function TransactionHistory({ transactions, depotId, depotName, sellOptions, onMutation }: TransactionHistoryProps) {
   const router = useRouter();
   const [editTarget, setEditTarget] = useState<TransactionRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  if (transactions.length === 0) {
-    return (
-      <div className="py-12 text-center">
-        <p className="text-muted-foreground text-sm">No transactions yet.</p>
-      </div>
-    );
-  }
 
   async function handleDelete() {
     if (!deleteTarget) return;
@@ -101,6 +127,24 @@ export function TransactionHistory({ transactions, depotId, sellOptions, onMutat
 
   return (
     <>
+      {/* Export button — always visible */}
+      <div className="flex items-center justify-end">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => exportTransactionsAsCsv(transactions, depotName)}
+        >
+          <DownloadIcon className="h-4 w-4 mr-2" />
+          Export CSV
+        </Button>
+      </div>
+
+      {transactions.length === 0 ? (
+        <div className="py-12 text-center">
+          <p className="text-muted-foreground text-sm">No transactions yet.</p>
+        </div>
+      ) : (
+      <>
       <Table>
         <TableHeader>
           <TableRow>
@@ -196,6 +240,8 @@ export function TransactionHistory({ transactions, depotId, sellOptions, onMutat
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      </>
+      )}
     </>
   );
 }

@@ -9,6 +9,7 @@ import type { HoldingRow } from "@/components/holdings-table";
 
 interface DepotPageClientProps {
   depotId: string;
+  depotName: string;
   depotCurrency: string;
   hasTransactions: boolean;
   holdings: HoldingRow[];
@@ -22,6 +23,7 @@ interface DepotPageClientProps {
 
 export function DepotPageClient({
   depotId,
+  depotName,
   depotCurrency,
   hasTransactions,
   holdings,
@@ -71,6 +73,7 @@ export function DepotPageClient({
         <TransactionHistory
           transactions={transactions}
           depotId={depotId}
+          depotName={depotName}
           sellOptions={sellOptions}
           onMutation={handleMutation}
         />
