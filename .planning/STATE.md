@@ -63,6 +63,7 @@ Recent decisions affecting current work:
 - Performance graph should subtract cash from market value line (ui)
 - Multicurrency support: all values computed in depot currency, except dividend calendar (ui)
 - Stock analysis page per ticker: price chart, fundamentals, DCF, news — accessible from watchlist and holdings (ui)
+- Fix bulk entry dialog too small on desktop; hide Bulk Entry + Import CSV buttons on mobile (ui)
 
 ### Blockers/Concerns
 
