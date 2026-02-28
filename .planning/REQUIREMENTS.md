@@ -1,0 +1,115 @@
+# Requirements: Depot Manager
+
+**Defined:** 2026-02-28
+**Core Value:** Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
+
+## v2.0 Requirements
+
+Requirements for milestone v2.0 User Experience. Each maps to roadmap phases.
+
+### Navigation & Layout
+
+- [ ] **NAV-01**: User sees only one navigation mechanism on mobile (hamburger menu); bottom tab bar is removed
+- [ ] **NAV-02**: Holdings and watchlist rows link directly to `/dcf/[ticker]` for that stock
+- [ ] **NAV-03**: All financial numbers use tabular-nums spacing; KPI card values use large typography (text-2xl+)
+- [ ] **NAV-04**: Mobile top bar uses frosted glass effect (`backdrop-blur`) with contextual page title
+- [ ] **NAV-05**: Active nav item uses left border accent instead of background highlight
+
+### Dashboard
+
+- [ ] **DASH-01**: Dashboard shows total portfolio value and total P&L (absolute + %) across all owned depots
+- [ ] **DASH-02**: Dashboard shows allocation chart (donut or bar) showing % per depot
+- [ ] **DASH-03**: Each depot card on dashboard shows 30-day market value sparkline
+- [ ] **DASH-04**: Multi-currency portfolios display separate totals per currency (no FX conversion)
+
+### Transactions
+
+- [ ] **TXN-01**: User can edit an existing transaction via dialog pre-filled with current values
+- [ ] **TXN-02**: User can delete a transaction with confirmation dialog
+- [ ] **TXN-03**: Quick-add repeat mode keeps form open pre-filled after each submission
+- [ ] **TXN-04**: Multi-row spreadsheet form allows batch entry of multiple transactions at once
+- [ ] **TXN-05**: User can export all transactions for a depot as CSV file
+- [ ] **TXN-06**: User can import transactions from CSV with preview, per-row validation, and duplicate detection
+
+### Display Enhancements
+
+- [ ] **DISP-01**: Holdings table rows show 30-day price sparkline per ticker
+- [ ] **DISP-02**: Watchlist table rows show 30-day price sparkline per ticker
+- [ ] **DISP-03**: DCF page shows 5x5 sensitivity table (discount rate x terminal growth rate matrix)
+
+### Analytics
+
+- [ ] **ANLX-01**: Watchlist shows "In Depot" badge for stocks user already owns in any depot
+- [ ] **ANLX-02**: Dividend calendar displays native currency per dividend row (no FX conversion)
+
+### Bug Fixes
+
+- [ ] **FIX-01**: Valuation data loads correctly for newly added stocks without requiring page refresh
+
+## Future Requirements
+
+Deferred beyond v2.0. Tracked but not in current roadmap.
+
+### FX Conversion
+
+- **FX-01**: Convert foreign dividends to depot base currency using live FX rates
+- **FX-02**: Cross-currency portfolio totals with FX conversion
+
+### Advanced Import
+
+- **IMP-01**: Column mapping wizard for CSV import (drag-and-drop field mapping)
+- **IMP-02**: Broker OAuth/API integration for automatic transaction import
+
+### Historical Analytics
+
+- **HIST-01**: Historical P&L per position over time (daily snapshots per ticker)
+- **HIST-02**: Historical KPI charts (P/E over time)
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| FX conversion of dividends | No reliable free FX source; show native currency instead |
+| Column mapping wizard for CSV | Overkill for small user group; fixed documented format |
+| Broker OAuth integration | Security surface and maintenance burden; CSV covers bulk load |
+| Real-time price refresh | Wrong cadence for value investors; 24h TTL cache is correct |
+| Treemap/bubble chart visualization | Hard to read in dark mode; donut/bar chart is cleaner |
+| Historical P&L per position | High storage volume; depot-level performance graph covers the need |
+| Push notifications for dividend dates | No push delivery mechanism in self-hosted stack |
+
+## Traceability
+
+Which phases cover which requirements. Updated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| NAV-01 | — | Pending |
+| NAV-02 | — | Pending |
+| NAV-03 | — | Pending |
+| NAV-04 | — | Pending |
+| NAV-05 | — | Pending |
+| DASH-01 | — | Pending |
+| DASH-02 | — | Pending |
+| DASH-03 | — | Pending |
+| DASH-04 | — | Pending |
+| TXN-01 | — | Pending |
+| TXN-02 | — | Pending |
+| TXN-03 | — | Pending |
+| TXN-04 | — | Pending |
+| TXN-05 | — | Pending |
+| TXN-06 | — | Pending |
+| DISP-01 | — | Pending |
+| DISP-02 | — | Pending |
+| DISP-03 | — | Pending |
+| ANLX-01 | — | Pending |
+| ANLX-02 | — | Pending |
+| FIX-01 | — | Pending |
+
+**Coverage:**
+- v2.0 requirements: 21 total
+- Mapped to phases: 0
+- Unmapped: 21 ⚠️
+
+---
+*Requirements defined: 2026-02-28*
+*Last updated: 2026-02-28 after initial definition*
