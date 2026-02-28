@@ -59,8 +59,21 @@ function buildInitialInputs(
 }
 
 function formatCurrency(value: number, currency: string | null, decimals = 2): string {
-  const formatted = value.toFixed(decimals);
+  const formatted = value.toLocaleString("de-DE", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
   return currency ? `${formatted} ${currency}` : formatted;
+}
+
+// Sensitivity table helpers (module-level — stable, not recreated on render)
+const SENSITIVITY_STEPS = 2;
+const SENSITIVITY_STEP_SIZE = 0.01; // 1% per step
+
+function generateAxis(center: number, steps: number, stepSize: number): number[] {
+  return Array.from({ length: steps * 2 + 1 }, (_, i) =>
+    Math.max(0, parseFloat((center + (i - steps) * stepSize).toFixed(4)))
+  );
 }
 
 export function DcfCalculator({
@@ -195,6 +208,57 @@ export function DcfCalculator({
 
   const fcfUnavailable = apiDefaults.fcf == null && inputs.baseFcf == null;
   const sharesUnavailable = apiDefaults.sharesOutstanding == null;
+
+  // Sensitivity table: 5x5 grid of DCF results across discount rate × terminal growth rate
+  const sensitivityMatrix = useMemo(() => {
+    if (inputs.baseFcf == null || inputs.sharesOutstanding == null) return null;
+
+    const discountRates = generateAxis(inputs.discountRate, SENSITIVITY_STEPS, SENSITIVITY_STEP_SIZE);
+    const growthRates = generateAxis(inputs.terminalGrowthRate, SENSITIVITY_STEPS, SENSITIVITY_STEP_SIZE);
+
+    return growthRates.map((g) =>
+      discountRates.map((d) => {
+        const result = computeDcf({
+          baseFcf: inputs.baseFcf!,
+          sharesOutstanding: inputs.sharesOutstanding!,
+          growthRate1: inputs.growthRate1,
+          growthRate2: inputs.growthRate2,
+          terminalGrowthRate: g,
+          discountRate: d,
+          stage1Years: inputs.stage1Years,
+          stage2Years: inputs.stage2Years,
+        });
+
+        if (isDcfError(result)) {
+          return { intrinsicValue: null, marginPct: null, isUndervalued: false };
+        }
+
+        const margin =
+          currentPrice != null
+            ? computeMarginOfSafety(result.intrinsicValuePerShare, currentPrice)
+            : null;
+
+        return {
+          intrinsicValue: result.intrinsicValuePerShare,
+          marginPct: margin?.marginPct ?? null,
+          isUndervalued: currentPrice != null && result.intrinsicValuePerShare > currentPrice,
+        };
+      })
+    );
+  }, [
+    inputs.baseFcf,
+    inputs.sharesOutstanding,
+    inputs.discountRate,
+    inputs.terminalGrowthRate,
+    inputs.growthRate1,
+    inputs.growthRate2,
+    inputs.stage1Years,
+    inputs.stage2Years,
+    currentPrice,
+  ]);
+
+  const sensitivityDiscountRates = generateAxis(inputs.discountRate, SENSITIVITY_STEPS, SENSITIVITY_STEP_SIZE);
+  const sensitivityGrowthRates = generateAxis(inputs.terminalGrowthRate, SENSITIVITY_STEPS, SENSITIVITY_STEP_SIZE);
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
@@ -426,6 +490,82 @@ export function DcfCalculator({
               )}
             </div>
           </div>
+
+          {/* Sensitivity Table */}
+          {inputs.baseFcf == null || inputs.sharesOutstanding == null ? (
+            <p className="text-xs text-muted-foreground mt-4">
+              Sensitivity table requires FCF data.
+            </p>
+          ) : sensitivityMatrix != null ? (
+            <div className="mt-6">
+              <h3 className="text-sm font-semibold text-muted-foreground mb-3">
+                Sensitivity: Intrinsic Value per Share
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="border p-1.5 text-left text-muted-foreground font-normal bg-muted/30">
+                        g \ r
+                      </th>
+                      {sensitivityDiscountRates.map((d) => (
+                        <th key={d} className="border p-1.5 text-center text-muted-foreground font-normal bg-muted/30 tabular-nums">
+                          {(d * 100).toFixed(0)}%
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sensitivityGrowthRates.map((g, gi) => (
+                      <tr key={g}>
+                        <td className="border p-1.5 text-center text-muted-foreground bg-muted/30 tabular-nums">
+                          {(g * 100).toFixed(0)}%
+                        </td>
+                        {sensitivityMatrix[gi].map((cell, di) => {
+                          const discountRate = sensitivityDiscountRates[di];
+                          const isCurrentScenario =
+                            Math.abs(discountRate - inputs.discountRate) < 0.001 &&
+                            Math.abs(g - inputs.terminalGrowthRate) < 0.001;
+                          const cellBg =
+                            cell.intrinsicValue == null
+                              ? ""
+                              : cell.isUndervalued
+                              ? "bg-green-950/40 border-green-800/40"
+                              : "bg-red-950/40 border-red-800/40";
+                          return (
+                            <td
+                              key={di}
+                              className={`border p-1.5 text-center tabular-nums ${cellBg} ${
+                                isCurrentScenario ? "ring-1 ring-inset ring-foreground/30" : ""
+                              }`}
+                            >
+                              {cell.intrinsicValue != null ? (
+                                <>
+                                  <div className="font-medium">
+                                    {formatCurrency(cell.intrinsicValue, currency)}
+                                  </div>
+                                  <div className="text-muted-foreground text-[10px] mt-0.5">
+                                    {cell.marginPct != null
+                                      ? `${cell.marginPct >= 0 ? "+" : ""}${cell.marginPct.toFixed(0)}%`
+                                      : "—"}
+                                  </div>
+                                </>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1.5">
+                r = discount rate · g = terminal growth rate · Green = undervalued vs current price
+              </p>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
     </div>
@@ -449,13 +589,13 @@ function ResultColumn({
     <div className="space-y-3 text-sm">
       <div>
         <p className="text-muted-foreground">Intrinsic Value / Share</p>
-        <p className="text-lg font-semibold">
+        <p className="text-lg font-semibold tabular-nums">
           {formatCurrency(result.intrinsicValuePerShare, currency)}
         </p>
       </div>
       <div>
         <p className="text-muted-foreground">Current Market Price</p>
-        <p className="font-medium">
+        <p className="font-medium tabular-nums">
           {currentPrice != null ? formatCurrency(currentPrice, currency) : "N/A"}
         </p>
       </div>
@@ -463,13 +603,13 @@ function ResultColumn({
         <>
           <div>
             <p className="text-muted-foreground">Margin of Safety (%)</p>
-            <p className={cn("font-medium", isUpside ? "text-green-600" : "text-red-500")}>
+            <p className={cn("font-medium tabular-nums", isUpside ? "text-green-600" : "text-red-500")}>
               {margin.marginPct.toFixed(1)}%
             </p>
           </div>
           <div>
             <p className="text-muted-foreground">Margin of Safety ($)</p>
-            <p className={cn("font-medium", isUpside ? "text-green-600" : "text-red-500")}>
+            <p className={cn("font-medium tabular-nums", isUpside ? "text-green-600" : "text-red-500")}>
               {formatCurrency(margin.marginDollar, currency)}
             </p>
           </div>
@@ -477,7 +617,7 @@ function ResultColumn({
             <p className="text-muted-foreground">
               {isUpside ? "Upside" : "Downside"}
             </p>
-            <p className={cn("font-semibold", isUpside ? "text-green-600" : "text-red-500")}>
+            <p className={cn("font-semibold tabular-nums", isUpside ? "text-green-600" : "text-red-500")}>
               {Math.abs(margin.marginPct).toFixed(1)}% {isUpside ? "Upside" : "Downside"}
             </p>
           </div>
