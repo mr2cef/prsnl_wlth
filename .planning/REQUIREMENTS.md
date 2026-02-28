@@ -18,7 +18,7 @@ Requirements for milestone v2.0 User Experience. Each maps to roadmap phases.
 ### Dashboard
 
 - [x] **DASH-01**: Dashboard shows total portfolio value and total P&L (absolute + %) across all owned depots
-- [ ] **DASH-02**: Dashboard shows allocation chart (donut or bar) showing % per depot
+- [x] **DASH-02**: Dashboard shows allocation chart (donut or bar) showing % per depot
 - [x] **DASH-03**: Each depot card on dashboard shows 30-day market value sparkline
 - [x] **DASH-04**: Multi-currency portfolios display separate totals per currency (no FX conversion)
 
@@ -98,7 +98,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DISP-02 | Phase 11 | Complete |
 | DISP-03 | Phase 11 | Complete |
 | DASH-01 | Phase 12 | Complete |
-| DASH-02 | Phase 12 | Pending |
+| DASH-02 | Phase 12 | Complete |
 | DASH-03 | Phase 12 | Complete |
 | DASH-04 | Phase 12 | Complete |
 | TXN-04 | Phase 13 | Pending |

@@ -44,7 +44,7 @@ See archive: `.planning/milestones/v1.1-ROADMAP.md`
 
 - [x] **Phase 10: Foundation Fixes** — 3/3 plans — completed 2026-02-28
 - [x] **Phase 11: Display Enhancements** — Sparklines and DCF sensitivity table over existing data (completed 2026-02-28)
-- [ ] **Phase 12: Portfolio Dashboard** — Aggregate totals, allocation chart, and depot card sparklines
+- [x] **Phase 12: Portfolio Dashboard** — Aggregate totals, allocation chart, and depot card sparklines (completed 2026-02-28)
 - [ ] **Phase 13: Bulk Data Entry and CSV** — Multi-row form, CSV export, and CSV import with validation
 
 ## Phase Details
@@ -107,5 +107,5 @@ Phases execute in numeric order: 10 → 11 → 12 → 13
 |-------|-----------|----------------|--------|-----------|
 | 10. Foundation Fixes | v2.0 | 3/3 | Complete | 2026-02-28 |
 | 11. Display Enhancements | 3/3 | Complete    | 2026-02-28 | - |
-| 12. Portfolio Dashboard | 2/3 | In Progress|  | - |
+| 12. Portfolio Dashboard | 3/3 | Complete   | 2026-02-28 | - |
 | 13. Bulk Data Entry and CSV | v2.0 | 0/TBD | Not started | - |
