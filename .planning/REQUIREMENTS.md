@@ -35,7 +35,7 @@ Requirements for milestone v2.0 User Experience. Each maps to roadmap phases.
 
 - [ ] **DISP-01**: Holdings table rows show 30-day price sparkline per ticker
 - [ ] **DISP-02**: Watchlist table rows show 30-day price sparkline per ticker
-- [ ] **DISP-03**: DCF page shows 5x5 sensitivity table (discount rate x terminal growth rate matrix)
+- [x] **DISP-03**: DCF page shows 5x5 sensitivity table (discount rate x terminal growth rate matrix)
 
 ### Analytics
 
@@ -96,7 +96,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FIX-01 | Phase 10 | Complete |
 | DISP-01 | Phase 11 | Pending |
 | DISP-02 | Phase 11 | Pending |
-| DISP-03 | Phase 11 | Pending |
+| DISP-03 | Phase 11 | Complete |
 | DASH-01 | Phase 12 | Pending |
 | DASH-02 | Phase 12 | Pending |
 | DASH-03 | Phase 12 | Pending |
