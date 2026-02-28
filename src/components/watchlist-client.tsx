@@ -15,7 +15,8 @@ export function WatchlistClient({ initialRows, initialAllTags, ownedTickers }: W
   const [allTags, setAllTags] = useState(initialAllTags);
 
   function handleAdded(newRow: WatchlistRow) {
-    const loadingRow = { ...newRow, kpisLoading: true };
+    // sparklineData may be absent from API response for newly-added tickers — default to empty array
+    const loadingRow = { ...newRow, kpisLoading: true, sparklineData: newRow.sparklineData ?? [] };
     setRows((prev) => [...prev, loadingRow]);
     startKpiPolling(newRow.ticker, newRow.id);
   }

@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatKpi } from "@/lib/format-kpi";
 import { TAG_COLORS, getTagColor } from "@/lib/tag-colors";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PriceSparkline } from "@/components/price-sparkline";
 
 export interface WatchlistRow {
   id: string;
@@ -33,6 +34,7 @@ export interface WatchlistRow {
   peRatio: string | null;        // toFixed(2) or null
   dividendYield: string | null;  // toFixed(6) or null — display layer x100 for %
   kpisLoading?: boolean; // true while POST cache warm is in progress for this row
+  sparklineData: Array<{ close: number }>; // empty array = no history; renders — in PriceSparkline
 }
 
 interface WatchlistTableProps {
@@ -280,6 +282,7 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
               <TableHead>Name</TableHead>
               <TableHead>Tags</TableHead>
               <TableHead className="text-right">Price</TableHead>
+              <TableHead className="hidden sm:table-cell w-24">Trend</TableHead>
               <TableHead className="text-right">P/E</TableHead>
               <TableHead className="text-right">Div Yield</TableHead>
               <TableHead className="w-10" />
@@ -288,7 +291,7 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
           <TableBody>
             {visibleRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
                   No entries match the selected filters.
                 </TableCell>
               </TableRow>
@@ -330,6 +333,9 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
                       {row.kpisLoading && row.currentPrice === null
                         ? <Skeleton className="h-4 w-12 ml-auto" />
                         : row.currentPrice ? `${row.currentPrice} ${row.currency ?? ""}`.trim() : "—"}
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell w-24 p-1">
+                      <PriceSparkline data={row.sparklineData} />
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground tabular-nums">
                       {row.kpisLoading && row.peRatio === null

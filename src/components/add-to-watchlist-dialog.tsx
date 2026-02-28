@@ -49,6 +49,7 @@ export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
         currency: data.currency,
         peRatio: null,
         dividendYield: null,
+        sparklineData: [],  // newly-added ticker has no history yet
       });
     } else if (res.status === 409) {
       setError(`${selectedStock.symbol} is already in your watchlist.`);

@@ -23,17 +23,37 @@ export default async function WatchlistPage() {
 
   const tickers = entries.map((e) => e.ticker);
 
-  // Batch-fetch fundamentals + quotes in parallel (never per-entry calls)
-  const [fundamentalsRows, quotes] = await Promise.all([
+  // Batch-fetch fundamentals + quotes + 30-day price history in parallel (never per-entry calls)
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+  const [fundamentalsRows, quotes, priceHistoryRows] = await Promise.all([
     prisma.fundamentalsCache.findMany({
       where: { ticker: { in: tickers } },
       select: { ticker: true, peRatio: true, dividendYield: true },
     }),
     Promise.all(tickers.map((t) => getCachedQuoteSWR(t))),
+    prisma.priceCache.findMany({
+      where: {
+        ticker: { in: tickers },
+        date: { gte: thirtyDaysAgo },
+      },
+      select: { ticker: true, close: true },  // omit date — not needed client-side
+      orderBy: { date: "asc" },               // chronological for left-to-right sparkline
+    }),
   ]);
 
   const fundamentalsMap = new Map(fundamentalsRows.map((r) => [r.ticker, r]));
   const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
+
+  // Group price history by ticker; .toNumber() REQUIRED — Decimal cannot cross RSC boundary
+  const sparklineMap = new Map<string, Array<{ close: number }>>();
+  for (const row of priceHistoryRows) {
+    if (row.close == null) continue;
+    const arr = sparklineMap.get(row.ticker) ?? [];
+    arr.push({ close: row.close.toNumber() });
+    sparklineMap.set(row.ticker, arr);
+  }
 
   // Serialize for RSC boundary — Decimal objects CANNOT cross the boundary
   const rows: WatchlistRow[] = entries.map((e) => {
@@ -48,6 +68,7 @@ export default async function WatchlistPage() {
       currency: q?.currency ?? e.stock?.currency ?? null,
       peRatio: f?.peRatio?.toFixed(2) ?? null,
       dividendYield: f?.dividendYield?.toFixed(6) ?? null,
+      sparklineData: sparklineMap.get(e.ticker) ?? [],  // empty array = no history
     };
   });
 
