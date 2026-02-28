@@ -83,33 +83,33 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| NAV-01 | — | Pending |
-| NAV-02 | — | Pending |
-| NAV-03 | — | Pending |
-| NAV-04 | — | Pending |
-| NAV-05 | — | Pending |
-| DASH-01 | — | Pending |
-| DASH-02 | — | Pending |
-| DASH-03 | — | Pending |
-| DASH-04 | — | Pending |
-| TXN-01 | — | Pending |
-| TXN-02 | — | Pending |
-| TXN-03 | — | Pending |
-| TXN-04 | — | Pending |
-| TXN-05 | — | Pending |
-| TXN-06 | — | Pending |
-| DISP-01 | — | Pending |
-| DISP-02 | — | Pending |
-| DISP-03 | — | Pending |
-| ANLX-01 | — | Pending |
-| ANLX-02 | — | Pending |
-| FIX-01 | — | Pending |
+| NAV-01 | Phase 10 | Pending |
+| NAV-02 | Phase 10 | Pending |
+| NAV-03 | Phase 10 | Pending |
+| NAV-04 | Phase 10 | Pending |
+| NAV-05 | Phase 10 | Pending |
+| TXN-01 | Phase 10 | Pending |
+| TXN-02 | Phase 10 | Pending |
+| TXN-03 | Phase 10 | Pending |
+| ANLX-01 | Phase 10 | Pending |
+| ANLX-02 | Phase 10 | Pending |
+| FIX-01 | Phase 10 | Pending |
+| DISP-01 | Phase 11 | Pending |
+| DISP-02 | Phase 11 | Pending |
+| DISP-03 | Phase 11 | Pending |
+| DASH-01 | Phase 12 | Pending |
+| DASH-02 | Phase 12 | Pending |
+| DASH-03 | Phase 12 | Pending |
+| DASH-04 | Phase 12 | Pending |
+| TXN-04 | Phase 13 | Pending |
+| TXN-05 | Phase 13 | Pending |
+| TXN-06 | Phase 13 | Pending |
 
 **Coverage:**
 - v2.0 requirements: 21 total
-- Mapped to phases: 0
-- Unmapped: 21 ⚠️
+- Mapped to phases: 21
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-02-28*
-*Last updated: 2026-02-28 after initial definition*
+*Last updated: 2026-02-28 after roadmap creation — all 21 requirements mapped*

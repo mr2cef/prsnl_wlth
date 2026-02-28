@@ -4,6 +4,7 @@
 
 - ✅ **v1.0 MVP** — Phases 1–3.1.1 (shipped 2026-02-25)
 - ✅ **v1.1 Analytics** — Phases 4–9 (shipped 2026-02-27)
+- 🚧 **v2.0 User Experience** — Phases 10–13 (in progress)
 
 ## Phases
 
@@ -36,3 +37,69 @@ See archive: `.planning/milestones/v1.0-ROADMAP.md`
 See archive: `.planning/milestones/v1.1-ROADMAP.md`
 
 </details>
+
+### 🚧 v2.0 User Experience (In Progress)
+
+**Milestone Goal:** Transform the app from functional tool to polished daily-driver — stable baseline with no regressions, inline trend context, portfolio overview dashboard, and full data portability via CSV.
+
+- [ ] **Phase 10: Foundation Fixes** — Eliminate regressions and add zero-dependency UX improvements
+- [ ] **Phase 11: Display Enhancements** — Sparklines and DCF sensitivity table over existing data
+- [ ] **Phase 12: Portfolio Dashboard** — Aggregate totals, allocation chart, and depot card sparklines
+- [ ] **Phase 13: Bulk Data Entry and CSV** — Multi-row form, CSV export, and CSV import with validation
+
+## Phase Details
+
+### Phase 10: Foundation Fixes
+**Goal**: Users experience a stable, correctly-behaving app — no broken valuations, no duplicate nav, editable transactions, connected watchlist, and correct multi-currency dividend display
+**Depends on**: Nothing (first phase of v2.0)
+**Requirements**: NAV-01, NAV-02, NAV-03, NAV-04, NAV-05, TXN-01, TXN-02, TXN-03, ANLX-01, ANLX-02, FIX-01
+**Success Criteria** (what must be TRUE):
+  1. On mobile, only the hamburger menu is visible for navigation — no bottom tab bar appears on any page
+  2. Clicking a stock ticker in holdings or watchlist navigates directly to the DCF page for that stock
+  3. Valuation data (P/E, P/B, EV/EBITDA) loads correctly for a newly added stock without requiring a manual page refresh
+  4. User can open an edit dialog pre-filled with a transaction's current values, change them, and save; user can delete a transaction with a confirmation step
+  5. Watchlist shows an "In Depot" badge on any stock the user already owns; dividend calendar shows the native currency per dividend row
+**Plans**: TBD
+
+### Phase 11: Display Enhancements
+**Goal**: Holdings, watchlist, and DCF pages show richer data displays — trend sparklines and sensitivity table — without any new API or schema work
+**Depends on**: Phase 10
+**Requirements**: DISP-01, DISP-02, DISP-03
+**Success Criteria** (what must be TRUE):
+  1. Each row in the holdings table shows a 30-day price sparkline for that ticker, colored by trend direction
+  2. Each row in the watchlist table shows a 30-day price sparkline for that ticker
+  3. The DCF page shows a 5x5 sensitivity table (discount rate vs. terminal growth rate) with cells color-coded green/red relative to the current stock price
+**Plans**: TBD
+
+### Phase 12: Portfolio Dashboard
+**Goal**: Users have a single "morning check" screen showing total portfolio value, P&L, and allocation across all owned depots, with per-depot sparklines
+**Depends on**: Phase 11
+**Requirements**: DASH-01, DASH-02, DASH-03, DASH-04
+**Success Criteria** (what must be TRUE):
+  1. Dashboard shows total market value and total P&L (absolute and %) aggregated across all depots the user owns — shared depots belonging to others are excluded
+  2. Dashboard shows an allocation chart (donut or bar) with percentage per depot
+  3. Each depot card on the dashboard shows a 30-day market value sparkline
+  4. Multi-currency portfolios display separate totals per currency (e.g., EUR and USD shown separately, never summed together)
+**Plans**: TBD
+
+### Phase 13: Bulk Data Entry and CSV
+**Goal**: Users can enter multiple transactions at once, export their transaction history as CSV, and import transactions from a CSV file with row-level validation and duplicate detection
+**Depends on**: Phase 12
+**Requirements**: TXN-04, TXN-05, TXN-06
+**Success Criteria** (what must be TRUE):
+  1. User can export all transactions for a depot as a CSV file that downloads immediately
+  2. User can fill a multi-row spreadsheet form and submit multiple transactions in one action, with the form staying open pre-filled for quick consecutive entry
+  3. User can upload a CSV file, see a preview table with per-row validation errors highlighted, and confirm import — duplicate transactions are flagged before any rows are written
+**Plans**: TBD
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 10 → 11 → 12 → 13
+
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 10. Foundation Fixes | v2.0 | 0/TBD | Not started | - |
+| 11. Display Enhancements | v2.0 | 0/TBD | Not started | - |
+| 12. Portfolio Dashboard | v2.0 | 0/TBD | Not started | - |
+| 13. Bulk Data Entry and CSV | v2.0 | 0/TBD | Not started | - |
