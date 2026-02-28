@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -94,6 +93,7 @@ interface AddTransactionDialogProps {
   depotId: string;
   sellOptions: Array<{ symbol: string; quantity: string }>;
   onAdded?: (ticker?: string) => void;
+  onEdited?: () => void;
   // Edit mode props
   mode?: 'add' | 'edit';
   initialValues?: Partial<FormValues> & { id?: string };
@@ -105,6 +105,7 @@ export function AddTransactionDialog({
   depotId,
   sellOptions,
   onAdded,
+  onEdited,
   mode = 'add',
   initialValues,
   open: controlledOpen,
@@ -112,7 +113,6 @@ export function AddTransactionDialog({
 }: AddTransactionDialogProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const [quickAddSuccess, setQuickAddSuccess] = useState(false);
-  const router = useRouter();
 
   const isEdit = mode === 'edit' && !!initialValues?.id;
   const isOpen = controlledOpen ?? internalOpen;
@@ -213,7 +213,7 @@ export function AddTransactionDialog({
       }
 
       setIsOpen(false);
-      router.refresh();
+      onEdited?.();
       return;
     }
 
@@ -278,7 +278,6 @@ export function AddTransactionDialog({
     setTimeout(() => setQuickAddSuccess(false), 1500);
 
     onAdded?.(data.ticker);
-    router.refresh();
   }
 
   return (

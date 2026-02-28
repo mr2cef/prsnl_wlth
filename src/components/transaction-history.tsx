@@ -170,6 +170,7 @@ export function TransactionHistory({ transactions, depotId, sellOptions }: Trans
           }}
           open={!!editTarget}
           onOpenChange={(open) => { if (!open) setEditTarget(null); }}
+          onEdited={() => router.refresh()}
         />
       )}
 
