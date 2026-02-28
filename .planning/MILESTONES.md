@@ -1,5 +1,14 @@
 # Project Milestones: Depot Manager
 
+## v2.0 User Experience (Shipped: 2026-02-28)
+
+**Phases completed:** 5 phases, 13 plans, 0 tasks
+
+**Key accomplishments:**
+- (none recorded)
+
+---
+
 ## v1.1 Analytics (Shipped: 2026-02-27)
 
 **Delivered:** Value investor analytical toolkit — KPIs per holding, personal watchlist with multi-tag filtering, DCF intrinsic value calculator, interactive performance graph, and dividend calendar.
