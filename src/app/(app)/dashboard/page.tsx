@@ -8,6 +8,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DepotCard } from "@/components/depot-card";
 import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
 import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
+import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
+import type { AllocationEntry } from "@/components/portfolio-allocation-chart";
 import { computePerformanceTimeline } from "@/lib/performance";
 import { Plus } from "lucide-react";
 
@@ -83,6 +85,16 @@ export default async function DashboardPage() {
     }
   );
 
+  // Build allocation entries per currency group
+  const allocationsByCurrency = new Map<string, AllocationEntry[]>();
+  for (const [currency, summaries] of byCurrencyMap.entries()) {
+    const entries: AllocationEntry[] = summaries.map((s) => ({
+      name: s.depotName,
+      value: s.lastPoint?.marketValue ?? 0,
+    }));
+    allocationsByCurrency.set(currency, entries);
+  }
+
   // Build per-depot lookup for DepotCard props
   const depotSummaryMap = new Map(
     depotTimelines.map((dt) => [
@@ -117,13 +129,21 @@ export default async function DashboardPage() {
           <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
             Portfolio Summary
           </h2>
-          <div className="space-y-4">
+          <div className="space-y-6">
             {currencyGroups.map((group) => (
               <div key={group.currency}>
                 {currencyGroups.length > 1 && (
                   <p className="text-xs text-muted-foreground mb-2">{group.currency} Portfolio</p>
                 )}
                 <PortfolioKpiCards group={group} />
+                {/* Allocation donut chart — one per currency group */}
+                {allocationsByCurrency.get(group.currency) && (
+                  <div className="mt-4">
+                    <PortfolioAllocationChart
+                      data={allocationsByCurrency.get(group.currency)!}
+                    />
+                  </div>
+                )}
               </div>
             ))}
           </div>
