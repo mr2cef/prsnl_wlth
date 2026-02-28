@@ -1,399 +1,606 @@
-# Feature Research
+# Feature Landscape
 
-**Domain:** Value Investor Portfolio Tracker — v1.1 Analytics Features
-**Researched:** 2026-02-25
-**Confidence:** HIGH (financial domain patterns are stable; UX conventions well-established)
+**Domain:** Value Investor Portfolio Tracker — v2.0 User Experience
+**Researched:** 2026-02-27
+**Confidence:** HIGH (existing codebase is ground truth; domain patterns are stable)
 
-> **Scope note:** This file covers v1.1 analytics additions only. v1.0 features (auth, depots, transactions, holdings, P&L, live ticker search, cash balance) are already shipped. The schema and existing code are used as ground truth for what is already built.
-
----
-
-## What is Already Built (Do Not Rebuild)
-
-From the schema and codebase inspection:
-
-- `FundamentalsCache`: peRatio, pbRatio, evEbitda, debtEquity, dividendYield, eps, revenue, freeCashFlow, marketCap, sharesOutstanding, totalDebt, totalCash — all already fetched from Yahoo Finance v3 and cached
-- `Dividend` table: ticker, exDate, payDate, amount, currency, source ("received" | "announced")
-- `DepotSnapshot` table: depotId, date, investedCapital, marketValue, currency — already exists for performance graph
-- `WatchlistEntry` + `Tag` + `WatchlistTag` tables: full watchlist with multi-tag already in schema
-- `DcfOverride` table: userId, ticker, growthRate1, growthRate2, discountRate, projectionYears, notes — already in schema
-
-This means the data layer decisions are made. Feature research focuses on expected UX behavior and correct feature boundaries.
+> **Scope note:** This file covers v2.0 features only. All v1.0 and v1.1 features are already shipped.
+> The codebase (`src/components/`, `prisma/schema.prisma`, `src/app/`) is used as ground truth
+> for what exists. Research focuses on expected UX behavior, correct feature boundaries, and
+> implementation complexity for the NEW features only.
 
 ---
 
-## Feature Landscape
+## What Is Already Built (Do Not Rebuild)
 
-### Table Stakes (Users Expect These)
+From codebase inspection as of 2026-02-27:
 
-Features that, if missing, make the product feel broken or amateur to a value investor.
-
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| KPIs displayed per holding row | Value investors treat P/E, P/B, Div Yield as essential context alongside price and P&L. A holding without KPIs feels like a spreadsheet from 2005. | LOW | Data already in `FundamentalsCache`. Display-only addition to holdings table. |
-| N/A graceful handling on KPIs | Many holdings (loss-making companies, ETFs, foreign small-caps) will have null KPIs. "N/A" is expected; a blank or error is not. | LOW | Already noted in requirements. Null-guard at render layer only. |
-| Watchlist with current price | A watchlist without live price is useless. Users expect to see price and movement at a glance. | LOW | Price from `PriceCache`. Already fetched for holdings — same mechanism. |
-| Watchlist tags visible and filterable | Tags are inert if you cannot filter by them. Filtering by tag is the primary use case for tags. | LOW | Schema supports it. UI must expose tag-based filter. |
-| Dividend calendar showing upcoming dividends | Dividend investors expect to see "when do I get paid next?" alongside their holdings. Any decent tracker provides this. | MEDIUM | Requires `calendarEvents` module from Yahoo Finance v3 (exDate, payDate). `Dividend` table already has exDate/payDate. |
-| Performance graph: two-line area chart | Invested capital vs. market value over time is the canonical portfolio performance visualization. Any serious tracker shows it. | HIGH | `DepotSnapshot` table already exists. Data collection is the hard part. |
-| DCF intrinsic value displayed per stock | Value investors specifically look for intrinsic value vs. current price. A "value investing" app without DCF is missing its core differentiator. | HIGH | `DcfOverride` table exists. Need computation engine and UI. |
-| Margin of safety displayed prominently | After DCF, the next thing a value investor wants to see is margin of safety (how far below intrinsic value is the current price). Must be prominent, color-coded. | LOW | Derived calculation once intrinsic value exists. |
-
-### Differentiators (Competitive Advantage)
-
-Features that go beyond generic trackers and reinforce the value investing identity.
-
-| Feature | Value Proposition | Complexity | Notes |
-|---------|-------------------|------------|-------|
-| DCF with user-adjustable assumptions, saved per user/ticker | Most tools either show a static DCF or require the user to export to Excel. Saving per-user overrides means "I set my growth rate for AAPL to 8%, it stays 8% next time I open it" — genuine personal research tool. | HIGH | `DcfOverride` schema already includes growthRate1, growthRate2, discountRate, projectionYears. Two-stage growth is a differentiator over single-rate DCFs. |
-| KPIs inline in watchlist (not just price) | Most free watchlists show price and % change. Showing P/E, P/B, Div Yield, EV/EBITDA inline is unusual and directly serves value investors doing quick scans. | LOW | Same `FundamentalsCache` data. Column visibility toggle optional but adds friction — show by default. |
-| Dividend calendar integrated with current holdings | Showing "you hold 50 shares of BASF; expected payout: €45 on 2026-04-30" requires cross-referencing holdings with API dividend data. This is rare in free trackers. | MEDIUM | Estimated payout = shares held at ex-date × dividend per share. Holdings are already computed. |
-| DCF sensitivity table | A 3×3 grid showing intrinsic value at ±1% growth and ±1% discount rate. Turns the single DCF number into a range, which is more honest and more useful. Standard in professional finance but absent from most retail tools. | MEDIUM | Can be deferred to v1.1.x but high value once base DCF works. |
-| Performance graph with snapshot-based history | Building on daily snapshots (already in schema) means the graph is accurate even if the user adds transactions retroactively. Most trackers use live reconstruction which breaks for past transactions. | HIGH | `DepotSnapshot` data must be written when transactions are added. Snapshot backfill logic on first use. |
-
-### Anti-Features (Commonly Requested, Often Problematic)
-
-| Feature | Why Requested | Why Problematic | Alternative |
-|---------|---------------|-----------------|-------------|
-| Real-time price in KPIs | "I want to see KPIs recalculate with live price" | P/E, P/B, EV/EBITDA ratios from Yahoo Finance already incorporate the current price on each fundamentals refresh. Recalculating in real-time adds complexity with no value for a daily-cadence value investor. | TTL-cached fundamentals refresh on page load. Manual refresh button if staleness is a concern. |
-| Historical KPI charts (P/E over time) | "How has P/E changed over 5 years?" | Requires storing daily fundamentals history — expensive in data, complex to fetch, and not in Yahoo Finance free data. | Show current KPIs. Historical KPI charts are v2+ or never. |
-| Automated dividend detection from broker | "Auto-record dividends when paid" | Requires broker integration which is out of scope. Yahoo Finance dividend data is calendar-based (announced), not account-based (received). | Manual dividend recording with auto-suggested amount from API dividend data is the right boundary. |
-| Multiple DCF models per stock (bull/bear/base case) | "I want a bull case and bear case" | Three models per ticker × multiple tickers = UI complexity explosion. Most users only use one model. | The two-stage growth rate (`growthRate1` / `growthRate2`) in `DcfOverride` already encodes a growth deceleration scenario. That is sufficient. |
-| Benchmark comparison in performance graph | "Compare my depot vs. S&P 500" | Requires a separate benchmark price history dataset and adds normalization complexity (invested-at-different-times comparison requires TWR). Out of scope per PROJECT.md. | Invested capital vs. market value graph already answers "is my money growing?" adequately. |
-| Push notifications for dividend dates | "Notify me before ex-dividend date" | Self-hosted server + small user group + no mobile app = notification infrastructure has no delivery mechanism. | Calendar view in the app is sufficient. Users check their tracker when they want to. |
-| Peer comparison (your P/E vs. industry average) | "Is my stock's P/E high or low for its sector?" | Requires industry average data that is not available in Yahoo Finance free tier without additional aggregation work. | Show absolute KPI values. Users know their own benchmarks. Industry averages in v2+. |
+- Dashboard page exists at `/dashboard` — shows depot cards, no aggregate KPIs yet
+- Mobile bottom nav (`MobileBottomNav`) + hamburger slide-in sheet both exist simultaneously
+- `AddTransactionDialog` — single-row modal form, one transaction at a time, no repeat mode
+- `TransactionHistory` — read-only table, no edit/delete affordance
+- DCF calculator fully built at `/dcf/[ticker]` with auto-populate + save, dual-column results
+- Holdings table with all 5 KPIs (P/E, P/B, D/E, EV/EBITDA, Div Yield) per row
+- Watchlist with multi-tag filtering, inline KPIs, `notes` field
+- `Dividend` table has `currency` field — multi-currency is schema-ready but untested in UI
+- `PriceCache` stores historical daily prices (OHLCV) per ticker — sparkline data exists
+- No sparklines rendered anywhere in the UI currently
+- No CSV import/export anywhere in the app
 
 ---
 
-## Feature Detail: KPIs Per Holding
+## Table Stakes
+
+Features users expect in a portfolio tracker at this stage. Missing any of these makes v2.0 feel
+like an incomplete daily-driver.
+
+| Feature | Why Expected | Complexity | Depends On |
+|---------|--------------|------------|------------|
+| Portfolio dashboard with aggregate totals | Any tracker past MVP shows total value and P&L across all depots on one screen. Without it, users must open each depot individually to understand their overall position. | MEDIUM | Requires iterating all depots + summing holdings with current prices |
+| Allocation chart (per depot or per ticker) | Donut or bar chart showing concentration by position. Standard in every tracker from Yahoo Finance to Robinhood. | LOW | Holdings data already computed |
+| Edit / delete a transaction | Users make data entry mistakes. A tracker with no edit button forces users to delete and re-enter. Expected since v1.0 — now overdue. | LOW | Existing transaction API; need PATCH/DELETE endpoints + inline edit UI |
+| Navigation reduced to one mechanism (no double nav) | Both bottom tab bar and hamburger drawer exist simultaneously on mobile — this is redundant and wastes 64px of vertical space. Users expect one consistent navigation pattern. | LOW | Remove `MobileBottomNav`, keep hamburger only |
+| DCF sensitivity table | Deferred from v1.1 as P2. Now it is expected since DCF calculator is live. Standard finance tool — shows intrinsic value range across growth/discount rate matrix. | LOW | DCF calculator already built; computation is a nested loop |
+| Watchlist "In Depot" indicator | Users maintain a watchlist of stocks they are researching. They expect to see at a glance which ones they already own. Without this, watchlist and holdings feel disconnected. | LOW | Holdings derived from transactions; join watchlist entries with holdings |
+| Transaction editing (inline or via dialog) | Correction flow: user sees wrong price → clicks row → edits inline or in dialog → saves. | LOW | Needs PATCH /api/depots/[id]/transactions/[txId] |
+| Quick-add / repeat mode on transaction form | After recording several dividends or a series of buys, re-opening a dialog with the last values pre-filled saves time. Pattern common in expense trackers. | LOW | State management only; no API changes |
+
+---
+
+## Differentiators
+
+Features that go beyond generic trackers and strengthen the value-investing identity of this app.
+
+| Feature | Value Proposition | Complexity | Depends On |
+|---------|-------------------|------------|------------|
+| Sparklines in holdings and watchlist rows | A 7-day or 30-day price sparkline next to each ticker gives immediate trend context without leaving the table. Most free trackers show only a % change number. Sparklines communicate directionality, volatility, and recency at a glance. | MEDIUM | `PriceCache` already stores daily prices per ticker — data exists, just not rendered |
+| Sparklines on dashboard depot cards | Small area chart on each depot card showing the last 30 days of market value. Turns a static card into a live signal. Rare in free tools. | MEDIUM | `DepotSnapshot` already stores daily depot value — data exists |
+| Multi-row / spreadsheet-style transaction entry | Users importing months of historical data cannot use a one-at-a-time dialog. A multi-row form (add row, fill, add another) matches how users think when batch-entering data. | MEDIUM | No API change needed; UI adds dynamic row management |
+| CSV import with field mapping | Users with existing data in a broker export, a spreadsheet, or another tracker want to import without manual entry. CSV import with a field-mapping step (not a rigid fixed format) is far more useful than a fixed schema. | HIGH | New API endpoint; parsing, validation, preview UI |
+| CSV export | Export all transactions for a depot as CSV. Used for backup, tax reporting, migration. Simpler than import but users value data portability. | LOW | Read-only — serialise transactions to CSV in an API response |
+| Multi-currency dividend support | Users with international holdings receive dividends in different currencies (EUR, USD, GBP, CHF). The schema already has `Dividend.currency` and `Transaction.currency`. The dividend UI should display the native currency per payment rather than forcing a single currency. | LOW | Schema ready. UI needs to show currency per dividend row; no FX conversion needed |
+| DCF sensitivity table on the calculator page | A 5×5 or 3×5 matrix: rows = discount rate ±2 steps, columns = terminal growth rate ±2 steps, cells = intrinsic value per share. Computed client-side in microseconds. Turns the single DCF number into an honest range. Standard in professional finance software, absent from all free retail tools. | LOW | `computeDcf` already exists; sensitivity table is a nested loop over the existing engine |
+
+---
+
+## Anti-Features
+
+Features commonly requested in the portfolio tracker space that this app should explicitly not build.
+
+| Anti-Feature | Why Avoid | What to Do Instead |
+|--------------|-----------|-------------------|
+| FX conversion of dividends to depot currency | Converting foreign dividends to depot base currency requires reliable live FX rates, introduces rounding, and creates audit confusion for tax purposes. Complicates the dividend calendar with rate ambiguity. | Display dividend in its native currency. User's broker handles FX conversion; they know the rate. |
+| Full column mapping wizard for CSV import (like Portfolio Performance) | A drag-and-drop column mapper with save-template support is a feature unto itself. Overkill for a small private tool with 2–5 active users who can follow a documented format. | Document a fixed CSV column format. Provide a sample file. Accept that format only. |
+| Inline inline P&L on transaction history rows | Showing unrealized gain per transaction row requires cost basis allocation across multiple buys — complex accounting (FIFO vs WACB) that conflicts with the existing WACB engine. | Show P&L at the holding level, not the transaction level. Current design is correct. |
+| Broker OAuth / API integration for automatic imports | Requires broker-specific OAuth flows and API keys. Out of scope, security surface, and maintenance burden. | CSV import covers the bulk-load use case. |
+| Real-time price refresh in dashboard | Self-refreshing price tiles with WebSocket or polling for a daily-cadence value investor. Adds complexity, burns Yahoo Finance quota, adds UI jitter. | TTL-cached prices (24h) are correct for value investors. Add a manual refresh button if staleness is a concern. |
+| Treemap / bubble chart portfolio visualization | Visually impressive but hard to read in dark mode, adds charting complexity, and provides less actionable information than a sorted bar chart for position sizes. | Allocation donut or horizontal bar chart. Clean, simple, readable. |
+| Historical P&L by position over time | Requires storing daily holdings snapshots per ticker, not just depot-level snapshots. Significant data volume for a SQLite self-hosted app. | Depot-level performance graph already covers "is my money growing?" |
+
+---
+
+## Feature Detail: Portfolio Dashboard
 
 ### Expected Behavior
 
-Value investors scan holdings for overvaluation/undervaluation signals. The expected UX:
+The dashboard is the "morning check" screen. A user opening the app expects to see their current
+financial position in under 3 seconds without navigating anywhere.
 
-1. KPIs appear as additional columns in the holdings table (or in an expandable row/side panel).
-2. Each KPI shows a numeric value or "N/A" — never blank, never an error state.
-3. Tooltips on KPI column headers explain the metric ("P/E — Price divided by trailing 12-month earnings per share. Lower = cheaper relative to earnings.").
-4. No color coding on KPI values themselves — KPI interpretation is context-dependent (a low P/E in one sector is normal in another). Color coding invites false signals.
-5. Values are from the `FundamentalsCache` — same TTL and refresh cadence as prices.
+**Required cards / sections:**
 
-### What Columns to Show Where
+1. **Total Portfolio Value** — sum of market value across all depots the user owns or has access to.
+   Display in depot currency (if mixed, show each currency separately — do not convert).
+2. **Total P&L** — total market value minus total invested capital. Show both absolute (€ amount)
+   and percentage. Color-code: green if positive, red if negative.
+3. **Allocation chart** — donut or sorted horizontal bar chart showing % of portfolio value per
+   depot (not per stock — stock-level allocation is too detailed for this view).
+4. **Depot cards with aggregate KPIs** — each depot card shows total value, P&L %, and a small
+   sparkline of the last 30 days.
+5. **Quick links** — "Add Transaction" shortcut and links to each depot.
 
-| Location | KPIs Visible | Rationale |
-|----------|--------------|-----------|
-| Holdings table (depot page) | P/E, Div Yield | Most important for at-a-glance hold decisions. Space is limited. |
-| Holding detail / expand | P/E, P/B, Div Yield, D/E, EV/EBITDA | Full set when user wants detail. |
-| Watchlist | P/E, P/B, Div Yield, EV/EBITDA | Watch candidates are evaluated across all metrics. |
-| DCF calculator page | All KPIs + DCF inputs | Research mode: full picture. |
+**What to avoid on the dashboard:**
+- Do not show individual stock rows — that belongs on the depot page.
+- Do not try to compute cross-depot allocation by ticker — too complex and too slow.
+- Do not show KPIs (P/E, P/B) at the dashboard level — those are per-holding metrics, not
+  portfolio-level metrics.
 
-### Implementation Notes
+### Aggregate Value Calculation
 
-- All data already in `FundamentalsCache`. Zero new API calls needed.
-- Column display: consider defaulting to P/E and Div Yield in the holdings table with an "expand" affordance.
-- Missing data: `null` in DB → display "N/A". Do not attempt to calculate from other fields.
-- Format: P/E as `14.2×`, P/B as `1.8×`, EV/EBITDA as `12.5×`, D/E as `0.43`, Div Yield as `3.2%`.
+```
+For each depot the user can see:
+  for each holding in depot:
+    holding_market_value = quantity × currentPrice (from PriceCache)
+  depot_market_value = sum(holding_market_value) + cash_balance
+  depot_invested_capital = sum(buy transactions) - sum(sell proceeds) + net cash flows
 
-**Confidence:** HIGH — data exists, display is straightforward.
+Total portfolio market value = sum(depot_market_value)
+Total portfolio invested capital = sum(depot_invested_capital)
+Total P&L = total_market_value - total_invested_capital
+```
+
+Multi-currency note: If depots have different currencies, display each currency group separately.
+Do not perform FX conversion on the dashboard — there is no reliable FX source in the stack.
+
+### Complexity Notes
+
+- The per-depot holdings + P&L computation already exists in the depot page server component.
+  The dashboard needs to call the same logic across all accessible depots.
+- Caching concern: loading 5 depots × 20 holdings each = 100 price cache reads. All are SWR-style
+  non-blocking reads, so page load is fast. But the KPI computation may need a shared utility.
+- A loading skeleton for each depot card is essential — do not block the dashboard on slow
+  cache misses.
+
+**Confidence:** HIGH for feature scope. MEDIUM for multi-currency aggregation (no FX, show
+separately is the right call but requires clear UI for mixed-currency portfolios).
 
 ---
 
-## Feature Detail: DCF Calculator
+## Feature Detail: Sparklines
 
 ### Expected Behavior
 
-The canonical flow for a value investor opening the DCF calculator:
+A sparkline is a miniature line chart (60–120px wide, 24–32px tall) showing price trend over a
+short lookback period. No axes, no labels, no tooltip required in the row context (tooltip is
+nice-to-have). The goal is instant directionality at a glance.
 
-1. Navigate to a stock (from watchlist or holdings).
-2. See auto-populated DCF inputs pulled from `FundamentalsCache`.
-3. Review the calculated intrinsic value per share.
-4. See margin of safety prominently (green if price < intrinsic value, red if above).
-5. Adjust assumptions (growth rate, discount rate) and see intrinsic value update live.
-6. Save overrides — next time they open the calculator for that ticker, their saved values are pre-filled.
-7. Reset button returns to API-derived defaults.
+**Where sparklines appear:**
 
-### DCF Formula (Two-Stage)
+| Location | Data | Lookback | Chart Type |
+|----------|------|----------|------------|
+| Holdings table row (per ticker) | Daily close from `PriceCache` | 30 days | Area or line, color-coded by trend |
+| Watchlist table row (per ticker) | Daily close from `PriceCache` | 30 days | Area or line, color-coded by trend |
+| Dashboard depot card | Daily `marketValue` from `DepotSnapshot` | 30 days | Area line, depot-level trend |
 
-The `DcfOverride` schema already encodes the two-stage model with `growthRate1`, `growthRate2`, `discountRate`, `projectionYears`. The standard formula:
+**Color convention:**
+- If last price > first price in the window: green area fill
+- If last price < first price in the window: red area fill
+- If no data (< 3 data points): show dashes "—" not an empty chart
 
+**Implementation approach (Recharts):**
+The project already uses Recharts for the performance chart. Recharts can render a sparkline by
+creating a `<LineChart>` or `<AreaChart>` with all axes hidden, no margins, fixed width/height,
+and `isAnimationActive={false}`. No additional library needed.
+
+```tsx
+// Minimal Recharts sparkline
+<AreaChart width={80} height={28} data={points}>
+  <Area dataKey="close" dot={false} isAnimationActive={false} stroke={color} fill={fill} />
+</AreaChart>
 ```
-Stage 1 (years 1 to projectionYears, at growthRate1):
-  FCF_n = FCF_0 × (1 + growthRate1)^n
 
-Stage 2 (terminal value at growthRate2, typically 2-3%):
-  TV = FCF_projectionYears × (1 + growthRate2) / (discountRate - growthRate2)
+**Data availability:**
+`PriceCache` stores `(ticker, date, close, currency)`. The last 30 entries per ticker are
+sufficient for a sparkline. Data exists for any ticker that has been viewed since v1.0.
+New tickers added for the first time will have only today's price — show dashes until
+enough history accumulates.
 
-Enterprise Value = SUM[FCF_n / (1 + discountRate)^n] + TV / (1 + discountRate)^projectionYears
-Equity Value = Enterprise Value - Net Debt
-  where Net Debt = totalDebt - totalCash
-Intrinsic Value per share = Equity Value / sharesOutstanding
-Margin of Safety = (Intrinsic Value - Current Price) / Intrinsic Value × 100%
-```
+**Performance concern:**
+Fetching 30 price rows per holding × 20 holdings = 600 DB reads per page load. This must be
+batched (one query per table with `WHERE ticker IN (...)` and `ORDER BY date DESC LIMIT 30`),
+not N individual queries.
 
-### Auto-Populated Inputs from FundamentalsCache
-
-| Input | Source Field | Default If Missing |
-|-------|-------------|-------------------|
-| Free Cash Flow (TTM) | `freeCashFlow` | Cannot default — show "unavailable" |
-| Net Debt | `totalDebt` - `totalCash` | 0 if both null |
-| Shares Outstanding | `sharesOutstanding` | Cannot default — show "unavailable" |
-| Growth Rate Stage 1 | No direct API source — use fixed default | 8% |
-| Growth Rate Stage 2 (terminal) | No direct API source — use fixed default | 2.5% |
-| Discount Rate | No direct API source — use fixed default | 10% |
-| Projection Years | No direct API source — use fixed default | 10 |
-
-### Edge Cases That Must Be Handled
-
-| Case | Expected Behavior |
-|------|------------------|
-| Negative FCF | Show warning: "DCF unreliable — company has negative free cash flow". Still allow calculation but flag it. |
-| Missing FCF or sharesOutstanding | Show "Data unavailable — DCF cannot be calculated". Partial data → no intrinsic value number. |
-| discountRate <= growthRate2 | Terminal value formula breaks (division by near-zero). Validate and prevent: "Terminal growth rate must be less than discount rate." |
-| Negative equity value | Show "Negative equity value — intrinsic value model produces no result". Common for highly leveraged companies. |
-| No saved overrides | Use API-derived values with fixed defaults. Do not show a "no data" state — always show a starting calculation. |
-
-### UX Specifics
-
-- Inputs are number fields with increment/decrement controls — not sliders (sliders are imprecise for percentage inputs).
-- Growth rates and discount rate shown as percentages (e.g., 8.0%).
-- Live recalculation on input change (no "Calculate" button needed — use client-side state).
-- "Save assumptions" is explicit (button) not automatic — avoids accidental save on exploration.
-- Intrinsic value displayed in same currency as current price.
-- Sensitivity table (optional P2): 3×3 grid showing intrinsic value at growthRate1 ± 2%, discountRate ± 1%.
-
-**Confidence:** HIGH for formula, HIGH for UX patterns. MEDIUM for API data availability on non-US stocks (FCF and sharesOutstanding can be null for some international listings).
+**Confidence:** HIGH — data exists, Recharts already in stack, implementation is standard.
 
 ---
 
-## Feature Detail: Performance Graph
+## Feature Detail: Navigation Cleanup
+
+### Current State (Problem)
+
+On mobile, the app currently has **two** navigation mechanisms simultaneously:
+
+1. **Bottom tab bar** (`MobileBottomNav`) — fixed 64px bar with 5 icons + labels
+2. **Hamburger + slide-in sheet** (`AppShell`) — hamburger icon in the top bar opens a full
+   left-side menu
+
+The bottom tab bar duplicates the hamburger menu entirely. It wastes 64px of vertical space on
+mobile (significant on a 667px-height phone), creates UI inconsistency (two nav surfaces), and
+makes the active-state highlight appear in two places at once.
+
+### Expected Behavior After Cleanup
+
+1. Remove `MobileBottomNav` entirely (delete the component + its reference in `AppShell`).
+2. Remove the `pb-16 md:pb-0` padding on the main content area that compensates for the bottom nav.
+3. Keep the hamburger icon in the top bar and the slide-in Sheet — this is the canonical mobile
+   navigation pattern for apps with 5+ nav items.
+4. Ensure hamburger closes after navigation (already implemented in `AppShell`).
+
+**Reduce navigation clicks — what this means:**
+The current flow to get from the dashboard to a specific depot's DCF calculator is:
+Dashboard → Depots list → Depot page → (click ticker) → DCF page = 3 clicks.
+
+The "reduce clicks" requirement from PROJECT.md likely means:
+- Each holding row in the holdings table should have a direct link to `/dcf/[ticker]`
+- Each watchlist row should link to `/dcf/[ticker]`
+- Dashboard depot cards should link directly to the depot page (already present via `DepotCard`)
+- Consider "recently viewed" or a quick-jump search — but this is optional scope expansion
+
+**Confidence:** HIGH — the problem is clearly visible in the code. The fix is removal, not
+addition.
+
+---
+
+## Feature Detail: Bulk Transaction Entry
 
 ### Expected Behavior
 
-Two-series area or line chart:
+Two sub-features, both address the same problem (slow one-at-a-time form):
 
-1. **Invested Capital** — cumulative net capital deployed into the depot over time (BUY cost + fees, minus SELL proceeds). Changes only on transaction dates.
-2. **Market Value** — total value of holdings at each point in time (holdings × price per day).
+**Sub-feature 1: Multi-row form**
 
-The visual gap between lines tells the story: above = gain, below = loss.
+A spreadsheet-like table where each row is a transaction in progress:
+- One header row with column names
+- Each data row: Type | Ticker | Date | Quantity | Price | Fees | Currency
+- "Add row" button appends a new empty row
+- Each row validates independently
+- "Save all" submits all valid rows in a single request (or sequential requests)
+- Delete icon per row to remove it before saving
+- Mobile: horizontal scroll on the table is acceptable; this is a data-entry feature not a
+  display feature and is used primarily on desktop
 
-### Data Source: DepotSnapshot
+**Why this pattern (not a wizard or multiple dialogs):**
+Value investors recording a month of historical buy transactions want to see all rows at once to
+check for errors before submitting. The spreadsheet metaphor is exactly what they expect.
 
-The `DepotSnapshot` table already stores (depotId, date, investedCapital, marketValue, currency). This is the right architecture — the graph reads from pre-computed snapshots rather than reconstructing from live data.
+**Sub-feature 2: Quick-add repeat mode**
 
-**Critical implication:** Snapshots must be written whenever the depot's state changes:
-- On every new transaction (write snapshot for today)
-- Via nightly job (write snapshot for today with current prices)
-- On first view (backfill from transaction history if no snapshots exist yet)
+A toggle on the existing `AddTransactionDialog`:
+- When "Repeat mode" is on: after a successful submission, the dialog stays open and pre-fills
+  the same Type, Date, and Currency (the fields that stay the same between repeat entries)
+- Ticker, Quantity, Price, Fees reset to empty
+- "Done" button closes the dialog
 
-### UX Specifics
+**Why this is distinct from multi-row:**
+Repeat mode is for real-time entry (recording today's buys one at a time but quickly).
+Multi-row is for historical batch entry. Both are useful; both are simple to implement.
 
-- Time range selector: 1M, 3M, 6M, 1Y, All — default to All.
-- Chart type: area chart with two filled series, the value series layered above the capital series.
-- Tooltip on hover: shows date, invested capital amount, market value amount, and gain/loss amount.
-- X-axis: dates. Y-axis: currency amount (depot currency).
-- If depot has only one transaction and no price history yet: show a message "Not enough history to display graph — check back tomorrow."
-- Weekend/holiday gaps: carry forward last known price (standard practice — do not interpolate).
-- Granularity: daily is ideal; weekly is acceptable for long histories (reduces chart density).
+**API note:**
+Neither feature requires a new bulk API endpoint. The existing `POST /api/depots/[id]/transactions`
+can be called sequentially from the client. A batch endpoint would be a nice optimization but is
+not required for v2.0.
 
-### Complexity Factors
-
-- Snapshot backfill on first view: must replay all transactions + fetch historical prices for each ticker from `PriceCache`. For a 2-year-old depot with 10 holdings, this could be 10 × ~500 daily price lookups. Must be done asynchronously or on a background job, not in the page render path.
-- `PriceCache` already stores per-ticker daily prices — the data exists if it has been fetched. The gap is that historical prices for past dates may not have been fetched at depot creation time.
-- Nightly snapshot job: should run after the nightly price refresh, so today's snapshot uses fresh prices.
-
-**Confidence:** HIGH for behavior expectations. MEDIUM for backfill complexity (depends on how much historical price data exists in `PriceCache`).
+**Confidence:** HIGH for scope definition. MEDIUM for multi-row UX on mobile (horizontal scroll
+table is acceptable but not ideal — may need column hiding on narrow viewports).
 
 ---
 
-## Feature Detail: Dividend Calendar
+## Feature Detail: CSV Import / Export
+
+### CSV Export (Simpler)
+
+**Expected behavior:**
+- Button on the depot transactions page: "Export CSV"
+- Downloads a `.csv` file named `[depot-name]-transactions-[date].csv`
+- One row per transaction, one header row
+- Columns: `date,type,ticker,quantity,price,fees,currency,notes`
+- Date format: `YYYY-MM-DD` (ISO 8601 — unambiguous, parseable everywhere)
+- Numeric fields: plain decimal numbers, no thousands separator, no currency symbol
+- Implementation: server-side API route returns `Content-Type: text/csv` with
+  `Content-Disposition: attachment; filename=...`
+
+**No schema changes needed** — all fields already in `Transaction`.
+
+### CSV Import (More Complex)
+
+**Expected behavior:**
+1. User clicks "Import CSV" on the depot transactions page
+2. File picker opens — accepts `.csv` files only
+3. File is parsed client-side (or sent to API for parsing)
+4. Preview step: show first 10 rows as a table with validation status per row
+5. Rows with errors highlighted — user sees what will fail before committing
+6. "Confirm import" submits all valid rows
+7. Invalid rows are skipped with a summary: "3 of 25 rows skipped — see errors below"
+
+**Fixed column format (not a mapper wizard):**
+```
+date,type,ticker,quantity,price,fees,currency,notes
+2024-01-15,BUY,AAPL,10,185.50,5.00,USD,
+2024-01-15,CASH_IN,,,,1000.00,EUR,Initial deposit
+2024-01-20,DIVIDEND,BASF.DE,,,,EUR,Q4 dividend
+```
+
+Rules:
+- `date`: required, YYYY-MM-DD
+- `type`: required, one of BUY/SELL/CASH_IN/CASH_OUT/DIVIDEND
+- `ticker`: required for BUY/SELL/DIVIDEND, empty for CASH_IN/CASH_OUT
+- `quantity`: required for BUY/SELL, empty otherwise
+- `price`: required for BUY/SELL, used as `amount` for CASH_IN/CASH_OUT/DIVIDEND
+- `fees`: optional, defaults to 0
+- `currency`: required, 3-letter ISO 4217 code
+- `notes`: optional
+
+**Error handling:**
+- Row-level: highlight invalid rows with specific error message per field
+- File-level: reject files larger than 1MB (spam/abuse guard for self-hosted)
+- Duplicate detection: warn if a transaction with the same date/type/ticker/quantity already
+  exists (not a hard block — user may have legitimate identical transactions)
+
+**Confidence:** HIGH for export (trivial). MEDIUM for import (validation logic + preview UI is
+30-40% of the complexity, not the actual persistence).
+
+---
+
+## Feature Detail: Transaction Editing
+
+### Current State
+
+`TransactionHistory` is a read-only table. There is no edit or delete affordance.
 
 ### Expected Behavior
 
-Two views:
+**Inline edit (preferred for simple corrections):**
+- Each transaction row has an action menu (three-dot or pencil icon)
+- Clicking opens an edit version of the same form fields used in `AddTransactionDialog`,
+  pre-filled with the current values
+- The form validates with the same rules
+- On save: `PATCH /api/depots/[id]/transactions/[txId]` — update the record
+- On cancel: no change
 
-**1. Upcoming Calendar View**
-- Shows dividends expected to be received based on current holdings
-- Each row: company name, ticker, ex-dividend date, pay date, dividend per share, estimated total payout (shares held × dividend per share)
-- Sorted by ex-dividend date ascending (soonest first)
-- Only shows dividends where ex-date is in the future (or within last 30 days — for "did I qualify?")
-- Source: `Dividend` table rows with `source = "announced"`, joined with current holdings
+**Delete:**
+- Delete button in the same action menu
+- Requires confirmation (browser `confirm()` or shadcn `AlertDialog`)
+- On confirm: `DELETE /api/depots/[id]/transactions/[txId]`
+- Re-derive holdings from transactions after delete (same mechanism as add)
 
-**2. Received Dividend History**
-- Shows dividends the user has manually recorded as received (DIVIDEND transactions)
-- Displays total dividend income per year/quarter
-- Source: DIVIDEND-type transactions already in `Transaction` table
+**Access control:**
+- Only depot owner or write-access shared user can edit/delete
+- Read-access shared users see the row but no edit affordance
 
-### Data Flow
+**Notes on `router.refresh()` pattern:**
+The existing codebase uses `router.refresh()` after mutations to re-fetch server component data.
+This pattern should be preserved for edit/delete — no separate state management needed.
 
-```
-Yahoo Finance calendarEvents module → exDate, payDate, amount
-    → stored in Dividend table (source = "announced")
-
-User adds DIVIDEND transaction → stored in Transaction table (existing)
-    → displayed in transaction history and as income in depot summary
-```
-
-### What Yahoo Finance v3 Provides
-
-The `calendarEvents` quoteSummary module provides:
-- `exDividendDate` — next ex-dividend date
-- `dividendDate` — next pay date
-
-The `summaryDetail` module provides:
-- `dividendYield` — trailing dividend yield
-- `dividendRate` — annual dividend rate (total per share per year)
-- `lastDividendValue` — most recent dividend per share
-
-**Gap:** Yahoo Finance provides only the *next* upcoming ex-dividend date, not a multi-period forward calendar. For a true calendar with 3-6 months of upcoming dividends, the app must extrapolate from frequency (quarterly/annual) — which is error-prone for companies that change their dividend schedule.
-
-**Recommended scope:** Show only confirmed upcoming ex-date from API (single next event per holding). Do not try to project a 6-month forward calendar — unreliable.
-
-### UX Specifics
-
-- Calendar can be a simple table (not a visual calendar widget) — table is more compact and scannable
-- Table columns: Ticker, Company, Ex-Date, Pay Date, Per Share, Est. Payout (your shares × per share), Status (upcoming / ex-date passed / paid)
-- "Est. Payout" requires knowing shares held at the time of ex-date — use current holdings as approximation (acceptable for near-term dates)
-- Currency: dividend currency from `Dividend.currency` — do not convert, display as-is
-- If a holding has no upcoming dividend data: omit from calendar (don't show a "no dividend" row — clutters the view)
-
-**Confidence:** HIGH for design. MEDIUM for data availability (international stocks often have incomplete or delayed dividend data in Yahoo Finance).
+**Confidence:** HIGH — the AddTransactionDialog already has the form logic. Edit is a copy of that
+form pre-filled with existing values. The main work is the PATCH/DELETE API endpoints.
 
 ---
 
-## Feature Detail: Watchlist with Multi-Tag
+## Feature Detail: Valuation Loading Bug Fix
+
+### Current Problem
+
+When a user adds a new stock (BUY transaction with a ticker not previously seen), the valuation
+(DCF intrinsic value, fundamentals) shows blank until page refresh. This is a cache population
+timing issue — the `FundamentalsCache` is populated asynchronously after the first API call,
+but the page renders before the cache write completes.
+
+### Root Cause (Hypothesis)
+
+The SWR-style cache pattern (`getCachedQuoteSWR`) triggers a background refresh if the cache
+is stale. The background fetch completes after the page has already rendered. On hard refresh,
+the cache is now populated so the data appears.
+
+### Expected Fix
+
+This is not a feature — it is a bug fix. The fix approach depends on whether:
+
+1. The fundamentals fetch is truly async and the page component does not wait for it — fix by
+   ensuring the page awaits fundamentals data for new tickers before rendering
+2. The route cache is serving a stale Next.js page cache — fix by ensuring `revalidatePath`
+   is called after a transaction is added for a new ticker
+
+**Confidence:** MEDIUM — root cause needs investigation when implementing. The fix is likely
+small (a `revalidatePath` call or a wait on the background fetch), but cannot be specified
+precisely without inspecting the actual data flow.
+
+---
+
+## Feature Detail: DCF Sensitivity Table
 
 ### Expected Behavior
 
-**Core watchlist view:**
-- List of tickers the user is monitoring (not necessarily held in any depot)
-- Each row: company name, ticker, current price, price change %, and key KPIs (P/E, Div Yield at minimum)
-- Tags shown as small badge chips on each row
-- Add to watchlist via ticker search (same Yahoo Finance search as the transaction search)
-- Remove from watchlist with confirmation
+On the DCF calculator page for a ticker (already at `/dcf/[ticker]`), below the existing
+dual-column inputs/results panel, add a new section: "Sensitivity Analysis".
 
-**Tag management:**
-- Tags are user-defined, free-form strings, scoped per user (not per watchlist entry globally)
-- One stock can have multiple tags
-- Tags are created inline when adding/editing a watchlist entry — no separate "manage tags" page needed
-- Existing tags suggested via autocomplete when editing (from `Tag` table for that user)
-- Tags appear as filter chips above the watchlist table — clicking a tag chip filters to entries with that tag
-- "All" chip deselects filter and shows full watchlist
+**Layout:**
+A grid table with:
+- Rows: Discount Rate, varying from `discountRate - 2%` to `discountRate + 2%` in 1% steps (5 rows)
+- Columns: Terminal Growth Rate, varying from `terminalGrowthRate - 1%` to `terminalGrowthRate + 1%` in 0.5% steps (5 columns)
+- Cells: Intrinsic Value per Share, computed by running `computeDcf` with varied parameters
 
-**Notes:**
-- Each watchlist entry can have a freeform notes field (schema supports it: `WatchlistEntry.notes`)
-- Notes shown in expanded row or tooltip — not in the main table (too much space)
+**Cell formatting:**
+- Show intrinsic value as a decimal number (e.g., `42.50`)
+- Conditional coloring:
+  - Green: cell value > current price (stock is undervalued at this assumption combo)
+  - Red: cell value < current price (stock is overvalued at this assumption combo)
+  - Neutral: no current price available
+- Bold: the cell corresponding to the user's current inputs (the "base case")
 
-### UX Specifics
+**Why terminal growth rate on columns, not stage 1 growth:**
+Terminal growth rate (the perpetuity rate) is the most impactful variable after discount rate
+in a two-stage DCF. Stage 1 growth is more stable. The sensitivity table should show the two
+most uncertain inputs.
 
-- Watchlist is global (not per-depot) — confirmed in PROJECT.md and schema
-- Stocks in the watchlist can overlap with depot holdings — show a small indicator ("In Depot X") for awareness but no coupling
-- Filter by multiple tags simultaneously: show entries that have ANY of the selected tags (OR logic is more useful than AND for this use case)
-- Sort by: default = date added (newest first), options = name, P/E, price change
+**Implementation:**
+- Pure client-side computation — call `computeDcf` in a nested loop (5 × 5 = 25 calls)
+- Each call is microseconds; total computation is imperceptible
+- No API calls, no DB writes
+- Update the table reactively when user changes inputs (same `useMemo` pattern as the main result)
 
-**Confidence:** HIGH — schema is already complete for this feature. UX patterns are standard.
+**Confidence:** HIGH — `computeDcf` already built. This is a display component over existing
+computation.
 
 ---
 
-## Feature Dependencies (v1.1 Specific)
+## Feature Detail: Watchlist "In Depot" Indicator
+
+### Expected Behavior
+
+Each row in the watchlist table shows a small badge or icon when the user already holds
+that ticker in any of their depots.
+
+**UI:**
+- A small badge (e.g., "Owned") or briefcase icon next to the ticker symbol
+- Tooltip on hover: "You hold X shares across Y depots" (optional detail)
+- Clicking the badge links to the depot page (optional — could also just be informational)
+
+**Data source:**
+The indicator requires knowing the user's current holdings across all depots. This is:
+```
+SELECT ticker FROM Transaction WHERE depotId IN (user's depots) AND type = 'BUY'
+EXCEPT
+SELECT ticker FROM Transaction WHERE depotId IN (user's depots) AND type = 'SELL' (with 0 remaining)
+```
+
+More practically: re-use the existing holdings computation, which already filters zero-quantity
+positions. Pass a `Set<string>` of owned tickers as a prop to the watchlist table.
+
+**Confidence:** HIGH — the data is already available from the existing holdings engine.
+The UI addition is a conditional badge render on each watchlist row.
+
+---
+
+## Feature Detail: Multi-Currency Dividends
+
+### Current State
+
+The `Dividend` table has a `currency` field. The `Transaction` table also has a `currency` field.
+The dividend calendar (`dividend-calendar-table.tsx`) currently exists but the rendering behavior
+for mixed currencies needs verification.
+
+### Expected Behavior
+
+**In the dividend calendar:**
+- Each row shows the dividend currency as received (`Dividend.currency`)
+- The "Est. Payout" column shows the amount in the native dividend currency
+- Do NOT convert to depot base currency (no FX source in the stack)
+- If a user holds BASF.DE (dividend in EUR) and AAPL (dividend in USD), both appear with their
+  respective currencies, not converted
+
+**In the transaction form (when recording a DIVIDEND):**
+- The `currency` field defaults to the ticker's stock currency (already set via `exchangeToCurrency`)
+- User can override — this is already possible in the current form
+
+**Schema note:**
+`Dividend.currency` is already in the schema. This may already work correctly — the issue
+is verifying the calendar table renders it and does not silently show a wrong currency.
+
+**Confidence:** HIGH for schema readiness. LOW for actual current UI behavior — needs inspection
+to confirm whether the currency is already displayed correctly or is being defaulted/ignored.
+
+---
+
+## Feature Dependencies (v2.0 Specific)
 
 ```
-[FundamentalsCache — already populated by v1.0]
-    └──required by──> [KPIs per holding] (display only)
-    └──required by──> [DCF auto-populate] (FCF, debt, shares)
-    └──required by──> [Watchlist KPI columns]
-    └──required by──> [Dividend calendar] (dividendRate, exDividendDate via calendarEvents)
+[PriceCache — daily OHLCV per ticker]
+  └──required by──> [Sparklines in holdings/watchlist rows]
+  (data exists for any ticker viewed since v1.0; new tickers show dashes initially)
 
-[Transaction Log — already built in v1.0]
-    └──required by──> [Performance graph snapshots] (investedCapital derivation)
-    └──required by──> [Dividend calendar] (current holdings for payout estimate)
+[DepotSnapshot — daily depot market value]
+  └──required by──> [Sparklines on depot dashboard cards]
+  (snapshots written on transaction add + nightly job — already live from v1.1)
 
-[DepotSnapshot — schema exists, population pending]
-    └──required by──> [Performance graph render]
-    (snapshots must be written before graph has data to display)
+[Holdings computation — existing engine]
+  └──required by──> [Dashboard aggregate totals]
+  └──required by──> [Watchlist "In Depot" indicator]
+  └──required by──> [Allocation chart]
+  (already runs per depot; dashboard calls it across all depots)
 
-[Yahoo Finance calendarEvents module — not yet fetched]
-    └──required by──> [Dividend calendar upcoming view]
-    (currently only financialData, defaultKeyStatistics, summaryDetail are fetched)
+[Transaction table — existing]
+  └──required by──> [CSV export] (read-only serialization)
+  └──required by──> [Transaction edit/delete] (PATCH/DELETE new endpoints)
+  └──required by──> [Bulk transaction entry] (same POST endpoint, called N times)
+  └──required by──> [CSV import] (same validation + POST endpoint)
 
-[PriceCache historical data]
-    └──required by──> [Performance graph snapshot backfill]
-    (historical prices needed for backfill if snapshots don't exist)
+[computeDcf — existing function]
+  └──required by──> [DCF sensitivity table]
+  (sensitivity table is a loop over computeDcf with varied parameters)
+
+[AddTransactionDialog — existing component]
+  └──required by──> [Quick-add repeat mode] (state addition to existing component)
+  └──required by──> [Transaction edit dialog] (copy with pre-filled values)
+
+[Navigation (AppShell + MobileBottomNav)]
+  └──affected by──> [Navigation cleanup] (remove MobileBottomNav, remove pb-16)
 ```
 
 ### Dependency Notes
 
-- **KPIs per holding** has no new dependencies — `FundamentalsCache` is already populated. Pure display work.
-- **Watchlist** has no new dependencies — schema is complete. Pure display work.
-- **Dividend calendar** requires adding `calendarEvents` to the Yahoo Finance quoteSummary fetch — this is a new API module not currently in the provider. Low risk, low complexity addition.
-- **DCF calculator** requires no new API data (all fields already in `FundamentalsCache`). Complexity is the computation engine and UI.
-- **Performance graph** has the deepest dependency chain: requires `DepotSnapshot` rows to exist, which requires either a snapshot-writing mechanism on transactions or a backfill job. This is the highest-complexity feature.
-- **Snapshot backfill** is a one-time operation per depot but requires historical prices from `PriceCache` — if a stock's historical prices are not cached, the backfill will have gaps.
+- **No new data sources required** for any v2.0 feature. All data exists in the stack.
+- **CSV import** is the only feature with a new API endpoint complexity (parsing, preview,
+  batch write). Everything else touches existing endpoints or is pure UI.
+- **Dashboard aggregate totals** must handle the case where a user has zero depots gracefully
+  (show empty state, not a computation error).
+- **Sparklines** depend on `PriceCache` having data for the ticker. For brand-new tickers,
+  sparklines will be absent initially — this is acceptable (show dashes or nothing).
+- **Multi-row entry** and **CSV import** are complementary, not alternatives. Multi-row is for
+  interactive entry; CSV is for file-based bulk load.
 
 ---
 
-## MVP Definition for v1.1
+## Build Sequencing for v2.0
 
-All five features are in scope. Sequencing by dependency depth:
+Ordered by dependency depth (independent features first):
 
-### Build First (No New Dependencies)
-- [ ] KPIs per holding — data already cached, pure display addition to holdings table
-- [ ] Watchlist with tag filtering — schema complete, pure UI work
-- [ ] DCF calculator — computation engine + UI, uses existing `FundamentalsCache`
+### Phase 1: Fixes and Zero-Dependency Additions (Low Risk)
 
-### Build Second (New API Module Needed)
-- [ ] Dividend calendar — add `calendarEvents` to Yahoo Finance fetch, then display
+These have no new data dependencies and change existing components minimally:
+- Remove mobile bottom nav (pure deletion)
+- Transaction edit / delete (new API endpoints + repurpose existing form)
+- Quick-add repeat mode (state change only in AddTransactionDialog)
+- Watchlist "In Depot" indicator (join existing holdings with watchlist, badge in UI)
+- Multi-currency dividend display verification/fix
+- Valuation loading bug fix
 
-### Build Last (Most Complex)
-- [ ] Performance graph — requires snapshot writing mechanism, potential backfill logic, chart component
+### Phase 2: Display Enhancements (New Components on Existing Data)
 
-### Defer to v1.1.x
-- DCF sensitivity table — high value but adds complexity; build after base DCF works and is validated
-- Multi-currency payout display in dividend calendar — show native currency for now
+These add new UI over data that already exists:
+- Sparklines in holdings table and watchlist table (PriceCache data already exists)
+- DCF sensitivity table (computeDcf already exists)
+
+### Phase 3: Dashboard (Aggregation)
+
+Combines holdings engine across multiple depots — higher computation surface but no new data:
+- Dashboard aggregate KPIs (total value, P&L, allocation chart)
+- Dashboard depot card sparklines (DepotSnapshot data + sparkline component from Phase 2)
+
+### Phase 4: Bulk Data Entry (Most Complex UX)
+
+These require the most new UI surface:
+- CSV export (simpler — build first)
+- Multi-row / spreadsheet transaction form
+- CSV import with preview and validation
 
 ---
 
 ## Feature Prioritization Matrix
 
-| Feature | User Value | Implementation Cost | Priority |
-|---------|------------|---------------------|----------|
-| KPIs per holding (display) | HIGH | LOW | P1 |
-| Watchlist (core view + tags + filter) | HIGH | LOW | P1 |
-| DCF calculator (auto-populate + save) | HIGH | HIGH | P1 |
-| Dividend calendar (upcoming) | MEDIUM | MEDIUM | P1 |
-| Performance graph | HIGH | HIGH | P1 |
-| DCF sensitivity table | MEDIUM | MEDIUM | P2 |
-| Watchlist "In Depot" indicator | LOW | LOW | P2 |
-| Dividend calendar multi-period projection | LOW | HIGH | P3 (never) |
-
----
-
-## Competitor Feature Analysis
-
-Observed patterns in comparable free/self-hosted tools (MEDIUM confidence — based on domain knowledge and search findings):
-
-| Feature | Yahoo Finance Portfolio | Portfolio Performance (open source) | DivTracker | Our Approach |
-|---------|------------------------|--------------------------------------|------------|--------------|
-| KPIs per holding | P/E, Div Yield (US focus) | Price/return focus, few fundamentals | Dividend metrics only | All 5 value investor KPIs per holding |
-| DCF calculator | None | None | None | Auto-populate + user override + save — key differentiator |
-| Performance graph | Simple % gain only | Invested capital vs. value (excellent) | Not applicable | Invested capital vs. market value from snapshots |
-| Dividend calendar | Basic (US stocks) | Yes, integrated with holdings | Core feature, excellent | Holdings-integrated upcoming calendar |
-| Watchlist | Yes, basic | Yes, via watchlists | N/A | Tags + KPIs inline — more useful for value investors |
-| Sensitivity analysis | None | None | None | DCF sensitivity table (P2) |
-| Self-hosted | No | Yes | No | Yes — full data ownership |
+| Feature | User Value | Cost | Phase | Priority |
+|---------|------------|------|-------|----------|
+| Remove bottom nav | HIGH (frees 64px mobile) | TRIVIAL | 1 | P0 |
+| Transaction edit / delete | HIGH (correctness) | LOW | 1 | P0 |
+| Watchlist "In Depot" indicator | MEDIUM | LOW | 1 | P1 |
+| Quick-add repeat mode | MEDIUM | LOW | 1 | P1 |
+| Multi-currency dividend display | MEDIUM | LOW | 1 | P1 |
+| Valuation loading bug fix | HIGH (correctness) | MEDIUM | 1 | P0 |
+| Sparklines in holdings/watchlist | HIGH (daily-driver UX) | MEDIUM | 2 | P1 |
+| DCF sensitivity table | HIGH (value investor tool) | LOW | 2 | P1 |
+| Dashboard aggregate totals | HIGH (daily-driver UX) | MEDIUM | 3 | P1 |
+| Allocation chart on dashboard | MEDIUM | LOW | 3 | P1 |
+| Dashboard sparklines on depot cards | MEDIUM | LOW | 3 | P2 |
+| CSV export | HIGH (data portability) | LOW | 4 | P1 |
+| Multi-row transaction entry | MEDIUM | MEDIUM | 4 | P2 |
+| CSV import | HIGH (onboarding) | HIGH | 4 | P2 |
 
 ---
 
 ## Sources
 
-- Yahoo Finance v3 `quoteSummary` modules verified: `financialData`, `defaultKeyStatistics`, `summaryDetail`, `calendarEvents` — from gadicc/yahoo-finance2 GitHub repository (MEDIUM-HIGH confidence, library actively maintained as of 2025-2026)
-- `FundamentalsCache` fields confirmed from `/src/lib/stock/yahoo-provider.ts` codebase inspection (HIGH confidence — ground truth)
-- `DcfOverride`, `WatchlistEntry`, `Tag`, `Dividend`, `DepotSnapshot` schemas confirmed from `prisma/schema.prisma` codebase inspection (HIGH confidence — ground truth)
-- DCF two-stage formula: standard finance textbook definition, stable (HIGH confidence)
-- Portfolio Performance open-source tool: performance chart pattern (invested capital vs. market value) — https://help.portfolio-performance.info/en/reference/view/reports/performance/performance-chart/ (MEDIUM confidence)
-- Dividend tracker UX patterns: DivTracker, getquin, DivvyDiary observations via web search (MEDIUM confidence)
-- GuruFocus DCF calculator UX reference: https://www.gurufocus.com/dcf-calculator (MEDIUM confidence)
-- Alpha Spread DCF calculator reference: https://www.alphaspread.com/dcf-value-calculator (MEDIUM confidence)
+- Codebase inspection (ground truth): `src/components/app-shell.tsx`, `src/components/mobile-nav.tsx`,
+  `src/components/add-transaction-dialog.tsx`, `src/components/dcf-calculator.tsx`,
+  `src/components/holdings-table.tsx`, `src/components/transaction-history.tsx`,
+  `src/app/(app)/dashboard/page.tsx`, `src/app/(app)/dcf/page.tsx`,
+  `prisma/schema.prisma` — HIGH confidence
+- Portfolio dashboard UX patterns: domain knowledge + WebSearch (2026) — MEDIUM confidence
+- Sparkline UX conventions: FusionCharts, PatternFly design guidelines — MEDIUM confidence
+- DCF sensitivity table standard: Wall Street Prep, Breaking Into Wall Street — HIGH confidence
+  (stable finance domain knowledge)
+- CSV import format conventions: Portfolio Performance manual, Pro Stock Tracker docs — MEDIUM confidence
+- Multi-currency dividend patterns: AllInvestView, Sharesight documentation — MEDIUM confidence
+- Recharts sparkline implementation: Recharts GitHub, DEV Community articles — MEDIUM confidence
 
 ---
 
-*Feature research for: Value Investor Portfolio Tracker — v1.1 Analytics*
-*Researched: 2026-02-25*
+*Feature research for: Value Investor Portfolio Tracker — v2.0 User Experience*
+*Researched: 2026-02-27*
