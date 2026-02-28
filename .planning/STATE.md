@@ -58,6 +58,7 @@ Recent decisions affecting current work:
 - Add database migration step to initial setup (database)
 - Delete dead code: src/components/watchlist-actions.tsx (superseded by Phase 9)
 - Add thousand separator for all numbers through the app (ui)
+- Dividends should count as return on investment — total return % and portfolio performance display (ui)
 
 ### Blockers/Concerns
 
