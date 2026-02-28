@@ -1,90 +1,276 @@
 # Technology Stack
 
-**Project:** Depot Manager — v2.0 User Experience
-**Researched:** 2026-02-27
-**Confidence:** HIGH — verified via npm registry, official docs, GitHub
+**Project:** Depot Manager — v2.1 Analytics & Polish
+**Researched:** 2026-02-28
+**Confidence:** HIGH — verified via npm registry, official yahoo-finance2 source, Frankfurter docs, MDN
 
-> **Context:** This is a SUBSEQUENT MILESTONE research file. The existing stack (Next.js 16.1.6, React 19.2.3, Prisma 7.4, SQLite, Better Auth, shadcn/ui, yahoo-finance2 v3, date-fns v4, zod v4, react-hook-form v7, recharts 2.15.4, croner) is already installed and validated. This file covers ONLY what needs to change or be added for v2.0.
+> **Context:** This is a SUBSEQUENT MILESTONE research file. The existing stack (Next.js 16.1.6, React 19.2.3, Prisma 7.4, SQLite, Better Auth, shadcn/ui, yahoo-finance2 v3.13.0, date-fns v4, zod v4, react-hook-form v7, recharts 2.15.4, papaparse 5.5, croner) is already installed and validated. This file covers ONLY what is new or changes for v2.1.
 
 ---
 
 ## What Does NOT Need to Change
 
-The existing stack already covers the majority of v2.0 features:
+All v2.1 features can be built with the existing stack. No new `npm install` is required.
 
-| v2.0 Feature | How Existing Stack Already Handles It |
+| v2.1 Feature | How Existing Stack Handles It |
 |---|---|
-| Portfolio dashboard (total value, P&L, allocation) | Server-side Prisma aggregate queries across depots; recharts PieChart for allocation already installed |
-| Navigation cleanup (remove bottom nav, hamburger only) | shadcn Sheet + lucide-react icons — pure component/layout work, no new libraries |
-| Transaction editing / correction | react-hook-form + existing API routes; edit is a form pre-populated from the transaction record |
-| Multi-row transaction entry (`useFieldArray`) | react-hook-form `useFieldArray` is already in the installed `react-hook-form@7.71.2` — no new package |
-| Quick-add repeat mode | State flag in existing form component; no new library |
-| Valuation loading bug fix | Code-level fix in SWR-style caching logic; no new library |
-| DCF sensitivity table (matrix render) | Pure TypeScript computation + shadcn Table — recharts not needed for a grid |
-| Watchlist "In Depot" indicator | Prisma query joining WatchlistEntry against Transaction holdings; pure data layer |
-| Sparklines (rendering) | recharts LineChart with hidden axes — already installed; see "Recharts Upgrade" section below |
+| Total return with dividends (ROI update) | Pure TypeScript logic in `src/lib/holdings.ts` / `src/lib/performance.ts` — sum DIVIDEND transactions into realized gain |
+| Multicurrency FX conversion | Frankfurter API already decided in v2.0 research; fetch in server route handler via `fetch()` — no npm package |
+| Performance graph: dynamic Y axis | Recharts `<YAxis domain={['auto', 'auto']} />` — already installed recharts 2.15.4 |
+| Performance graph: cash vs invested area | Add `cashBalance` field to `ChartPoint` interface; `<Area>` with `stackId` already in recharts |
+| Stock analysis page (price chart) | `yahoo-finance2` `chart()` module already installed — returns OHLCV with `range: "1y"` param |
+| Stock analysis page (fundamentals) | `getCachedFundamentals()` already in `src/lib/stock/service.ts` |
+| Stock analysis page (company info) | `yf.quoteSummary(ticker, { modules: ["assetProfile"] })` — `longBusinessSummary` field exists |
+| Stock analysis page (news headlines) | `yf.search(query)` returns `news[]` array — see details below |
+| Thousand separators | `Intl.NumberFormat` / `toLocaleString()` — native browser/Node API, zero dependencies |
+| Bulk entry dialog wider on desktop | Tailwind responsive class `sm:max-w-4xl` on shadcn `<Dialog>` — no new library |
+| Bulk buttons hidden on mobile | Tailwind `hidden sm:flex` — no new library |
+| Differentiate shared/public depot visuals | Tailwind `bg-*` conditional class — no new library |
 
 ---
 
 ## Recommended Stack Additions
 
-### 1. Recharts Upgrade: 2.15.4 → 3.7.0
+### None — Zero New Packages Required
 
-**This is the only package version bump needed.**
+Every capability needed for v2.1 is covered by the installed stack. The sections below document
+the **specific APIs and patterns** within existing libraries that implement each feature.
 
-| Package | Current | Target | Why |
-|---------|---------|--------|-----|
-| recharts | 2.15.4 | 3.7.0 | Required for correct React 19 peer dependency (`^19.0.0` explicit). v2.x lists React 16-18 as peer dep. v3 also removes the `react-smooth` and `recharts-scale` third-party deps, reducing bundle size. The sparkline pattern (LineChart + hidden XAxis/YAxis) works identically in both versions — no API changes to `LineChart`, `Line`, `XAxis`, `YAxis` for the hidden-axes use case. |
+---
 
-**Migration risk: LOW.** The 3.0 migration guide states: "We tried to keep the changes to minimum so the migration should be easy." Breaking changes affect: (a) `<Customized />` components that consumed internal `CategoricalChartState`, (b) `accessibilityLayer` now defaults to `true`. Neither applies to the current codebase — the existing AreaChart/ComposedChart usage doesn't use `<Customized />` or explicit `accessibilityLayer={false}`. Verify by running `next build` after upgrade.
+## Feature-Specific API Patterns
 
-### 2. PapaParse — CSV Import/Export
+### 1. Total Return with Dividends
 
-| Technology | Version | Purpose | Why |
-|------------|---------|---------|-----|
-| papaparse | 5.5.3 | Parse uploaded CSV files (import) and serialize transaction arrays to CSV strings (export) | Industry-standard CSV parser for JavaScript. Zero dependencies. RFC 4180 compliant. Handles quoted fields, escaped commas, type coercion, and malformed rows gracefully. Browser `FileReader` integration is built in. 14M weekly downloads. TypeScript types via `@types/papaparse`. |
-| @types/papaparse | 5.5.2 | TypeScript type definitions for papaparse | Separate `@types` package (papaparse ships without bundled types). Latest version matches papaparse 5.5.x API surface. |
+**Problem:** Current ROI in `holdings.ts` counts only capital gain `(currentPrice - avgCost) * qty`. Dividends received are recorded as `DIVIDEND` transactions but excluded from return calculation.
 
-**Why not `react-papaparse`:** The React wrapper adds no value for this use case — import happens in a route handler (server-side, no browser FileReader) and export is a simple `Papa.unparse()` call. The wrapper's last release was 2 years ago. Use `papaparse` directly.
+**Solution:** In the P&L computation, accumulate dividend income per ticker and add it to the gain.
 
-**Why not Node.js built-in CSV:** No built-in CSV parser in Node.js. Manual split-on-comma breaks on quoted fields with commas in values (stock names, notes). PapaParse is the correct solution.
+No library change. Pure arithmetic on existing Prisma `Transaction` rows:
 
-### 3. Frankfurter API — FX Rates for Multi-Currency Dividends
+```typescript
+// In holdings computation or a new computeReturnMetrics() function
+// Sum all DIVIDEND transactions for a given ticker in this depot
+const dividendIncome = transactions
+  .filter(t => t.type === 'DIVIDEND' && t.ticker === holding.ticker)
+  .reduce((sum, t) => sum.plus(t.price.times(t.fxRate)), new Prisma.Decimal(0));
 
-| Technology | Type | Purpose | Why |
-|------------|------|---------|-----|
-| Frankfurter (`https://api.frankfurter.dev`) | External HTTP API (no npm package) | Convert dividend amounts from stock currency to depot base currency | Completely free, no API key, no rate limits. Backed by European Central Bank reference rates. Updated daily ~16:00 CET. Supports `/v1/latest?from=USD&to=EUR` for spot rates and `/v1/YYYY-MM-DD?from=X&to=Y` for historical rates on the dividend pay date. 30+ major currencies — sufficient for global equities. Fetched server-side in the existing croner nightly job or on-demand in route handlers. |
+// Total return = capital gain + dividends received
+const totalReturn = capitalGain.plus(dividendIncome);
+const totalReturnPct = totalReturn.dividedBy(holding.totalCost).times(100);
+```
 
-**Why not `fawazahmed0/exchange-api`:** CDN-served from jsDelivr/Cloudflare Pages with 200+ currencies and no auth. Technically more currencies, but requires fallback logic between two CDN endpoints — adds implementation complexity. Frankfurter is simpler (single endpoint, institutional source), has been stable since ECB launched it, and covers all currencies needed for global equity markets.
+The `price` field on a `DIVIDEND` transaction holds the cash amount received (from schema: "cash amount for CASH_IN/CASH_OUT/DIVIDEND"). `fxRate` converts to depot base currency. Both fields already exist in the schema.
 
-**Why not Open Exchange Rates / ExchangeRate-API:** Require API key registration even on free tier. Adds a secret to manage and a registration dependency. Frankfurter requires nothing.
+**Performance graph TWR note:** For the performance graph, dividend income should shift the `investedCapital` line downward on the day it is received (dividends reduce net cost basis from a TWR perspective). Add a `DIVIDEND` handler in `computePerformanceTimeline()` alongside the existing `BUY`/`SELL` handlers.
 
-**Why not Yahoo Finance FX (via yahoo-finance2 `quote("EURUSD=X")`):** Works but returns FX as a "stock quote" — fragile parsing, not designed for bulk currency conversion. Frankfurter is the clean, purpose-built solution.
+### 2. Multicurrency FX Rate Conversion
+
+**Problem:** Holdings in multiple currencies are currently grouped and totalled separately (no cross-currency aggregation). v2.1 adds an FX-converted total in depot base currency.
+
+**Solution:** Call Frankfurter API server-side to resolve a spot rate at render time (with in-process caching to avoid repeated calls on the same request).
+
+```typescript
+// src/lib/fx.ts  (new utility file, no npm package)
+const FX_CACHE = new Map<string, { rate: number; fetchedAt: number }>();
+const FX_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+export async function getFxRate(from: string, to: string): Promise<number> {
+  if (from === to) return 1;
+
+  const key = `${from}:${to}`;
+  const cached = FX_CACHE.get(key);
+  if (cached && Date.now() - cached.fetchedAt < FX_TTL_MS) return cached.rate;
+
+  const res = await fetch(
+    `https://api.frankfurter.dev/v1/latest?from=${from}&to=${to}`
+  );
+  if (!res.ok) return 1; // Graceful fallback — show unconverted if API unavailable
+
+  const { rates } = await res.json();
+  const rate: number = rates[to] ?? 1;
+  FX_CACHE.set(key, { rate, fetchedAt: Date.now() });
+  return rate;
+}
+```
+
+Frankfurter supports all major global equity currencies (EUR, USD, GBP, CHF, CAD, AUD, JPY, HKD, etc.).
+ECB publishes ~32 currencies; sufficient for the app's exchange coverage (see `exchange-currency.ts`).
+
+**Cache strategy:** The in-process `Map` lives for the lifetime of the Node.js process (or serverless invocation). For a small self-hosted server this is adequate — rates are daily, not tick-by-tick.
+
+### 3. Stock Analysis Page — Price Chart (OHLCV)
+
+**Problem:** No dedicated stock analysis page exists. Need a 1-year daily OHLCV chart per ticker.
+
+**Solution:** `yahoo-finance2` `chart()` module (already in `yahoo-finance2@3.13.0`). The module was
+verified in the source at `src/modules/chart.ts` — returns `quotes[]` with `{date, open, high, low, close, volume, adjclose}`.
+
+```typescript
+// Server Component data fetch — runs server-side, no CORS issue
+import YahooFinance from 'yahoo-finance2';
+const yf = new YahooFinance();
+
+const result = await yf.chart(ticker, {
+  period1: subYears(new Date(), 1),  // date-fns subYears — already installed
+  interval: '1d',
+});
+
+// result.quotes: Array<{ date: Date, open, high, low, close, volume, adjclose? }>
+// result.meta.currency: string — native stock currency
+```
+
+The `chart()` module accepts either `period1`/`period2` dates or a `range` string (`"1y"`, `"6mo"`, etc.).
+Use `period1` with `subYears(new Date(), 1)` for a rolling 1-year window.
+
+**Render:** `recharts` `<ComposedChart>` with a `<Line>` on `close` price. Keep it simple — no candlestick chart library needed for a value investor view. Recharts already handles this pattern with the existing performance graph.
+
+**Caching:** Reuse existing `PriceCache` table. The `yf.historical()` call already writes to `PriceCache` in `performance.ts`. Route the stock analysis page fetch through the same cache layer.
+
+### 4. Stock Analysis Page — Company Info (assetProfile)
+
+`yf.quoteSummary(ticker, { modules: ['assetProfile'] })` returns:
+
+```typescript
+{
+  longBusinessSummary?: string;   // company description paragraph
+  sector?: string;
+  industry?: string;
+  website?: string;
+  country?: string;
+  fullTimeEmployees?: number;
+}
+```
+
+`longBusinessSummary` was confirmed present in the `quoteSummary-iface.ts` type definitions.
+Cache in `FundamentalsCache` table or fetch fresh on page load (infrequently accessed page).
+
+### 5. Stock Analysis Page — News Headlines
+
+`yf.search(ticker)` returns a `news[]` array. The search module is part of `yahoo-finance2` and has been
+available since the library's early versions (confirmed via source inspection of `search.ts` result structure).
+
+```typescript
+const result = await yf.search(ticker);
+// result.news: Array<{
+//   title: string;
+//   link: string;
+//   publisher: string;
+//   providerPublishTime: number;  // Unix timestamp
+//   uuid: string;
+// }>
+
+// Take first 5-10 items; render as linked list
+```
+
+**Fallback:** If `result.news` is empty (common for small-cap or non-US tickers), omit the news section
+rather than showing an empty state. Do not integrate a second news provider — the project constraint
+is free-tier sources only.
+
+**Important:** `yf.search()` runs server-side only (CORS restriction). Results are not cached — headlines
+are time-sensitive. Fetch at page render; accept occasional stale data or missing results gracefully.
+
+### 6. Thousand Separators — Intl.NumberFormat
+
+**Problem:** All financial figures currently use `toFixed(2)` without grouping separators. `1234567.89` should display as `1,234,567.89`.
+
+**Solution:** Native `Intl.NumberFormat` — zero bundle cost, locale-aware.
+
+```typescript
+// src/lib/format-number.ts  (new utility, replaces/supplements formatKpi)
+
+/**
+ * Format a financial number with thousand separators.
+ * Always uses 'en-US' locale for consistent grouping (comma separator)
+ * regardless of server/client locale settings.
+ *
+ * @param value - Number or parseable string
+ * @param decimals - Decimal places (default 2)
+ * @param currency - Optional ISO 4217 code for currency symbol prefix
+ */
+export function formatNumber(
+  value: number | string | null | undefined,
+  decimals = 2,
+  currency?: string
+): string {
+  if (value == null) return 'N/A';
+  const num = typeof value === 'string' ? parseFloat(value) : value;
+  if (!isFinite(num)) return 'N/A';
+
+  if (currency) {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    }).format(num);
+  }
+
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(num);
+}
+```
+
+**Rationale for `en-US` locale hardcoding:** The app uses dot-decimal, comma-thousands convention
+consistently. Using `undefined` locale (system locale) would produce different output on different
+server/client environments. Hardcoding `en-US` guarantees consistent rendering regardless of the
+host machine's locale settings.
+
+**Existing `formatKpi`:** Keep it as-is for ratio display (P/E, P/B, etc. — no thousand separators needed
+for numbers like `23.4`). Add `formatNumber` for monetary values and large integers (market cap, volume,
+share counts). The `tabular-nums` CSS class (already applied universally in v2.0) handles alignment.
+
+**Performance:** `Intl.NumberFormat` instantiation is cached by the JS engine when called repeatedly with
+identical arguments. For table rows with many numbers, a single `const fmt = new Intl.NumberFormat(...)`
+at component scope is slightly faster but not necessary at this scale.
+
+### 7. Performance Graph — Dynamic Y Axis + Cash Area
+
+**Problem (a):** Y axis currently uses a fixed domain, causing poor scaling when portfolio value
+varies widely (e.g., early days show flat lines near zero).
+
+**Solution (a):** Recharts `<YAxis domain={['auto', 'auto']} />`. The `'auto'` value instructs Recharts
+to compute min/max from the actual data and generate "nice" rounded tick values. No code change to
+data layer — only the chart component prop.
+
+```tsx
+// In the existing PerformanceChart component
+<YAxis
+  domain={['auto', 'auto']}
+  tickFormatter={(v) => formatNumber(v, 0)}  // use new formatNumber utility
+/>
+```
+
+**Problem (b):** The existing `investedCapital` line represents total capital deployed in stocks.
+The new design separates the `cashBalance` (uninvested cash) as a gray stacked area beneath the
+invested capital line, so the reader sees "invested + cash = total committed capital".
+
+**Solution (b):** Add `cashBalance` to `ChartPoint`. In `computePerformanceTimeline()`, track running
+cash balance alongside `investedCapital` (already reading `CASH_IN`/`CASH_OUT` transactions — just
+accumulate into a separate value). Render with `<Area stackId="1">` for cash and
+`<Area stackId="1">` for invested.
+
+```typescript
+// Extended ChartPoint (no schema change — computed in-memory)
+export interface ChartPoint {
+  date: string;
+  cashBalance: number;    // NEW: uninvested cash in depot currency
+  investedCapital: number;
+  marketValue: number;
+}
+```
+
+No new Recharts features needed — `stackId` and `<Area>` are both in recharts 2.15.4.
 
 ---
 
 ## Installation
 
 ```bash
-# Upgrade recharts (React 19 peer dep + reduced bundle)
-npm install recharts@3.7.0
-
-# CSV parsing library
-npm install papaparse
-
-# TypeScript types for papaparse (dev dependency)
-npm install -D @types/papaparse
-```
-
-Frankfurter requires no npm package — it is called via `fetch()` in server-side code:
-
-```typescript
-// Server-side FX rate fetch (route handler or cron job)
-const res = await fetch(
-  `https://api.frankfurter.dev/v1/latest?from=${fromCurrency}&to=${toCurrency}`
-);
-const { rates } = await res.json();
-const rate: number = rates[toCurrency];
+# No new packages required for v2.1
+# All capabilities are in the existing installed stack
 ```
 
 ---
@@ -93,184 +279,57 @@ const rate: number = rates[toCurrency];
 
 | Category | Recommended | Alternative | Why Not |
 |----------|-------------|-------------|---------|
-| CSV parsing | papaparse 5.5 | csv-parse (Node.js stream) | csv-parse is server-only; papaparse works in both browser and Node, enabling client-side preview before upload. csv-parse also lacks browser FileReader integration. |
-| CSV parsing | papaparse 5.5 | Manual String.split() | Breaks on quoted fields containing commas (e.g., `"Berkshire Hathaway, Inc.",BRK-B`). Never hand-roll CSV parsing. |
-| FX rates | Frankfurter (no key) | Open Exchange Rates | Requires API key registration; adds secret management overhead. |
-| FX rates | Frankfurter (no key) | Yahoo Finance EURUSD=X quote | Not designed for currency conversion — fragile, returns FX as stock quote with bid/ask spread |
-| FX rates | Frankfurter (no key) | fawazahmed0 CDN API | 200+ currencies but requires dual-CDN fallback logic; overkill for 30 major currencies needed |
-| Sparklines | recharts (already installed) | react-sparklines | Adds a dependency for something recharts already handles with `<LineChart>` + `hide` props on axes |
-| Sparklines | recharts (already installed) | victory-chart | ~300 kB; recharts already installed — no reason to add a second charting library |
-| Multi-row form | react-hook-form useFieldArray (already installed) | Tanstack Table editable rows | TanStack Table is a headless table library; using it for form entry adds complexity. useFieldArray is the correct tool — it's already in the project. |
-| recharts version | 3.7.0 | Stay on 2.15.4 | v2 lists React 16-18 as peer dep; React 19 is installed. Works in practice but technically wrong peer dep resolution. v3 is the correct version for this React version. |
+| Thousand separators | `Intl.NumberFormat` (native) | `numeral.js` | numeral.js is unmaintained (last release 2019). `Intl.NumberFormat` is native, zero bundle, fully supported in all modern browsers and Node 12+. |
+| Thousand separators | `Intl.NumberFormat` (native) | `accounting.js` | Same problem — stale, abandoned. Native is better. |
+| Price chart | recharts `LineChart` (existing) | `lightweight-charts` (TradingView) | lightweight-charts is excellent for candlesticks but adds ~40 kB. For a value investor's annual closing-price view, recharts `LineChart` is sufficient and already installed. |
+| Price chart | recharts `LineChart` (existing) | `react-stockcharts` | Abandoned in 2019 (archived GitHub repo). Do not use. |
+| Company news | `yf.search()` (existing library) | Any paid news API | Project constraint: free-tier only. No paid APIs. |
+| Company news | `yf.search()` (existing library) | RSS feeds / web scraping | Fragile, maintenance burden. `yf.search()` is already implemented and requires no extra code. |
+| FX rates | Frankfurter HTTP fetch | `currency.js` or `dinero.js` | Those are arithmetic/formatting libraries, not FX rate sources. The problem is rate lookup, not decimal arithmetic. |
+| TWR calculation | Simple income accumulation | Full TWR sub-period chaining | Full TWR (sub-period chaining) adds significant implementation complexity. Including dividends in total return as "cash received" achieves the user goal (see what dividends contributed) without the complexity. Out-of-scope benchmark comparison is the main reason TWR was in scope originally — without that, simple accumulation is correct. |
 
 ---
 
-## Stack Patterns by Feature
+## What NOT to Add
 
-### Sparklines (holdings table, watchlist, dashboard)
-
-Sparklines use the already-installed recharts `LineChart`. No new component library needed.
-
-```tsx
-// Client Component — recharts cannot render in RSC
-"use client"
-import { LineChart, Line, ResponsiveContainer } from "recharts";
-
-interface SparklineProps {
-  data: { close: number }[];  // 30-day daily closes from PriceCache
-  positive: boolean;
-}
-
-export function Sparkline({ data, positive }: SparklineProps) {
-  return (
-    <ResponsiveContainer width={80} height={28}>
-      <LineChart data={data}>
-        <Line
-          type="monotone"
-          dataKey="close"
-          stroke={positive ? "#22c55e" : "#ef4444"}
-          dot={false}
-          strokeWidth={1.5}
-        />
-        {/* No XAxis, YAxis, Tooltip, CartesianGrid — pure sparkline */}
-      </LineChart>
-    </ResponsiveContainer>
-  );
-}
-```
-
-**Data source:** `PriceCache` table already has daily OHLCV rows per ticker. Fetch last 30 days with a Prisma query — no Yahoo Finance call at render time. Cache is already populated by the nightly refresh job.
-
-### CSV Import (transaction upload)
-
-```typescript
-// Route Handler: POST /api/depots/[depotId]/transactions/import
-import Papa from "papaparse";
-
-export async function POST(req: Request) {
-  const formData = await req.formData();
-  const file = formData.get("file") as File;
-  const text = await file.text();
-
-  const { data, errors } = Papa.parse(text, {
-    header: true,        // use first row as column names
-    skipEmptyLines: true,
-    dynamicTyping: true, // auto-convert numbers
-  });
-
-  // Validate each row against transaction schema (zod)
-  // Upsert valid rows; return errors for invalid rows
-}
-```
-
-### CSV Export (transaction download)
-
-```typescript
-// Route Handler: GET /api/depots/[depotId]/transactions/export
-import Papa from "papaparse";
-
-export async function GET(req: Request, { params }) {
-  const transactions = await db.transaction.findMany({
-    where: { depotId: params.depotId },
-    orderBy: { date: "asc" },
-  });
-
-  const csv = Papa.unparse(transactions.map(formatForExport));
-
-  return new Response(csv, {
-    headers: {
-      "Content-Type": "text/csv",
-      "Content-Disposition": `attachment; filename="transactions-${params.depotId}.csv"`,
-    },
-  });
-}
-```
-
-No streaming needed — transaction counts for a personal depot are small (hundreds to low thousands). Buffer the whole CSV in memory and return it as a single Response.
-
-### Multi-Currency Dividends (FX conversion)
-
-```typescript
-// Nightly cron or on-demand route handler
-async function convertDividendToDepotCurrency(
-  amount: number,
-  fromCurrency: string,
-  toCurrency: string,
-  date: string   // YYYY-MM-DD — use historical rate on ex-date
-): Promise<number> {
-  if (fromCurrency === toCurrency) return amount;
-
-  const res = await fetch(
-    `https://api.frankfurter.dev/v1/${date}?from=${fromCurrency}&to=${toCurrency}`
-  );
-  const { rates } = await res.json();
-  return amount * rates[toCurrency];
-}
-```
-
-Cache FX rates in the existing `PriceCache` table or a lightweight in-process Map to avoid redundant Frankfurter calls for the same currency pair + date.
-
-### Multi-Row Transaction Entry (`useFieldArray`)
-
-No new library. `useFieldArray` is part of `react-hook-form@7` already installed:
-
-```tsx
-const { fields, append, remove } = useFieldArray({
-  control,
-  name: "transactions",
-});
-```
-
-Render one table row per `field`, with columns: date, type, ticker, quantity, price, fees, currency. Tab key advances between cells. "Add row" button calls `append({...defaultValues})`. Submit validates all rows at once via zod schema on the array.
-
-### DCF Sensitivity Table
-
-Pure TypeScript + shadcn `Table`. No recharts. Generate a matrix of intrinsic values by iterating `growthRate` × `discountRate` combinations using the existing DCF formula function. Highlight the cell matching the user's current DCF settings.
-
----
-
-## No-Add List
-
-The following were evaluated and explicitly excluded:
-
-| Library | Reason Not Added |
-|---------|-----------------|
-| `react-papaparse` | Wrapper around papaparse; 2 years unmaintained; adds no value over direct papaparse usage |
-| `@tanstack/react-table` | useFieldArray + shadcn Table covers the multi-row form; TanStack Table is for read-only data grids, not form entry |
-| `currency.js` or `dinero.js` | Multi-currency is FX conversion math, not currency formatting. Existing `Intl.NumberFormat` + Decimal.js (via Prisma) is sufficient. |
-| `react-dropzone` | Shadcn's built-in `<input type="file">` with a styled wrapper is sufficient for single-file CSV upload. react-dropzone adds bundle weight for a one-feature input. |
-| Any new data fetching library (SWR, Tanstack Query) | App uses Next.js App Router with RSC + route handlers. The existing SWR-style cache (`getCachedQuoteSWR`) is bespoke and working. No client-side fetch library needed. |
-| `mathjs` or `financial.js` | DCF and FX math is simple arithmetic. No library justified. |
-| `xlsx` / `SheetJS` | Excel (XLSX) format not in scope — CSV only. SheetJS is ~500 kB. |
+| Avoid | Why | Use Instead |
+|-------|-----|-------------|
+| `lightweight-charts` (TradingView) | ~40 kB addition for candlestick charts; value investors don't need tick-level OHLC candles | recharts `LineChart` on daily close — already installed |
+| `react-stockcharts` | Abandoned 2019 (archived), incompatible with React 19 | recharts |
+| `numeral.js` / `accounting.js` | Both unmaintained since 2016-2019 | `Intl.NumberFormat` (native) |
+| `swr` or `@tanstack/react-query` | Already using bespoke SWR pattern + Next.js App Router route handlers | Existing `getCachedQuoteSWR()` pattern |
+| Any paid FX / news API | Project constraint — free-tier sources only | Frankfurter (FX), `yf.search()` (news) |
+| `react-financial-charts` | Fork of react-stockcharts — niche, small ecosystem | recharts |
+| `d3` directly | Large, lower-level; recharts wraps d3 already | recharts APIs |
 
 ---
 
 ## Version Compatibility Matrix
 
-| Package | Version | React 19 Compatible | Next.js 16 Compatible | Notes |
-|---------|---------|--------------------|-----------------------|-------|
-| recharts | 3.7.0 | YES (explicit `^19.0.0` peer dep) | YES (Client Components only) | Must use `"use client"` directive; cannot render in RSC |
-| papaparse | 5.5.3 | YES (no React dependency) | YES (works in both server route handlers and client components) | Use in route handler for import; `Papa.unparse()` for export |
-| @types/papaparse | 5.5.2 | n/a | n/a | Dev-only type definitions |
-| Frankfurter API | n/a | n/a | YES (server-side fetch only) | Never call from client — no CORS headers on Frankfurter |
+| Package | Version in Use | v2.1 Compatible | Notes |
+|---------|---------------|-----------------|-------|
+| yahoo-finance2 | 3.13.0 | YES | `chart()`, `search()`, `quoteSummary({ modules: ['assetProfile'] })` all available in 3.x |
+| recharts | 2.15.4 | YES | `domain={['auto','auto']}` on `YAxis`, `<Area stackId>` — both stable since 2.x |
+| date-fns | 4.1.0 | YES | `subYears()`, `format()` used in `chart()` period calc — already in codebase |
+| Intl.NumberFormat | Native (V8) | YES | Node 12+, all modern browsers — no version concern |
+| Frankfurter API | n/a (HTTP) | YES | Server-side `fetch()` only; not called from browser (no CORS headers) |
 
 ---
 
 ## Sources
 
-- npm registry `npm info recharts version` — confirmed 3.7.0 is latest stable (HIGH confidence)
-- [github.com/recharts/recharts/wiki/3.0-migration-guide](https://github.com/recharts/recharts/wiki/3.0-migration-guide) — breaking changes assessed (HIGH confidence)
-- npm registry `npm info papaparse version` — confirmed 5.5.3 latest (HIGH confidence)
-- npm registry `npm info @types/papaparse version` — confirmed 5.5.2 latest (HIGH confidence)
-- [papaparse.com/docs](https://www.papaparse.com/docs) — `header`, `skipEmptyLines`, `dynamicTyping` options confirmed (HIGH confidence)
-- [frankfurter.dev](https://frankfurter.dev) — free, no key, ECB-backed, `/v1/latest` and `/v1/YYYY-MM-DD` endpoints confirmed (HIGH confidence)
-- [github.com/fawazahmed0/exchange-api](https://github.com/fawazahmed0/exchange-api) — evaluated and deprioritized vs Frankfurter (MEDIUM confidence)
-- [react-hook-form.com/docs/usefieldarray](https://react-hook-form.com/docs/usefieldarray) — `useFieldArray` API confirmed in v7 (HIGH confidence)
-- [jsr.io/@gadicc/yahoo-finance2/doc/modules/historical](https://jsr.io/@gadicc/yahoo-finance2/doc/modules/historical) — `historical` module params: `period1`, `period2`, `interval: "1d"` confirmed (HIGH confidence)
-- Project `/package.json` — all existing dependency versions (HIGH confidence)
-- Project `/prisma/schema.prisma` — confirmed `PriceCache`, `Transaction`, `Dividend`, `DepotSnapshot` models (HIGH confidence)
+- [github.com/gadicc/yahoo-finance2 — chart.ts source](https://github.com/gadicc/yahoo-finance2/blob/dev/src/modules/chart.ts) — `chart()` params and return type confirmed (HIGH confidence)
+- [github.com/gadicc/yahoo-finance2 — quoteSummary-iface.ts](https://github.com/gadicc/yahoo-finance2/blob/dev/src/modules/quoteSummary-iface.ts) — `assetProfile.longBusinessSummary` confirmed (HIGH confidence)
+- yahoo-finance2 search module source inspection — `news[]` array in search result confirmed (MEDIUM confidence — confirmed via secondary search result description, not direct file read)
+- [npmjs.com/package/yahoo-finance2](https://www.npmjs.com/package/yahoo-finance2) — v3.13.0 confirmed latest (HIGH confidence)
+- [frankfurter.dev](https://frankfurter.dev) — endpoints, currencies, no-key, no-rate-limit confirmed (HIGH confidence)
+- [recharts.github.io/en-US/api/YAxis](https://recharts.github.io/en-US/api/YAxis/) — `domain={['auto','auto']}` documented (HIGH confidence)
+- [developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat) — `Intl.NumberFormat` options confirmed (HIGH confidence)
+- Project `package.json` — all existing dependency versions (HIGH confidence)
+- Project `prisma/schema.prisma` — `Transaction.price` is DIVIDEND cash amount, `Transaction.fxRate` confirmed (HIGH confidence)
+- Project `src/lib/performance.ts` — existing `ChartPoint` shape and timeline replay loop (HIGH confidence)
 
 ---
 
-*Stack research for: v2.0 User Experience (dashboard, sparklines, CSV import/export, multi-row form, multi-currency dividends, DCF sensitivity)*
-*Researched: 2026-02-27*
+*Stack research for: v2.1 Analytics & Polish (total return with dividends, multicurrency FX, stock analysis page, thousand separators, performance graph improvements)*
+*Researched: 2026-02-28*

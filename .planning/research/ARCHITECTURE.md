@@ -1,340 +1,429 @@
 # Architecture Research
 
-**Domain:** Depot Manager v2.0 — User Experience features integrated into existing Next.js 16 / Prisma / SQLite stack
-**Researched:** 2026-02-27
+**Domain:** Depot Manager v2.1 Analytics & Polish — integration layer for existing Next.js 16 / Prisma / SQLite stack
+**Researched:** 2026-02-28
 **Confidence:** HIGH — based entirely on direct codebase inspection
 
 ---
 
 ## Existing Architecture Baseline
 
-v2.0 adds to the established architecture, not replaces it. All existing patterns must be preserved.
+v2.1 adds to the established v2.0 architecture. All existing patterns must be preserved.
 
 ### System Overview
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│                        Browser (Client)                              │
-│  ┌──────────────┐  ┌───────────────────┐  ┌──────────────────────┐  │
-│  │  AppShell    │  │  Client Components│  │  fetch() API calls   │  │
-│  │  (sidebar +  │  │  (depot-holdings- │  │  /api/depots/*/...   │  │
-│  │  Sheet nav + │  │   section,        │  │  /api/dcf/:ticker    │  │
-│  │  bottom nav) │  │   watchlist-table,│  │  /api/watchlist/...  │  │
-│  └──────────────┘  │   dcf-calculator) │  └──────────────────────┘  │
-└───────────────┬────┴───────────────────┴──────────────────────────┬─┘
-                │  Next.js 16 App Router (RSC + Client boundary)    │
-┌───────────────▼──────────────────────────────────────────────────▼─┐
-│                    Server (RSC + API Routes)                         │
-│  ┌──────────────────┐  ┌──────────────────┐  ┌─────────────────┐    │
-│  │  RSC Pages       │  │  API Route       │  │  Service Layer  │    │
-│  │  (dashboard,     │  │  Handlers        │  │  (stock/service │    │
-│  │   depots/[id],   │  │  /api/depots/..  │  │   getCachedQuote│    │
-│  │   watchlist,     │  │  /api/watchlist/ │  │   SWR, warm)    │    │
-│  │   dividends,     │  │  /api/dcf/...    │  └────────┬────────┘    │
-│  │   dcf/[ticker])  │  └──────────────────┘           │             │
-│  └──────────┬───────┘                                  │             │
-│             │  computeHoldings()                       │             │
-│             │  computeCashBalance()                    │             │
-│             │  computePerformanceTimeline()            │             │
-└─────────────▼──────────────────────────────────────────▼────────────┘
-┌─────────────────────────────────────────────────────────────────────┐
-│                    Data Layer                                         │
-│  ┌──────────────┐  ┌───────────────────┐  ┌──────────────────────┐  │
-│  │  Prisma ORM  │  │  PriceCache       │  │  FundamentalsCache   │  │
-│  │  SQLite      │  │  (ticker+date PK) │  │  (ticker PK, 7d TTL) │  │
-│  │  (primary)   │  │  (24h TTL, series)│  │                      │  │
-│  └──────────────┘  └───────────────────┘  └──────────────────────┘  │
+│                         Next.js App Router                           │
+├──────────────────────┬──────────────────────┬───────────────────────┤
+│   RSC Pages (SSR)    │   Client Components   │   API Routes (fetch)  │
+│  /dashboard          │  DepotPageClient      │  GET /api/stocks/     │
+│  /depots/[id]        │  DepotPerformance     │    [ticker]           │
+│  /dcf/[ticker]       │  DcfCalculator        │  GET /api/depots/[id] │
+│  /stocks/[ticker]**  │  StockAnalysisClient**│    /performance       │
+│                      │                       │  GET /api/stocks/     │
+│                      │                       │    [ticker]/history** │
+├──────────────────────┴──────────────────────┴───────────────────────┤
+│                         Service Layer (src/lib/)                      │
+│  holdings.ts              performance.ts          format-kpi.ts       │
+│  computeHoldings()        computePerformanceTimeline()  formatKpi()  │
+│  computeCashBalance()     ChartPoint{date,          [MODIFY]         │
+│  computeDividendReturn()** investedCapital,                           │
+│  computeTotalReturn()**   marketValue,cashBalance**}                  │
+│                                                   format-number.ts** │
+│  stock/fx.ts**            stock/service.ts        formatNumber()**   │
+│  getFxRate()**            getCachedQuoteSWR()                        │
+├─────────────────────────────────────────────────────────────────────┤
+│                         Data Layer (Prisma + SQLite)                  │
+│  Transaction  PriceCache  FundamentalsCache  Dividend  DepotSnapshot │
+│  FxRateCache** (fromCurrency+toCurrency+date composite PK)           │
 │                                                                       │
 │  Providers: Yahoo Finance v3 (primary) → Finnhub (fallback)          │
+│  FX: Yahoo Finance 'EURUSD=X' pair quotes                            │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-### Component Responsibilities (Existing)
+** = new in v2.1
 
-| Component | Responsibility | Pattern |
-|-----------|----------------|---------|
-| RSC Page (`depots/[id]/page.tsx`) | Fetch all data server-side; serialize Decimal→string at RSC boundary; pass plain objects to client components | Server component, no useState |
-| `DepotHoldingsSection` | Client wrapper for holdings + transaction dialog; calls `router.refresh()` after mutations | Client component, owns loading state |
-| `DepotPerformanceSection` | Fetches `/api/depots/:id/performance` client-side after mount; owns chart state | Client component, async fetch on mount |
-| `getCachedQuoteSWR` | Return cached price immediately; schedule background refresh via `after()` if stale | Never blocks RSC render |
-| `computeHoldings()` | Pure WACB replay over sorted transaction log | No I/O, called server-side |
-| `computePerformanceTimeline()` | Async: replays transactions + reads PriceCache + Yahoo historical backfill | Called from API route only |
+### Existing Constraints (Must Not Break)
 
-### RSC Boundary Rule (Critical)
+1. **RSC boundary serialization:** `Prisma.Decimal` and `BigInt` cannot cross the RSC→Client boundary. All server components call `.toFixed(n)` or `.toString()` before passing as props. TypeScript does not catch violations — enforced by convention.
 
-`Prisma.Decimal` and `BigInt` objects cannot cross the RSC→Client boundary. All server components call `.toFixed(n)` or `.toString()` before passing data as props. This is established convention throughout the codebase and **all v2.0 additions must follow it**.
+2. **SWR-style price fetching:** Pages use `getCachedQuoteSWR`, never `getCachedQuote`. Never block RSC render on live provider calls.
+
+3. **Batch DB reads:** No per-ticker queries in loops. Always `findMany({ where: { ticker: { in: tickers } } })` then build a Map.
+
+4. **canWrite / canRead auth pattern:** All mutation API routes check auth using the established depot-ownership OR write-share pattern.
+
+5. **Transaction model invariant:** `fxRate` field already exists on `Transaction` (default 1). `currency` field already exists. Both were added in v1.x and are available for FX conversion without migration.
 
 ---
 
 ## New Feature Integration Analysis
 
-### Feature 1: Dashboard Aggregation (Total Value, P&L, Allocation)
+### Feature 1: Total Return (Dividends in ROI)
 
-**What changes:** The existing `dashboard/page.tsx` is a simple RSC showing depot cards with transaction counts. v2.0 needs total value, total P&L, and allocation data across all depots.
+**What changes:** The existing "Total Return" KPI on holdings and portfolio cards shows simple unrealized P&L (market value vs cost). v2.1 adds received dividends to the numerator.
 
-**Integration approach:** Extend the RSC page itself — no new API route. The pattern mirrors what `depots/[id]/page.tsx` does for one depot, applied to N depots.
+**Current state:**
+- `computeHoldings()` in `src/lib/holdings.ts` ignores DIVIDEND transactions (documented behavior)
+- `computeCashBalance()` correctly adds DIVIDEND `price` field to cash
+- KPI display shows `(marketValue - totalCost) / totalCost * 100` — no dividend component
 
-**Data flow:**
-```
-dashboard/page.tsx (RSC)
-  → prisma.depot.findMany({ where: { ownerId } })
-  → prisma.transaction.findMany({ where: { depotId: { in: depotIds } } })
-  → computeHoldings(txns) per depot  — pure, server-side
-  → collect unique tickers across all depots
-  → Promise.all(tickers.map(t => getCachedQuoteSWR(t)))   — SWR, non-blocking
-  → aggregate: totalValue, totalCost, unrealizedPnl, allocation per ticker
-  → serialize all Decimals → strings
-  → render <DashboardSummaryCards /> + <AllocationChart /> + depot cards
-```
+**Integration approach:** Add two pure functions to `src/lib/holdings.ts`. No I/O. The transactions array is already in scope at the depot page RSC.
 
-**New components needed:**
-- `src/components/dashboard-summary-cards.tsx` — client component, KPI cards for total value, total P&L, P&L%, total cash
-- `src/components/allocation-chart.tsx` — Recharts `PieChart` showing % allocation by ticker; client component, receives pre-computed `{ ticker, pct, value }[]`
-
-**Modified files:**
-- `src/app/(app)/dashboard/page.tsx` — extend RSC query logic; no schema changes
-
----
-
-### Feature 2: Sparklines
-
-**What changes:** Small inline price-trend charts in holdings rows, watchlist rows, and depot cards.
-
-**Integration approach:** `PriceCache` already stores a date-series — the data exists. A single batch query fetches 30 days of prices for all tickers at once.
-
-**Data flow for sparklines:**
-```
-RSC page (depot or watchlist)
-  → prisma.priceCache.findMany({
-      where: { ticker: { in: tickers }, date: { gte: 30daysAgo } },
-      orderBy: { date: 'asc' },
-      select: { ticker, date, close }
-    })                                          — one DB call for all tickers
-  → build sparklineData: Map<ticker, number[]>  — close prices in date order
-  → serialize: Record<ticker, number[]>
-  → pass alongside existing holdings/watchlist props
-```
-
-**Rendering:** Recharts `<LineChart>` with no axes, no tooltip, fixed 40px height. The project already uses Recharts for `DepotPerformanceChart`. The sparkline chart is the same library in minimal form.
-
-**New components needed:**
-- `src/components/sparkline-chart.tsx` — pure presentational, takes `data: number[]`, renders 40×100px Recharts line — reused in HoldingsTable, WatchlistTable, and DashboardDepotCard
-
-**Modified files:**
-- `src/app/(app)/depots/[id]/page.tsx` — add 30-day PriceCache batch query; extend `HoldingRow` with `sparklineData: number[]`
-- `src/app/(app)/watchlist/page.tsx` — same
-- `src/components/holdings-table.tsx` — add `sparklineData?: number[]` to `HoldingRow`; render SparklineChart in row
-- `src/components/watchlist-table.tsx` — add `sparklineData?: number[]` to `WatchlistRow`
-
-**No schema changes required.**
-
----
-
-### Feature 3: Navigation Cleanup (Remove Bottom Nav, Reduce Clicks)
-
-**What changes:** `MobileBottomNav` is removed. The hamburger-Sheet pattern already provides full mobile navigation. The bottom nav is redundant.
-
-**Integration approach:** Pure deletion with a layout fix.
-
-**Modified files:**
-- `src/components/app-shell.tsx` — remove `import { MobileBottomNav }` and `<MobileBottomNav />` render; remove `pb-16 md:pb-0` from `<main>` (this padding exists solely to avoid overlap with the fixed bottom nav bar)
-- `src/components/mobile-nav.tsx` — delete file
-
-**No new files. No schema changes.**
-
----
-
-### Feature 4: Multi-Row Spreadsheet Transaction Entry + Quick-Add Repeat
-
-**What changes:** Replace the single-row `AddTransactionDialog` with a multi-row spreadsheet form. Quick-add repeat mode keeps the dialog open post-submit, pre-filling date and type.
-
-**Integration approach:** The existing `POST /api/depots/:id/transactions` handles one transaction. A new bulk endpoint accepts an array to avoid N sequential client-side fetches and to run cache warming once.
-
-**New API route — bulk creation:**
-```
-POST /api/depots/:id/transactions/bulk
-Body: { transactions: TransactionPayload[] }
-Response: { created: number; errors: Array<{ index: number; error: string }> }
-
-Server:
-  → canWrite auth check (same helper as single route)
-  → validate each row with CreateTransactionSchema (import from shared module)
-  → prisma.$transaction([...creates])  — atomic batch insert
-  → collect new tickers → warmTickerCache in after()
-```
-
-**New components needed:**
-- `src/components/multi-row-transaction-form.tsx` — "use client"; each row is a mini-form with type, ticker, date, qty, price, fees, currency; add/remove rows; submit calls bulk endpoint; quick-add repeat mode is local state (clear qty/price after submit, keep ticker+date+type)
-
-**New files:**
-- `src/app/api/depots/[id]/transactions/bulk/route.ts`
-- `src/components/multi-row-transaction-form.tsx`
-
-**Modified files:**
-- `src/components/depot-holdings-section.tsx` — swap `AddTransactionDialog` for `MultiRowTransactionForm`
-
-**No schema changes.** Single-add route remains for backward compat.
-
----
-
-### Feature 5: CSV Import and Export
-
-**CSV Export (simpler):**
-```
-GET /api/depots/:id/transactions?format=csv
-  → canRead auth check
-  → fetch all transactions for depot
-  → serialize to CSV (papaparse on server or manual join)
-  → return Response with Content-Type: text/csv, Content-Disposition: attachment
-```
-Triggered by a download button in `DepotHoldingsSection` using an `<a href="..." download>` link.
-
-**CSV Import (client-parse + server-confirm):**
-```
-User selects CSV file in CsvImportDialog
-  → papaparse (browser) parses file → array of row objects
-  → CsvImportDialog renders preview table showing parsed rows + validation errors
-  → user confirms → POST /api/depots/:id/transactions/bulk (reuse existing)
-  → router.refresh()
-```
-
-Client-side parsing avoids multipart complexity on the server and gives users a chance to review before committing. The bulk endpoint is already needed for the multi-row form (Feature 4), so no additional API work.
-
-**New files:**
-- `src/components/csv-import-dialog.tsx` — file input, papaparse parse, preview table, confirm/cancel
-
-**Modified files:**
-- `src/components/depot-holdings-section.tsx` — add Import and Export buttons
-- `src/app/api/depots/[id]/transactions/route.ts` — add CSV export via `?format=csv` query param (or separate route file)
-
-**No schema changes.**
-
----
-
-### Feature 6: Transaction Editing and Correction
-
-**What changes:** The existing `TransactionHistory` is a read-only table. Add edit (via dialog) and delete (with confirm) per row.
-
-**New API routes needed:**
-```
-PUT /api/depots/:id/transactions/:txnId
-  → canWrite auth check
-  → validate with CreateTransactionSchema
-  → prisma.transaction.update({ where: { id: txnId, depotId: id } })
-
-DELETE /api/depots/:id/transactions/:txnId
-  → canWrite auth check
-  → prisma.transaction.delete({ where: { id: txnId, depotId: id } })
-```
-
-**Modified files:**
-- `src/components/transaction-history.tsx` — add edit button (opens pre-filled dialog) and delete button (inline confirm) per row
-- `TransactionRow` interface already has `id` — no interface changes needed
-
-**New files:**
-- `src/app/api/depots/[id]/transactions/[txnId]/route.ts` — PUT and DELETE handlers
-
-**No schema changes.**
-
----
-
-### Feature 7: Valuation Loading Bug Fix (Blank Until Page Refresh)
-
-**What the bug is:** When a new ticker is added via BUY transaction, the holding row shows no price/KPIs until a manual page refresh.
-
-**Likely root cause:** The `router.refresh()` call in `DepotHoldingsSection.handleAdded()` triggers RSC re-render. The RSC calls `getCachedQuoteSWR()` for the new ticker. `getCachedQuoteSWR` returns `null` for never-cached tickers (no cache entry exists) and schedules `warmTickerCache` via `after()`. The `after()` callback runs _after_ the RSC response is sent, meaning the RSC render that follows `router.refresh()` shows null — and the client never learns that fresh data became available.
-
-**Fix approach:**
-
-In the transactions POST handler (`/api/depots/[id]/transactions/route.ts`), the current code:
+**New functions in `src/lib/holdings.ts`:**
 ```typescript
-if (existingCache === null) {
-  await warmTickerCache(ticker);   // awaited — correct
-} else {
-  after(async () => { await warmTickerCache(ticker); });  // background — correct for stale
+export interface ReturnMetrics {
+  totalDividendsReceived: Prisma.Decimal;
+  totalReturn: Prisma.Decimal;      // (marketValue + dividends - cost)
+  totalReturnPct: Prisma.Decimal;   // as percentage
+}
+
+// Sum all DIVIDEND transaction price fields (the received amount)
+export function computeDividendReturn(transactions: TxnInput[]): Prisma.Decimal {
+  let total = new Prisma.Decimal(0);
+  for (const tx of transactions) {
+    if (tx.type === 'DIVIDEND') total = total.plus(tx.price);
+  }
+  return total;
+}
+
+// Simple total return: (marketValue + dividendsReceived - totalCost) / totalCost
+export function computeTotalReturn(
+  totalCost: Prisma.Decimal,
+  currentMarketValue: Prisma.Decimal,
+  dividendsReceived: Prisma.Decimal,
+): ReturnMetrics {
+  const gain = currentMarketValue.plus(dividendsReceived).minus(totalCost);
+  const pct = totalCost.isZero()
+    ? new Prisma.Decimal(0)
+    : gain.dividedBy(totalCost).times(100);
+  return { totalDividendsReceived: dividendsReceived, totalReturn: gain, totalReturnPct: pct };
 }
 ```
 
-This logic is correct: new tickers are synchronously warmed before the 201 response. The issue is that `getCachedQuoteSWR` on the _subsequent_ RSC render may still return `null` if the cache write and the `router.refresh()` RSC render race (possible under load, not guaranteed).
-
-**Targeted fix:** After the POST 201 response, `DepotHoldingsSection` calls `router.refresh()`. Add a single retry: if the new holding has `currentPrice === null` after the refresh, wait 1.5s and call `router.refresh()` once more. This handles the race without architectural change.
+**Data flow:**
+```
+depots/[id]/page.tsx (RSC)
+  → transactions already fetched (all 5 types)
+  → computeHoldings(transactions) → holdingsMap (existing)
+  → computeDividendReturn(transactions) → dividendsReceived  [NEW]
+  → for each holding:
+      computeTotalReturn(h.totalCost, marketValue, dividendsReceived)  [NEW]
+  → extend holdingsDisplay[] with: dividendReturnPct, totalReturnPct
+  → DepotKpiCards → add Total Return (with dividends) row  [MODIFY]
+  → HoldingsTable → add total return column (optional per-holding)  [MODIFY]
+```
 
 **Modified files:**
-- `src/components/depot-holdings-section.tsx` — add post-refresh null-price detection and single delayed retry
-- `src/app/api/depots/[id]/transactions/route.ts` — verify the `await warmTickerCache` path is not accidentally `after()`-ed
+- `src/lib/holdings.ts` — add `computeDividendReturn`, `computeTotalReturn`, `ReturnMetrics`
+- `src/app/(app)/depots/[id]/page.tsx` — compute and serialize new return metrics
+- `src/components/depot-kpi-cards.tsx` — add Total Return (dividends included) KPI card
+- `src/components/portfolio-kpi-cards.tsx` — add Total Return (dividends included) to dashboard summary
 
-**No schema changes.**
+**No schema changes. No new API routes.**
 
 ---
 
-### Feature 8: DCF Sensitivity Table
+### Feature 2: Multicurrency FX Conversion
 
-**What changes:** A growth-rate × discount-rate matrix below the existing DCF results panel. Each cell shows intrinsic value per share.
+**What changes:** Multi-currency depots currently show separate currency-group totals (EUR total, USD total). v2.1 converts everything to depot base currency so one unified total is shown.
 
-**Integration approach:** `computeDcf()` is already a pure synchronous function in `src/lib/dcf.ts`. The sensitivity table is entirely client-side computation — no API calls, no DB reads, no new routes.
+**Current state:**
+- `Transaction` has `fxRate Decimal @default(1)` and `currency String` — existing fields, defaulted to 1 (identity)
+- `computePerformanceTimeline` already multiplies by `txn.fxRate` in the replay loop (code at line 165)
+- Dashboard aggregates by `depot.currency` key — separate groups, no FX
+- Users currently enter FX rates manually (or leave at 1 for same-currency transactions)
 
-**Data flow:**
+**Integration approach — two-part:**
+
+**Part A — Auto-populate `fxRate` on transaction POST:** When a new transaction is submitted and `tx.currency !== depot.currency`, look up the current FX rate and store it on the transaction record. This preserves the rate at transaction time (important for historical accuracy). Existing transactions with `fxRate = 1` are correct for same-currency transactions and approximately correct for cross-currency ones entered before this feature.
+
+**Part B — FX display in holdings and dashboard:** Use the stored `fxRate` on each transaction to compute a base-currency equivalent for aggregation. For current holdings market value, fetch today's FX rate.
+
+**New module: `src/lib/stock/fx.ts`:**
+```typescript
+import YahooFinance from 'yahoo-finance2';
+import { prisma } from '@/lib/prisma';
+
+const yf = new YahooFinance();
+
+export async function getFxRate(
+  from: string,
+  to: string,
+): Promise<number | null> {
+  if (from === to) return 1;
+
+  // Check FxRateCache — fresh if fetched today
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+
+  const cached = await prisma.fxRateCache.findFirst({
+    where: { fromCurrency: from, toCurrency: to, date: { gte: today } },
+  });
+  if (cached) return cached.rate.toNumber();
+
+  // Fetch from Yahoo Finance currency pair (e.g., 'EURUSD=X')
+  const pair = `${from}${to}=X`;
+  try {
+    const quote = await yf.quote(pair);
+    const rate = (quote as { regularMarketPrice?: number }).regularMarketPrice ?? null;
+    if (rate != null) {
+      await prisma.stock.upsert({ where: { ticker: pair }, create: { ticker: pair }, update: {} });
+      await prisma.fxRateCache.upsert({
+        where: { fromCurrency_toCurrency_date: { fromCurrency: from, toCurrency: to, date: today } },
+        create: { fromCurrency: from, toCurrency: to, date: today, rate },
+        update: { rate },
+      });
+    }
+    return rate;
+  } catch {
+    return null;
+  }
+}
 ```
-DcfCalculator (existing client component)
-  → user has baseFcf, sharesOutstanding, stage1Years, stage2Years set
-  → renders <DcfSensitivityTable inputs={...} currentPrice={currentPrice} />
-  → SensitivityTable defines growthRate axis [0%, 5%, 10%, 15%, 20%]
-    and discountRate axis [6%, 8%, 10%, 12%, 15%]
-  → each cell = computeDcf({ ...inputs, growthRate1: row, discountRate: col })
-  → color by margin of safety (green = upside vs current price, red = downside)
-```
 
-**New components needed:**
-- `src/components/dcf-sensitivity-table.tsx` — client component; accepts `DcfInputs` minus the two axes + `currentPrice`; renders N×M grid; uses `computeDcf()` from `src/lib/dcf.ts`
+**New Prisma model (`prisma/schema.prisma`):**
+```prisma
+model FxRateCache {
+  fromCurrency String
+  toCurrency   String
+  date         DateTime
+  rate         Decimal
+
+  @@id([fromCurrency, toCurrency, date])
+  @@index([fromCurrency, toCurrency, date])
+}
+```
 
 **Modified files:**
-- `src/components/dcf-calculator.tsx` — add `<DcfSensitivityTable>` below the results panel; pass current inputs
+- `prisma/schema.prisma` — add `FxRateCache` model (requires `prisma migrate dev`)
+- `src/lib/stock/fx.ts` — new module
+- `src/app/api/depots/[id]/transactions/route.ts` — on POST, call `getFxRate(tx.currency, depot.currency)` if currencies differ; store result as `fxRate`
+- `src/app/(app)/dashboard/page.tsx` — fetch today's FX rate for each cross-currency depot; convert market values to user's primary currency for unified total
+- `src/app/(app)/depots/[id]/page.tsx` — use stored `fxRate` on each transaction when summing total cost in base currency; use current FX rate for current market value in base currency
+
+**Important:** FX rate fetch may fail (Yahoo Finance down, unknown pair). Always default to `fxRate = 1` if null. Never block transaction save on FX failure.
+
+---
+
+### Feature 3: Performance Graph Improvements
+
+**What changes:**
+1. Y-axis currently uses a fixed domain causing flat graphs when invested capital and market value are close in magnitude. Replace with dynamic domain.
+2. The "cash" area below invested capital is missing. Add a gray area representing idle cash balance.
+3. Market value line should represent equity only (stock value), not include cash. Currently `marketValue` in ChartPoint does not include cash — this is already correct. The graph just needs a cash band shown visually.
+
+**Current `ChartPoint` interface:**
+```typescript
+export interface ChartPoint {
+  date: string;
+  investedCapital: number;
+  marketValue: number;
+}
+```
+
+**Modified `ChartPoint` (backward-compatible):**
+```typescript
+export interface ChartPoint {
+  date: string;
+  investedCapital: number;
+  marketValue: number;
+  cashBalance?: number;  // NEW — optional, undefined if not computed
+}
+```
+
+**Changes to `computePerformanceTimeline`:**
+Add a running cash balance tracker alongside the existing `investedCapital` tracker. Cash follows all 5 transaction types (BUY subtracts, SELL adds, CASH_IN adds, CASH_OUT subtracts, DIVIDEND adds). Emit `cashBalance` on each ChartPoint.
+
+**Changes to `DepotPerformanceChart`:**
+```
+Before:
+  Area (investedCapital) — blue gradient
+  Area (marketValue gap) — green/red gap between market and invested
+  Line (marketValue) — bold chart-1 color
+
+After:
+  Area (cashBalance) — gray, rendered lowest (shows idle cash band)
+  Area (investedCapital) — blue gradient (cost basis of stocks)
+  Area (marketValue gap) — green/red gap between market and invested
+  Line (marketValue) — bold chart-1 color (stock equity only)
+
+Y-axis domain: [
+  Math.min(...data.flatMap(p => [p.cashBalance ?? 0, p.investedCapital, p.marketValue])) * 0.95,
+  Math.max(...data.flatMap(p => [p.investedCapital, p.marketValue])) * 1.05
+]
+```
+
+**Modified files:**
+- `src/lib/performance.ts` — add `cashBalance` to `ChartPoint`; track running cash balance in replay loop
+- `src/components/depot-performance-chart.tsx` — add cash area; dynamic Y-axis domain; update CustomTooltip
+
+**The API route response gains the `cashBalance` field automatically** — it serializes `ChartPoint[]` as JSON. No route change needed.
+
+---
+
+### Feature 4: Thousand Separator for All Numbers
+
+**What changes:** Numbers throughout the app show without thousand separators (`12345.67` instead of `12,345.67` or `12.345,67` in de-DE locale). The de-DE locale is already used inconsistently in `depot-performance-chart.tsx` CustomTooltip and `portfolio-kpi-cards.tsx`.
+
+**Integration approach:** New central `formatNumber()` utility. Mechanically applied to all financial displays. Replaces inline `toLocaleString` calls and extends `formatKpi`.
+
+**New module: `src/lib/format-number.ts`:**
+```typescript
+export interface FormatNumberOptions {
+  decimals?: number;             // default 2
+  style?: 'decimal' | 'currency' | 'percent';
+  currency?: string;             // required if style = 'currency'
+  compact?: boolean;             // K/M shorthand (for axis labels only)
+}
+
+export function formatNumber(
+  value: number | string | null | undefined,
+  options: FormatNumberOptions = {},
+): string {
+  if (value == null) return 'N/A';
+  const num = typeof value === 'string' ? parseFloat(value) : value;
+  if (!isFinite(num)) return 'N/A';
+
+  const { decimals = 2, style = 'decimal', currency, compact = false } = options;
+
+  if (compact) {
+    if (Math.abs(num) >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+    if (Math.abs(num) >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+  }
+
+  return new Intl.NumberFormat('de-DE', {
+    style,
+    currency,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(num);
+}
+```
+
+**Modification to `formatKpi`:** Update to delegate to `formatNumber` for its final string output, preserving the existing N/A-for-null contract.
+
+**Scope of number display changes (mechanical sweep):**
+- `src/components/holdings-table.tsx` — all price/cost/P&L cells
+- `src/components/watchlist-table.tsx` — price cells
+- `src/components/transaction-history.tsx` — price/qty cells
+- `src/components/depot-performance-chart.tsx` — CustomTooltip (replace `toLocaleString`)
+- `src/components/portfolio-kpi-cards.tsx` — `formatCurrency` function (replace with `formatNumber`)
+- `src/components/depot-kpi-cards.tsx` — all KPI values
+- `src/components/dividend-calendar-table.tsx` — amount cells
+- `src/components/depot-card.tsx` — market value display
+- Any new components created in v2.1
+
+**Modified files:**
+- `src/lib/format-number.ts` — new module
+- `src/lib/format-kpi.ts` — delegate to `formatNumber`
+- All financial display components (see scope above)
 
 **No schema changes. No API changes.**
 
 ---
 
-### Feature 9: Watchlist "In Depot" Indicator
+### Feature 5: Stock Analysis Page
 
-**What changes:** Watchlist rows show a visual indicator when the user already holds that stock in any of their depots.
+**What changes:** A new `/stocks/[ticker]` page providing a per-ticker hub: 1-year price chart, fundamentals summary (KPI cards), and a link to the DCF calculator.
 
-**Integration approach:** The watchlist RSC page can cross-reference holdings without any new API or schema — it has auth context and Prisma access.
+**Current state:** The DCF landing page at `/dcf` already has a ticker search and routes to `/dcf/[ticker]`. Holdings rows and watchlist rows link to `/dcf/[ticker]` per v2.0. The stock analysis page is a richer companion — ticker overview with price history — sitting at `/stocks/[ticker]`.
 
-**Data flow:**
+**New RSC page: `src/app/(app)/stocks/[ticker]/page.tsx`:**
 ```
-watchlist/page.tsx (RSC)
-  → [existing] fetch watchlist entries + prices + fundamentals
-  → [new] prisma.depot.findMany({ where: { ownerId: userId } })
-  → [new] prisma.transaction.findMany({ where: { depotId: { in: depotIds } } })
-  → [new] computeHoldings() per depot → collect Set<ticker> of all held tickers
-  → add inDepot: boolean to each WatchlistRow based on set membership
+depots/[id] and watchlist rows → link to /stocks/[ticker]
+/stocks/[ticker] RSC page:
+  → auth check (redirect to /login if not authenticated)
+  → prisma.priceCache.findMany (1yr history for chart)
+  → prisma.fundamentalsCache.findUnique (KPIs)
+  → prisma.dcfOverride.findUnique (user's saved override, for DCF link)
+  → if priceCache coverage < 50%: yf.historical() backfill (same pattern as performance.ts)
+  → serialize all Decimal/Date to primitives
+  → return <StockAnalysisClient> with pre-loaded data
 ```
+
+**New client component: `src/components/stock-analysis-client.tsx`:**
+```
+StockAnalysisClient receives:
+  ticker: string
+  history: { date: string; close: number | null }[]
+  fundamentals: { peRatio, pbRatio, dividendYield, debtEquity, evEbitda, ... } | null
+  currentPrice: number | null
+  currency: string | null
+
+Renders:
+  - Ticker header with current price and currency
+  - Recharts AreaChart for 1yr price history (same library as existing charts)
+    - time preset buttons: 1M / 3M / 6M / 1Y (client-side filter on history array)
+  - Fundamentals KPI cards (reuse existing KPI display pattern from HoldingsTable)
+  - "Open DCF Calculator" button → /dcf/[ticker]
+```
+
+**New API route: `src/app/api/stocks/[ticker]/history/route.ts`:**
+```
+GET /api/stocks/[ticker]/history?from=YYYY-MM-DD&to=YYYY-MM-DD
+  → auth check
+  → read PriceCache for ticker in date range
+  → if coverage < 50%: backfill from Yahoo Finance historical (same pattern)
+  → return { history: { date, close }[] }
+```
+
+This API route is optional at initial implementation. The RSC page can read PriceCache directly (same as `depots/[id]` reads sparklines from PriceCache). An API route is only needed if `StockAnalysisClient` wants to re-fetch when the user changes time presets. For v2.1, use client-side filtering of the pre-loaded 1yr data; skip the API route entirely.
+
+**Ticker linking:** Update holdings-table and watchlist-table row click/link targets to include `/stocks/[ticker]` option (or make the ticker chip a link to `/stocks/[ticker]`).
+
+**New files:**
+- `src/app/(app)/stocks/[ticker]/page.tsx`
+- `src/components/stock-analysis-client.tsx`
 
 **Modified files:**
-- `src/app/(app)/watchlist/page.tsx` — add held-tickers cross-reference (3 extra queries, all cheap)
-- `src/components/watchlist-table.tsx` — add `inDepot: boolean` to `WatchlistRow` interface; render a badge/icon on true rows
+- `src/components/holdings-table.tsx` — ticker cell links to `/stocks/[ticker]`
+- `src/components/watchlist-table.tsx` — ticker cell links to `/stocks/[ticker]`
 
-**No schema changes. No new API routes.**
+**No schema changes. No new API routes (client-side filtering handles time presets).**
 
 ---
 
-### Feature 10: Multi-Currency Dividends
+### Feature 6: Bulk Entry Dialog UX
 
-**What changes:** The `Dividend` and `Transaction` tables already have `currency` fields. The display layer currently ignores them and assumes depot currency. Fix the display to show actual dividend currency.
+**What changes:** The bulk entry dialog is too narrow on desktop. Bulk entry buttons are confusing on mobile (no space for a spreadsheet layout).
 
-**Integration approach:** Display fix, no model changes.
+**Integration approach:** Pure UI changes to `bulk-transaction-form.tsx` and the dialog wrapper that renders it.
 
-**What to change:**
-- Dividend calendar table: show `amount currency` per row (e.g. "1.20 USD") instead of using depot currency for all
-- Per-currency subtotals: group by currency when summing expected payout totals
-- `AddTransactionDialog` for DIVIDEND type: auto-fill `currency` field from the holding's known currency (already available in `sellOptions` passed from the depot page — extend that object with currency)
+**Changes:**
+- Dialog `max-w` class: change from current value to `sm:max-w-4xl` for desktop width
+- Bulk entry trigger buttons: wrap in `hidden sm:flex` (or `sm:block`) to hide on mobile
+- Alternatively, move bulk entry to a separate route (`/depots/[id]/bulk-entry`) with a dedicated page for mobile-friendliness — but this is more invasive. Dialog approach is lower risk.
 
 **Modified files:**
-- `src/components/dividend-calendar-table.tsx` — show currency per row; per-currency sum groups instead of single total
-- `src/components/add-transaction-dialog.tsx` — when DIVIDEND type is selected and ticker chosen from sellOptions, set currency from holding's currency
-- `src/app/(app)/depots/[id]/page.tsx` — extend `sellOptions` shape to include `currency: string`
+- `src/components/bulk-transaction-form.tsx` — or the dialog wrapper in `depot-page-client.tsx` — widen dialog, conditionally hide trigger on mobile
 
-**No schema changes. No new API routes.**
+**No schema changes. No API changes.**
+
+---
+
+### Feature 7: Depot Visibility Polish
+
+**What changes:** Shared and public depots should visually distinguish from owned depots.
+
+**Integration approach:** Pure CSS/class changes to `DepotCard` and possibly the depot page header. A subtle background color difference (e.g., `bg-muted/30` for public, `bg-blue-950/20` for shared) plus a badge already exists (`Public`/`Private`).
+
+**Modified files:**
+- `src/components/depot-card.tsx` — apply conditional background class based on `isOwner` and `isPublic` props (both already passed)
+- Optionally `src/app/(app)/depots/[id]/page.tsx` — apply different page-level background wrapper class
+
+**No schema changes. No API changes.**
+
+---
+
+### Feature 8: Dead Code Deletion
+
+**What to delete:**
+- `src/components/watchlist-actions.tsx` — verified as dead code per PROJECT.md
+
+**No other changes.**
 
 ---
 
@@ -344,195 +433,235 @@ watchlist/page.tsx (RSC)
 
 | File | Type | Purpose |
 |------|------|---------|
-| `src/components/dashboard-summary-cards.tsx` | Client component | Total value, P&L, P&L% KPI cards across all depots |
-| `src/components/allocation-chart.tsx` | Client component | Recharts PieChart for ticker/depot allocation |
-| `src/components/sparkline-chart.tsx` | Client component | 40px Recharts line, no axes — reused in all table rows |
-| `src/components/multi-row-transaction-form.tsx` | Client component | Spreadsheet N-row transaction entry with quick-add repeat |
-| `src/components/csv-import-dialog.tsx` | Client component | CSV file upload, papaparse parse, preview table, confirm |
-| `src/components/dcf-sensitivity-table.tsx` | Client component | Growth × discount rate matrix using computeDcf() |
-| `src/app/api/depots/[id]/transactions/bulk/route.ts` | API route | Atomic batch transaction creation |
-| `src/app/api/depots/[id]/transactions/[txnId]/route.ts` | API route | PUT (update) and DELETE single transaction |
+| `src/lib/format-number.ts` | Utility | `formatNumber()` with thousand separators — central formatter |
+| `src/lib/stock/fx.ts` | Service | `getFxRate()` — Yahoo Finance currency pair fetch, FxRateCache read/write |
+| `src/app/(app)/stocks/[ticker]/page.tsx` | RSC page | Stock analysis hub: price chart, fundamentals, DCF link |
+| `src/components/stock-analysis-client.tsx` | Client component | 1yr Recharts price chart, time presets, fundamentals KPI cards |
 
 ### Modified Files
 
 | File | Change Summary |
 |------|----------------|
-| `src/app/(app)/dashboard/page.tsx` | Cross-depot aggregation query; pass data to new summary + allocation components |
-| `src/app/(app)/watchlist/page.tsx` | Add sparkline batch query; add held-tickers cross-reference; extend WatchlistRow |
-| `src/app/(app)/depots/[id]/page.tsx` | Add 30-day PriceCache batch for sparklines; extend sellOptions with currency |
-| `src/components/app-shell.tsx` | Remove MobileBottomNav import and render; remove pb-16 from main |
-| `src/components/mobile-nav.tsx` | Delete entire file |
-| `src/components/holdings-table.tsx` | Add `sparklineData?: number[]` to HoldingRow; render SparklineChart |
-| `src/components/watchlist-table.tsx` | Add sparklineData and inDepot to WatchlistRow; render both |
-| `src/components/transaction-history.tsx` | Add edit/delete actions per row |
-| `src/components/depot-holdings-section.tsx` | Swap AddTransactionDialog for MultiRowTransactionForm; add CSV import/export buttons; add null-price retry logic |
-| `src/components/dcf-calculator.tsx` | Add DcfSensitivityTable below results panel |
-| `src/components/dividend-calendar-table.tsx` | Per-currency display and subtotals |
-| `src/components/add-transaction-dialog.tsx` | Auto-fill currency for DIVIDEND from sellOptions currency |
-| `src/app/api/depots/[id]/transactions/route.ts` | Verify/fix cache warming logic; add CSV export via query param |
+| `src/lib/holdings.ts` | Add `computeDividendReturn()`, `computeTotalReturn()`, `ReturnMetrics` interface |
+| `src/lib/performance.ts` | Add `cashBalance?` to `ChartPoint`; track running cash in replay loop |
+| `src/lib/format-kpi.ts` | Delegate to `formatNumber()` for consistent thousand separator |
+| `prisma/schema.prisma` | Add `FxRateCache` model |
+| `src/app/(app)/depots/[id]/page.tsx` | Compute `dividendsReceived`, `totalReturn`; serialize new fields |
+| `src/app/(app)/dashboard/page.tsx` | FX-convert cross-currency depot values for unified totals |
+| `src/app/api/depots/[id]/transactions/route.ts` | Auto-populate `fxRate` via `getFxRate()` on POST |
+| `src/components/depot-performance-chart.tsx` | Add cash area; dynamic Y-axis domain; update CustomTooltip |
+| `src/components/depot-kpi-cards.tsx` | Add Total Return (dividends included) KPI card |
+| `src/components/portfolio-kpi-cards.tsx` | Add Total Return (dividends included) KPI card |
+| `src/components/holdings-table.tsx` | Ticker links to `/stocks/[ticker]`; apply `formatNumber()` |
+| `src/components/watchlist-table.tsx` | Ticker links to `/stocks/[ticker]`; apply `formatNumber()` |
+| `src/components/transaction-history.tsx` | Apply `formatNumber()` |
+| `src/components/depot-performance-chart.tsx` | Replace inline `toLocaleString` with `formatNumber()` |
+| `src/components/portfolio-kpi-cards.tsx` | Replace inline `formatCurrency` with `formatNumber()` |
+| `src/components/dividend-calendar-table.tsx` | Apply `formatNumber()` |
+| `src/components/depot-card.tsx` | Apply `formatNumber()`; conditional background for shared/public |
+| `src/components/bulk-transaction-form.tsx` | Wider dialog on desktop; hide bulk buttons on mobile |
+
+### Deleted Files
+
+| File | Reason |
+|------|--------|
+| `src/components/watchlist-actions.tsx` | Dead code — no current consumers |
 
 ---
 
 ## Data Flow Patterns
 
-### Pattern 1: RSC-First with Decimal Serialization
-
-Every new page feature follows this invariant without exception:
-
-```typescript
-// In RSC page:
-const data = await prisma.something.findMany(...)
-const serialized = data.map(row => ({
-  amount: row.amount.toFixed(2),          // Prisma.Decimal → string
-  bigIntField: row.bigIntField?.toString() ?? null,  // BigInt → string | null
-}))
-return <ClientComponent data={serialized} />
-
-// In client component Props interface:
-interface Props { amount: string }  // never Decimal, never BigInt
-```
-
-TypeScript does not catch Decimal-at-boundary violations — it is a silent runtime null. All interface types for cross-boundary props use `string | null`, never `Prisma.Decimal`.
-
-### Pattern 2: SWR-Style Price Fetching (Never Blocking)
-
-New pages that need current prices use `getCachedQuoteSWR`, never `getCachedQuote`:
-
-```typescript
-// Correct — non-blocking, returns cached value immediately:
-const quotes = await Promise.all(tickers.map(t => getCachedQuoteSWR(t)))
-
-// Wrong — may block RSC render on provider call for never-cached tickers:
-const quotes = await Promise.all(tickers.map(t => getCachedQuote(t)))
-```
-
-`getCachedQuoteSWR` returns `null` for never-cached tickers and `last known value` for stale tickers. Both are acceptable — the UI shows N/A for null and the price updates on next render.
-
-### Pattern 3: Batch DB Reads (No N+1)
-
-The depot page demonstrates the correct pattern:
-```typescript
-// Correct: one query for all tickers
-const fundamentalsRows = await prisma.fundamentalsCache.findMany({
-  where: { ticker: { in: tickers } }
-})
-const fundamentalsMap = new Map(fundamentalsRows.map(r => [r.ticker, r]))
-```
-
-Dashboard aggregation, sparkline batch queries, and the "In Depot" cross-reference all use this pattern. Never call per-ticker queries in a loop.
-
-### Pattern 4: Client Section Components Isolate State
-
-Heavy client features (performance chart, DCF calculator, multi-row form) are wrapped in a "section" client component. The RSC page handles data fetching and passes serialized props down. The section component owns all client-side state, loading indicators, and post-mutation refreshes.
+### Pattern 1: Total Return with Dividends
 
 ```
-RSC page              → fetches data, serializes, renders layout
-  └─ *Section (client) → owns useState, owns router.refresh(), owns async mutations
-       └─ *Table or *Chart (client) → pure presentational, receives plain props
+RSC DepotPage
+    |
+transactions[] (already fetched — all 5 types)
+    |
+    +---> computeHoldings(transactions)  → holdingsMap  [existing]
+    +---> computeDividendReturn(transactions)  → dividendsReceived  [NEW]
+    |
+    for each holding in holdingsMap:
+      currentMarketValue = qty × currentPrice  [existing]
+      totalCost = h.totalCost  [existing]
+      computeTotalReturn(totalCost, currentMarketValue, dividendsReceived)  [NEW]
+          |
+          → totalReturnPct (serialized to string → client)
+          → totalReturn (serialized to string → client)
+    |
+    holdingsDisplay[].totalReturnPct → HoldingsTable  [MODIFY]
+    depotKpiCards.totalReturn        → DepotKpiCards  [MODIFY]
 ```
 
-### Pattern 5: canWrite / canRead Authorization Pattern
+### Pattern 2: FX Rate Flow
 
-All API routes that modify depot data use the established helper pattern:
-```typescript
-async function canWrite(depotId: string, userId: string): Promise<boolean> {
-  const depot = await prisma.depot.findFirst({
-    where: { id: depotId, OR: [
-      { ownerId: userId },
-      { shares: { some: { userId, accessLevel: 'write' } } },
-    ]},
-    select: { id: true },
-  });
-  return depot !== null;
-}
+```
+POST /api/depots/[id]/transactions
+    |
+    if tx.currency !== depot.currency:
+      getFxRate(tx.currency, depot.currency)  [NEW, may return null]
+          |
+          FxRateCache check → if fresh: return cached
+          Yahoo Finance 'EURUSD=X' quote → store in FxRateCache
+    |
+    prisma.transaction.create({ ..., fxRate: fxRate ?? 1 })
+    |
+    [stored on transaction — preserved for historical replay]
+
+computePerformanceTimeline() already uses txn.fxRate → no change needed
 ```
 
-The bulk route and per-transaction edit/delete routes must copy this exact pattern. Never skip it.
+### Pattern 3: Stock Analysis Page
+
+```
+User navigates to /stocks/[ticker]
+    |
+RSC StockAnalysisPage
+    |
+    Parallel Prisma queries:
+      priceCache.findMany (1yr, orderBy date asc) → history[]
+      fundamentalsCache.findUnique              → fundamentals
+      (optional) dcfOverride.findUnique         → has saved DCF?
+    |
+    if history coverage < 50%:
+      yf.historical() backfill (same pattern as performance.ts lines 94-137)
+    |
+    Serialize: date.toISOString().slice(0,10), close.toNumber()
+    |
+    <StockAnalysisClient
+      ticker={upper}
+      history={serializedHistory}
+      fundamentals={serializedFundamentals}
+      currentPrice={number | null}
+      currency={string | null}
+    />
+    |
+    StockAnalysisClient (client):
+      useState: selectedRange = '1Y'  // '1M' | '3M' | '6M' | '1Y'
+      filteredHistory = history.filter(p => p.date >= rangeStart)
+      Recharts AreaChart on filteredHistory (no API call for range change)
+      Fundamentals KPI card grid
+      "DCF Calculator" button → /dcf/[ticker]
+```
+
+### Pattern 4: Performance Graph Cash Area
+
+```
+computePerformanceTimeline() — modify replay loop:
+
+Before (existing):
+  runningHoldings: Map<ticker, qty>
+  investedCapital: Decimal
+
+After (modified):
+  runningHoldings: Map<ticker, qty>
+  investedCapital: Decimal
+  cashBalance: Decimal   [NEW]
+
+  BUY:      cashBalance -= (qty × price + fees)
+  SELL:     cashBalance += (qty × price - fees)
+  CASH_IN:  cashBalance += price
+  CASH_OUT: cashBalance -= price
+  DIVIDEND: cashBalance += price
+
+ChartPoint emits: { date, investedCapital, marketValue, cashBalance }
+
+DepotPerformanceChart:
+  Adds <Area dataKey="cashBalance"> with gray fill, rendered before investedCapital
+  Y-axis domain: [min(cashBalance, investedCapital, marketValue) * 0.95,
+                  max(investedCapital, marketValue) * 1.05]
+```
 
 ---
 
 ## Build Order (Dependency Graph)
 
+Priority: foundational utilities before features that depend on them.
+
 ```
-Independent (can build in any order):
-  1. Navigation Cleanup         — subtractive, no deps, safe first
-  2. Valuation Bug Fix          — single API route + client retry, no deps
-  3. DCF Sensitivity Table      — pure client computation, no deps except existing dcf.ts
-  4. Multi-Currency Dividends   — data exists, display fix only
-  5. Watchlist "In Depot"       — extends RSC page, no new components needed
+Tier 1 — No dependencies (build first):
+  1. formatNumber() utility     — zero deps; all other number display depends on this
+  2. Apply thousand separators  — mechanical sweep using formatNumber(); test visually
+  3. Dead code deletion         — watchlist-actions.tsx; zero risk
 
-Leaf components first (needed by consumers):
-  6. SparklineChart component   — leaf component, no deps
+Tier 2 — Pure logic, no schema change:
+  4. computeDividendReturn() + computeTotalReturn()   — pure functions, no DB
+  5. Total return in depot KPI cards and holdings    — consumes step 4
 
-Infrastructure before consumers:
-  7. Bulk Transaction API       — required by features 8 and 9
-  8. Transaction Editing        — new route + table UI; independent of 7 but logical sibling
+Tier 3 — Performance graph (no schema change, isolated):
+  6. ChartPoint cashBalance field in performance.ts  — add optional field
+  7. DepotPerformanceChart cash area + Y-axis fix    — consumes step 6
 
-Feature-level (consume earlier infrastructure):
-  9. Dashboard Aggregation      — uses SparklineChart (step 6); extends dashboard RSC
-  10. CSV Import/Export         — uses Bulk API (step 7); adds CSV dialog
-  11. Multi-Row Transaction Form — uses Bulk API (step 7); replaces AddTransactionDialog
+Tier 4 — Schema change (requires migration):
+  8. FxRateCache Prisma model + migration            — DB change, do in isolation
+  9. getFxRate() in stock/fx.ts                      — depends on step 8
+  10. Auto-populate fxRate on transaction POST       — depends on step 9
+  11. FX conversion in dashboard + depot aggregation — depends on steps 9-10
+
+Tier 5 — New pages (no schema change):
+  12. StockAnalysisPage RSC + StockAnalysisClient    — independent of FX; needs formatNumber (step 1)
+  13. Update ticker links in holdings + watchlist    — depends on step 12 existing
+
+Tier 6 — Pure UI polish (no logic, no schema):
+  14. Bulk entry dialog wider + mobile hiding        — no deps
+  15. Depot shared/public visual distinction         — no deps
 ```
 
-**Critical path:** Steps 1–6 are independent of each other. Steps 9–11 depend on steps 6–7 respectively.
+**Critical path:** Steps 1-3 unlock parallel work. The schema migration at step 8 is the highest-risk step (SQLite migration in production — needs documented rollback).
+
+---
+
+## Anti-Patterns to Avoid
+
+### Anti-Pattern 1: FX Rate Fetch Inside Performance Replay Loop
+
+**What people do:** Call `getFxRate()` for each transaction inside the `computePerformanceTimeline()` day-by-day loop, making async calls inside an already-slow computation.
+
+**Why it's wrong:** The replay loop runs O(days × tickers). Async FX calls inside it compound latency and cause N DB roundtrips. The function is already slow on first run (historical Yahoo backfill).
+
+**Do this instead:** Pre-fetch all needed FX rates as a batch before the replay loop. Build an `fxMap: Map<'FROM→TO', number>` then use it inline. The `fxRate` is already stored on each `Transaction` — use `txn.fxRate` directly inside the loop (it was auto-populated at transaction entry time).
+
+### Anti-Pattern 2: Re-Fetching Dividend Transactions Separately
+
+**What people do:** Add a new Prisma query to fetch only DIVIDEND transactions for return calculation.
+
+**Why it's wrong:** The depot RSC page already fetches ALL transactions (`prisma.transaction.findMany({ where: { depotId: id } })`). Dividend transactions are already in that array. A second query is an unnecessary DB roundtrip.
+
+**Do this instead:** Pass the existing `transactions` array to `computeDividendReturn()`. Zero additional I/O.
+
+### Anti-Pattern 3: Making ChartPoint.cashBalance Breaking
+
+**What people do:** Change `ChartPoint` to require `cashBalance` (non-optional), breaking existing callers (dashboard uses `computePerformanceTimeline` for 30-day depot sparklines).
+
+**Why it's wrong:** `dashboard/page.tsx` calls `computePerformanceTimeline()` and uses the result for `DepotCard` sparklines. These callers don't need `cashBalance` and their consumers (`MarketValueSparkline`) don't accept it.
+
+**Do this instead:** `cashBalance?: number` — optional field. Existing callers work unchanged. `DepotPerformanceChart` checks `data.some(p => p.cashBalance != null)` before rendering the cash area.
+
+### Anti-Pattern 4: Blocking Transaction Save on FX Fetch Failure
+
+**What people do:** `await getFxRate()` in the transaction POST handler and return an error if it fails.
+
+**Why it's wrong:** Yahoo Finance FX quotes can fail for unknown currency pairs or rate limits. Blocking the transaction save makes the app brittle for cross-currency users.
+
+**Do this instead:** `const rate = await getFxRate(tx.currency, depot.currency) ?? 1`. Always default to 1. The FX rate is a best-effort enhancement, not a hard requirement. Stored FX rates can be corrected manually by re-submitting.
+
+### Anti-Pattern 5: Adding Another Data Fetch to StockAnalysisClient for Time Range Changes
+
+**What people do:** Wire the 1M/3M/6M/1Y time preset buttons in `StockAnalysisClient` to make API calls to a new `/api/stocks/[ticker]/history?from=...` route.
+
+**Why it's wrong:** The RSC page already loads 1yr of `PriceCache` data. 1M, 3M, 6M are subsets of the 1Y data. No additional fetch is needed.
+
+**Do this instead:** Client-side filter: `filteredHistory = history.filter(p => p.date >= rangeStart[selectedRange])`. Zero network roundtrips for range changes. If a user requests a range beyond 1yr, that is out of scope for v2.1.
 
 ---
 
 ## Scaling Considerations
 
-The app targets a small closed group (under 50 users). The scaling table below reflects architectural hygiene notes, not growth planning.
-
 | Scale | Architecture Adjustments |
 |-------|--------------------------|
-| Current (<50 users) | All current patterns adequate; SQLite and on-demand computation are fine |
-| 50–500 users | Dashboard aggregation query grows with depot count; consider reading from `DepotSnapshot` table (already in schema) for totals |
-| 500+ users | SQLite write contention becomes a concern; migrate to PostgreSQL via Prisma |
-
-The `DepotSnapshot` table exists in `prisma/schema.prisma` and is populated nightly. For the dashboard, reading the most-recent snapshot per depot would replace the full transaction-replay approach if performance becomes a concern.
-
----
-
-## Anti-Patterns
-
-### Anti-Pattern 1: Calling getCachedFundamentals in a Loop
-
-**What people do:** When adding sparklines or new KPI display, iterate over tickers and call `getCachedFundamentals(ticker)` per ticker inside the RSC page.
-
-**Why it's wrong:** Each call is a separate DB query. 20 holdings = 20 serial queries where one `findMany` suffices. The depot page already demonstrates the correct batch pattern.
-
-**Do this instead:** `prisma.fundamentalsCache.findMany({ where: { ticker: { in: tickers } } })` then build a Map.
-
-### Anti-Pattern 2: Crossing the RSC Boundary with Decimal Objects
-
-**What people do:** Pass a `Prisma.Decimal` prop from a server component to a client component.
-
-**Why it's wrong:** Next.js silently drops non-serializable values at the RSC boundary, causing null values with no console error. TypeScript does not detect this.
-
-**Do this instead:** Always call `.toFixed(n)` before passing. All `Props` interfaces for client components use `string | null`, never `Decimal`.
-
-### Anti-Pattern 3: Dashboard Aggregation Client-Side via API Requests
-
-**What people do:** Fetch each depot's data via separate client-side API calls in a useEffect, then aggregate in the browser.
-
-**Why it's wrong:** N network requests with sequential loading states. The RSC page has direct Prisma access and auth context — there is no reason to add the network hop.
-
-**Do this instead:** Aggregate in the RSC page function. Only the rendered summary cards need to be client components (for any interactive elements).
-
-### Anti-Pattern 4: New API Routes for Data Fetchable Directly in RSC
-
-**What people do:** Create `/api/dashboard/summary` because the data "feels like an API."
-
-**Why it's wrong:** Dashboard page is an RSC. RSC pages can query Prisma directly. An extra API route adds an HTTP round-trip, JSON serialization, and an auth check.
-
-**Do this instead:** Query Prisma directly in the RSC page function. Only use API routes when a client component needs data _after_ initial render (performance chart pattern) or for mutations.
-
-### Anti-Pattern 5: Bulk CSV Import via Server-Side CSV Parsing
-
-**What people do:** Accept a multipart/form-data file upload to the server and parse the CSV there.
-
-**Why it's wrong:** Adds multipart parsing complexity to the server. Users cannot see or fix validation errors before data is committed. The server must hold the file in memory.
-
-**Do this instead:** Parse CSV client-side with papaparse, render a preview table for user confirmation, then submit the validated rows as a JSON array to the existing bulk endpoint.
+| Current (<50 users) | All patterns adequate. SQLite FxRateCache adds one table. |
+| 50–500 users | FxRateCache prevents repeated Yahoo calls; rates cached per day. Performance timeline computation grows with depot count on dashboard — consider DepotSnapshot table (already in schema) for cached summaries. |
+| 500+ users | SQLite write contention. Migrate to PostgreSQL via Prisma. |
 
 ---
 
@@ -542,35 +671,40 @@ The `DepotSnapshot` table exists in `prisma/schema.prisma` and is populated nigh
 
 | Service | Integration Pattern | Notes |
 |---------|---------------------|-------|
-| Yahoo Finance v3 | `YahooFinance` class via `yahoo-provider.ts`; wrapped by service layer | No changes for v2.0 |
-| Finnhub | `finnhub-provider.ts`; fallback only | No changes for v2.0 |
-| PriceCache (SQLite) | Batch reads via `prisma.priceCache.findMany` | Sparklines read existing date-series; no new writes |
+| Yahoo Finance v3 (prices) | `YahooFinance` instance, `yf.historical()` | Existing pattern in `performance.ts` — reused for stock analysis page history |
+| Yahoo Finance v3 (FX) | `yf.quote('EURUSD=X')` | New pattern in `fx.ts`. Currency pair ticker format: `${FROM}${TO}=X` |
+| Yahoo Finance v3 (search) | `yf.search()` | Existing — no changes |
+| Finnhub | `finnhub-provider.ts` | Fallback only — no changes |
 
 ### Internal Boundaries
 
 | Boundary | Communication | Notes |
 |----------|---------------|-------|
-| RSC page ↔ Client section components | Serialized plain objects as props | `.toFixed()` required — enforced by convention |
-| Client components ↔ API routes | `fetch()` with JSON body | All existing routes remain unchanged |
-| `computeDcf()` ↔ `DcfSensitivityTable` | Direct synchronous call in client component | Pure function, no I/O, safe to call N×M times per render |
-| Bulk API route ↔ existing single-add route | `CreateTransactionSchema` from shared module | Import and reuse; do not duplicate validation logic |
-| `CsvImportDialog` ↔ Bulk API | JSON body (parsed client-side) | No multipart; papaparse runs in browser |
+| RSC page → Client component | Serialized plain objects (no Decimal/Date/BigInt) | Existing constraint — enforce on all new components |
+| `holdings.ts` → depot page | Pure function call, no async | `computeDividendReturn` adds zero I/O |
+| `performance.ts` → API route | Async, returns `ChartPoint[]` | Adding `cashBalance?` is backward-compatible |
+| `fx.ts` → transactions POST | Async `getFxRate()`, may return null | Always `?? 1` fallback |
+| Stock analysis page → DCF page | Navigation link (`/dcf/[ticker]`) | No shared state — pure URL navigation |
+| `formatNumber()` → all displays | Direct import, synchronous | Single import replaces scattered `toLocaleString` calls |
 
 ---
 
 ## Sources
 
-- Direct codebase analysis: `src/app/(app)/depots/[id]/page.tsx` — RSC data flow pattern, serialization convention
-- Direct codebase analysis: `src/lib/stock/service.ts` — `getCachedQuoteSWR` / `warmTickerCache` behavior
-- Direct codebase analysis: `src/app/api/depots/[id]/transactions/route.ts` — auth, schema, cache warming
-- Direct codebase analysis: `src/lib/holdings.ts` — `computeHoldings`, `computeCashBalance`
-- Direct codebase analysis: `src/lib/performance.ts` — `computePerformanceTimeline`
-- Direct codebase analysis: `src/lib/dcf.ts` — `computeDcf`, pure function contract
-- Direct codebase analysis: `src/components/dcf-calculator.tsx` — existing DCF UI patterns
-- Direct codebase analysis: `src/components/app-shell.tsx` + `mobile-nav.tsx` — current navigation structure
-- Direct codebase analysis: `prisma/schema.prisma` — full data model, existing `currency` fields on Dividend and Transaction
+- Direct codebase inspection: `src/lib/holdings.ts` — `computeHoldings`, `computeCashBalance`, `TxnInput` interface
+- Direct codebase inspection: `src/lib/performance.ts` — `computePerformanceTimeline`, `ChartPoint`, existing `fxRate` usage at line 165
+- Direct codebase inspection: `src/lib/format-kpi.ts` — current formatter (no thousand separator)
+- Direct codebase inspection: `src/lib/stock/service.ts` — `getCachedQuoteSWR`, `warmTickerCache` patterns
+- Direct codebase inspection: `src/lib/stock/cache.ts` — `FxRateCache` design informed by existing `PriceCache` pattern
+- Direct codebase inspection: `prisma/schema.prisma` — `Transaction.fxRate Decimal @default(1)` and `Transaction.currency String` exist already
+- Direct codebase inspection: `src/app/(app)/depots/[id]/page.tsx` — RSC data orchestration pattern, RSC boundary serialization
+- Direct codebase inspection: `src/app/(app)/dashboard/page.tsx` — currency-group aggregation, `computePerformanceTimeline` call pattern
+- Direct codebase inspection: `src/app/(app)/dcf/[ticker]/page.tsx` — RSC pattern for ticker pages (template for stock analysis page)
+- Direct codebase inspection: `src/components/depot-performance-chart.tsx` — existing chart structure for cash area addition
+- Direct codebase inspection: `src/components/portfolio-kpi-cards.tsx` — `CurrencyGroupSummary` interface, existing `formatCurrency`
+- Direct inspection: `src/app/api/depots/[id]/performance/route.ts` — confirms API route serializes `ChartPoint[]` directly
 
 ---
 
-*Architecture research for: Depot Manager v2.0 User Experience*
-*Researched: 2026-02-27*
+*Architecture research for: Depot Manager v2.1 Analytics & Polish*
+*Researched: 2026-02-28*
