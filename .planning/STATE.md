@@ -72,5 +72,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Roadmap created — Phase 15 ready to plan
+Stopped at: Completed 15-04-PLAN.md — UAT UI fixes (decimal places, dialog width, depot max-width)
 Resume file: None
