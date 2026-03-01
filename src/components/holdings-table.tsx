@@ -10,6 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatKpi } from '@/lib/format-kpi';
+import { formatNumber, formatCurrency, formatPercent } from '@/lib/format';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PriceSparkline } from '@/components/price-sparkline';
 
@@ -19,9 +20,11 @@ export interface HoldingRow {
   avgCost: string;          // Decimal.toFixed(4)
   totalCost: string;        // Decimal.toFixed(2)
   currentPrice: string | null;
-  unrealizedPnl: string | null;
-  unrealizedPnlPct: string | null;
+  unrealizedPnl: string | null;     // total P&L incl dividends: (marketValue - totalCost + dividendsReceived)
+  unrealizedPnlPct: string | null;  // total return % incl dividends
   currency: string;
+  dividendsReceived: string;        // Decimal.toFixed(2), "0.00" if none
+  totalReturnPct: string | null;    // total return % incl dividends, null if no price
   // KPI fields — null means no data available (FundamentalsCache miss or null field)
   peRatio: string | null;
   pbRatio: string | null;
@@ -65,8 +68,8 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
             <TableHead>Avg Cost</TableHead>
             <TableHead>Current Price</TableHead>
             <TableHead className="hidden sm:table-cell w-24">Trend</TableHead>
-            <TableHead>Unrealized P&amp;L</TableHead>
-            <TableHead>P&amp;L %</TableHead>
+            <TableHead>Total P&amp;L</TableHead>
+            <TableHead>Total Return</TableHead>
             <TableHead className="text-right">P/E</TableHead>
             <TableHead className="text-right">P/B</TableHead>
             <TableHead className="text-right">Div Yield</TableHead>
@@ -95,17 +98,13 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
                 </TableCell>
                 <TableCell className="tabular-nums">{stripTrailingZeros(row.quantity)}</TableCell>
                 <TableCell className="tabular-nums">
-                  {row.avgCost}{' '}
-                  <span className="text-muted-foreground text-xs">{row.currency}</span>
+                  {formatCurrency(parseFloat(row.avgCost), row.currency, 4)}
                 </TableCell>
                 <TableCell className="tabular-nums">
                   {isLoading && row.currentPrice === null
                     ? <Skeleton className="h-4 w-20" />
                     : row.currentPrice !== null ? (
-                        <>
-                          {row.currentPrice}{' '}
-                          <span className="text-muted-foreground text-xs">{row.currency}</span>
-                        </>
+                        formatCurrency(parseFloat(row.currentPrice), row.currency, 4)
                       ) : (
                         <span className="text-muted-foreground">N/A</span>
                       )}
@@ -115,17 +114,14 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
                 </TableCell>
                 <TableCell className={`tabular-nums ${pnlClass}`}>
                   {row.unrealizedPnl !== null ? (
-                    <>
-                      {row.unrealizedPnl}{' '}
-                      <span className="text-xs">{row.currency}</span>
-                    </>
+                    formatCurrency(parseFloat(row.unrealizedPnl), row.currency)
                   ) : (
                     <span className="text-muted-foreground">N/A</span>
                   )}
                 </TableCell>
                 <TableCell className={`tabular-nums ${pnlClass}`}>
                   {row.unrealizedPnlPct !== null ? (
-                    <>{row.unrealizedPnlPct}%</>
+                    formatPercent(parseFloat(row.unrealizedPnlPct))
                   ) : (
                     <span className="text-muted-foreground">N/A</span>
                   )}
@@ -158,8 +154,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
               <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className={parseFloat(cashBalance) < 0 ? 'text-red-500' : ''}>
-                {cashBalance}{' '}
-                <span className="text-muted-foreground text-xs">{depotCurrency}</span>
+                {formatCurrency(parseFloat(cashBalance), depotCurrency)}
               </TableCell>
               <TableCell className="hidden sm:table-cell text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>

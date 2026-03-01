@@ -58,6 +58,15 @@ export default async function DepotPage({
   // Serialize to string before RSC boundary — Decimal objects cannot cross RSC boundary
   const cashBalance = computeCashBalance(transactions).toFixed(2);
 
+  // Sum dividends received per ticker for total return calculation
+  const dividendsByTicker = new Map<string, Prisma.Decimal>();
+  for (const txn of transactions) {
+    if (txn.type === 'DIVIDEND' && txn.ticker != null) {
+      const prev = dividendsByTicker.get(txn.ticker) ?? new Prisma.Decimal(0);
+      dividendsByTicker.set(txn.ticker, prev.plus(txn.price));
+    }
+  }
+
   // Fetch current quotes in parallel for all held tickers
   const quotes = await Promise.all(tickers.map((t) => getCachedQuoteSWR(t)));
   const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
@@ -105,14 +114,18 @@ export default async function DepotPage({
     const quote = quoteMap.get(h.ticker);
     const currentPriceDecimal =
       quote?.price != null ? new Prisma.Decimal(quote.price) : null;
-    const unrealizedPnl =
+    const dividendsReceived = dividendsByTicker.get(h.ticker) ?? new Prisma.Decimal(0);
+    // Total P&L = unrealized capital gain + dividends received
+    const capitalGain =
       currentPriceDecimal && !h.avgCost.isZero()
         ? currentPriceDecimal.minus(h.avgCost).times(h.quantity)
         : null;
-    const unrealizedPnlPct =
-      unrealizedPnl && !h.totalCost.isZero()
-        ? unrealizedPnl.dividedBy(h.totalCost).times(100)
-        : null;
+    const totalPnl = capitalGain != null
+      ? capitalGain.plus(dividendsReceived)
+      : null;
+    const totalReturnPct = totalPnl && !h.totalCost.isZero()
+      ? totalPnl.dividedBy(h.totalCost).times(100)
+      : null;
     const fundamentals = fundamentalsMap.get(h.ticker) ?? null;
     return {
       ticker: h.ticker,
@@ -120,9 +133,11 @@ export default async function DepotPage({
       avgCost: h.avgCost.toFixed(4),
       totalCost: h.totalCost.toFixed(2),
       currentPrice: currentPriceDecimal?.toFixed(4) ?? null,
-      unrealizedPnl: unrealizedPnl?.toFixed(2) ?? null,
-      unrealizedPnlPct: unrealizedPnlPct?.toFixed(2) ?? null,
+      unrealizedPnl: totalPnl?.toFixed(2) ?? null,
+      unrealizedPnlPct: totalReturnPct?.toFixed(2) ?? null,
       currency: quote?.currency ?? "N/A",
+      dividendsReceived: dividendsReceived.toFixed(2),
+      totalReturnPct: totalReturnPct?.toFixed(2) ?? null,
       // KPI fields — serialize Decimal? to string|null; null = no data (show N/A in UI)
       // Decision [03-03]: Decimal objects cannot cross RSC boundary — must call .toFixed()
       peRatio: fundamentals?.peRatio?.toFixed(2) ?? null,
