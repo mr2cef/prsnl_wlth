@@ -248,6 +248,15 @@ model WatchlistTag {
   @@id([entryId, tagId])
 }
 
+model FxRateCache {
+  fromCurrency String
+  toCurrency   String
+  rate         Decimal
+  fetchedAt    DateTime
+
+  @@id([fromCurrency, toCurrency])
+}
+
 model DcfOverride {
   id                 String   @id @default(cuid())
   userId             String
