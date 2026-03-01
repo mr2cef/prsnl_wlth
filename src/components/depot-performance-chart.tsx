@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import {
   ComposedChart,
   Area,
@@ -26,16 +27,17 @@ interface CustomTooltipProps {
     payload: ChartPoint;
   }>;
   label?: string;
+  hasCash?: boolean;
 }
 
-function CustomTooltip({ active, payload }: CustomTooltipProps) {
+function CustomTooltip({ active, payload, hasCash }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
 
   const point = payload[0].payload;
-  const gainLoss = point.totalReturn - point.investedCapital;
+  const gainLoss = point.totalDepotValue - point.investedCapital;
   const gainLossPct =
     point.investedCapital > 0
-      ? ((point.totalReturn - point.investedCapital) / point.investedCapital) * 100
+      ? ((point.totalDepotValue - point.investedCapital) / point.investedCapital) * 100
       : 0;
   const isPositive = gainLoss >= 0;
 
@@ -46,31 +48,37 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
       </p>
       <div className="space-y-0.5">
         <p className="text-muted-foreground">
+          Total Value:{" "}
+          <span className="text-foreground font-bold">
+            {formatNumber(point.totalDepotValue)}
+          </span>
+        </p>
+        <p className="text-muted-foreground">
+          Stock Holdings:{" "}
+          <span className="text-foreground font-medium">
+            {formatNumber(point.stockHoldings)}
+          </span>
+        </p>
+        {hasCash && (
+          <p className="text-muted-foreground">
+            Cash:{" "}
+            <span className="text-foreground font-medium">
+              {formatNumber(point.cashBalance)}
+            </span>
+          </p>
+        )}
+        <p className="text-muted-foreground">
           Invested:{" "}
           <span className="text-foreground font-medium">
             {formatNumber(point.investedCapital)}
           </span>
         </p>
         <p className="text-muted-foreground">
-          Market Value:{" "}
-          <span className="text-foreground font-medium">
-            {formatNumber(point.marketValue)}
-          </span>
-        </p>
-        {point.dividendAccumulated > 0 && (
-          <p className="text-muted-foreground">
-            Dividends:{" "}
-            <span className="text-foreground font-medium">
-              {formatNumber(point.dividendAccumulated)}
-            </span>
-          </p>
-        )}
-        <p className="text-muted-foreground">
-          Total Return:{" "}
+          Gain/Loss:{" "}
           <span
             className={`font-medium ${isPositive ? "text-green-500" : "text-red-500"}`}
           >
-            {formatNumber(gainLoss)}{" "}
+            {isPositive ? "+" : ""}{formatNumber(gainLoss)}{" "}
             ({isPositive ? "+" : ""}{gainLossPct.toFixed(2)}%)
           </span>
         </p>
@@ -84,16 +92,30 @@ export function DepotPerformanceChart({
 }: DepotPerformanceChartProps) {
   if (data.length === 0) return null;
 
-  // Determine overall gain/loss for gap fill color (based on total return including dividends)
+  // Dynamic Y-axis domain (PERF-01)
+  const yDomain = useMemo<[number, number]>(() => {
+    if (data.length === 0) return [0, 1];
+    const yMax = Math.max(
+      ...data.map((p) => p.totalDepotValue),
+      ...data.map((p) => p.investedCapital)
+    );
+    const yMin = Math.min(
+      ...data.map((p) => Math.min(p.investedCapital, p.totalDepotValue))
+    );
+    const range = yMax - yMin || 1;
+    const padding = range * 0.1;
+    return [Math.max(0, yMin - padding), yMax + padding * 0.5];
+  }, [data]);
+
+  // Conditional cash area (PERF-02)
+  const hasCash = data.some((p) => p.cashBalance > 0);
+
+  // Gain/loss color for gap fill
   const last = data[data.length - 1];
-  const isOverallPositive = last.totalReturn >= last.investedCapital;
-  const hasDividends = data.some((p) => p.dividendAccumulated > 0);
+  const isOverallPositive = last.totalDepotValue >= last.investedCapital;
   const gapFillColor = isOverallPositive
     ? "rgba(34, 197, 94, 0.25)"
     : "rgba(239, 68, 68, 0.25)";
-  const gapStrokeColor = isOverallPositive
-    ? "rgba(34, 197, 94, 0.6)"
-    : "rgba(239, 68, 68, 0.6)";
 
   return (
     <ResponsiveContainer width="100%" height={350}>
@@ -116,6 +138,7 @@ export function DepotPerformanceChart({
           minTickGap={40}
         />
         <YAxis
+          domain={yDomain}
           tickFormatter={(v: number) => formatNumber(v, 0)}
           tick={{ fontSize: 11 }}
           tickLine={false}
@@ -123,9 +146,9 @@ export function DepotPerformanceChart({
           width={55}
         />
 
-        <Tooltip content={<CustomTooltip />} />
+        <Tooltip content={<CustomTooltip hasCash={hasCash} />} />
 
-        {/* Invested capital as subtle filled area */}
+        {/* Layer 1: Invested capital as subtle filled area (baseline reference) */}
         <Area
           type="monotone"
           dataKey="investedCapital"
@@ -136,40 +159,50 @@ export function DepotPerformanceChart({
           name="Invested Capital"
         />
 
-        {/* Gap area between total return and invested capital */}
+        {/* Layer 2: Gap fill (green/red) between invested capital and total depot value */}
         <Area
           type="monotone"
-          dataKey="totalReturn"
-          stroke={gapStrokeColor}
+          dataKey="totalDepotValue"
+          stroke="none"
           strokeWidth={0}
           fill={gapFillColor}
           dot={false}
           name="Gap"
         />
 
-        {/* Market value as bold line */}
-        <Line
-          type="monotone"
-          dataKey="marketValue"
-          stroke="hsl(var(--chart-1))"
-          strokeWidth={2}
-          dot={false}
-          name="Market Value"
-        />
-
-        {/* Total return line (market value + dividends) — only render if dividends exist */}
-        {hasDividends && (
-          <Line
+        {/* Layer 3: Cash balance area (gray, only when hasCash) */}
+        {hasCash && (
+          <Area
             type="monotone"
-            dataKey="totalReturn"
-            stroke="hsl(var(--chart-3))"
-            strokeWidth={2}
-            strokeDasharray="6 3"
+            dataKey="cashBalance"
+            stackId="depot"
+            stroke="none"
+            fill="rgba(120, 120, 120, 0.30)"
             dot={false}
-            name="Total Return"
+            name="Cash"
           />
         )}
 
+        {/* Layer 4: Stock holdings area (transparent — stacking for structure) */}
+        <Area
+          type="monotone"
+          dataKey="stockHoldings"
+          stackId="depot"
+          stroke="none"
+          fill="transparent"
+          dot={false}
+          name="Stock Holdings"
+        />
+
+        {/* Layer 5: Total depot value as bold line at top (PERF-03) */}
+        <Line
+          type="monotone"
+          dataKey="totalDepotValue"
+          stroke="hsl(var(--chart-1))"
+          strokeWidth={2}
+          dot={false}
+          name="Total Value"
+        />
       </ComposedChart>
     </ResponsiveContainer>
   );
