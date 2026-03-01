@@ -142,7 +142,7 @@ Phases execute in numeric order: 15 → 16 → 17 → 18
 | 14. v2.0 Cleanup | v2.0 | 1/1 | Complete | 2026-02-28 |
 | 15. Returns & Display Foundation | 6/6 | Complete    | 2026-03-01 | - |
 | 16. Performance Graph | 2/2 | Complete    | 2026-03-01 | - |
-| 17. FX Conversion | 3/3 | Complete   | 2026-03-01 | - |
+| 17. FX Conversion | 3/3 | Complete    | 2026-03-01 | - |
 | 18. Stock Analysis Page | v2.1 | 0/? | Not started | - |
 
 ### Phase 19: Bulk Dialog & Chart Redesign
