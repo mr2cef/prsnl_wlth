@@ -141,7 +141,7 @@ Phases execute in numeric order: 15 → 16 → 17 → 18
 | 13. Bulk Data Entry and CSV | v2.0 | 3/3 | Complete | 2026-02-28 |
 | 14. v2.0 Cleanup | v2.0 | 1/1 | Complete | 2026-02-28 |
 | 15. Returns & Display Foundation | 6/6 | Complete    | 2026-03-01 | - |
-| 16. Performance Graph | v2.1 | 0/? | Not started | - |
+| 16. Performance Graph | 1/2 | In Progress|  | - |
 | 17. FX Conversion | v2.1 | 0/? | Not started | - |
 | 18. Stock Analysis Page | v2.1 | 0/? | Not started | - |
 
@@ -150,7 +150,7 @@ Phases execute in numeric order: 15 → 16 → 17 → 18
 **Goal:** [To be planned]
 **Requirements**: TBD
 **Depends on:** Phase 18
-**Plans:** 0 plans
+**Plans:** 1/2 plans executed
 
 Plans:
 - [ ] TBD (run /gsd:plan-phase 19 to break down)

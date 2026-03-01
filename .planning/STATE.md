@@ -18,14 +18,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-02-28)
 
 **Core value:** Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
-**Current focus:** Phase 15 — Returns & Display Foundation
+**Current focus:** Phase 16 — Performance Graph
 
 ## Current Position
 
-Phase: 15 of 18 (Returns & Display Foundation)
-Plan: — (not yet planned)
-Status: Ready to plan
-Last activity: 2026-03-01 — Roadmap created for v2.1 Analytics & Polish
+Phase: 16 of 18 (Performance Graph)
+Plan: 16-01 complete, executing 16-02
+Status: In progress
+Last activity: 2026-03-01 — Plan 16-01 complete: cash tracking data model + consumer migration
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -78,5 +78,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 15-06-PLAN.md — wire totalDividends to DepotKpiCards (RETN-02 closed, Phase 15 complete)
+Stopped at: Completed 16-01-PLAN.md — extended ChartPoint with cash tracking, migrated all consumers
 Resume file: None
