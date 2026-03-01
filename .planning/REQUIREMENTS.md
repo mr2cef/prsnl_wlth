@@ -14,7 +14,7 @@ Requirements for milestone v2.1 Analytics & Polish. Each maps to roadmap phases.
 
 ### Multicurrency
 
-- [ ] **FX-01**: Each holding's current market value is converted to the depot's base currency using live FX rates
+- [x] **FX-01**: Each holding's current market value is converted to the depot's base currency using live FX rates
 - [ ] **FX-02**: Portfolio dashboard shows unified totals per depot base currency (across holdings with different stock currencies)
 - [x] **FX-03**: FX rates cached in FxRateCache model with same TTL as stock quotes; fetched via Yahoo Finance FX pairs
 
@@ -159,7 +159,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PERF-01 | Phase 16 | Complete |
 | PERF-02 | Phase 16 | Complete |
 | PERF-03 | Phase 16 | Complete |
-| FX-01 | Phase 17 | Pending |
+| FX-01 | Phase 17 | Complete |
 | FX-02 | Phase 17 | Pending |
 | FX-03 | Phase 17 | Complete |
 | STCK-01 | Phase 18 | Pending |
