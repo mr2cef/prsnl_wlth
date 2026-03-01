@@ -11,6 +11,10 @@ import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
 import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
 import type { AllocationEntry } from "@/components/portfolio-allocation-chart";
 import { computePerformanceTimeline } from "@/lib/performance";
+import { computeHoldings, computeCashBalance } from "@/lib/holdings";
+import { getCachedQuoteSWR } from "@/lib/stock/service";
+import { getCachedFxRate } from "@/lib/stock/fx-service";
+import { convertAmount } from "@/lib/fx";
 import { Plus } from "lucide-react";
 
 export default async function DashboardPage() {
@@ -61,55 +65,118 @@ export default async function DashboardPage() {
     })
   );
 
-  // Aggregate by currency group
-  const byCurrencyMap = new Map<string, typeof depotTimelines>();
-  for (const dt of depotTimelines) {
-    const group = byCurrencyMap.get(dt.currency) ?? [];
+  // Compute FX-converted totals per depot (for KPI cards and donut chart)
+  const depotFxTotals = await Promise.all(
+    myDepots.map(async (depot) => {
+      const txns = await prisma.transaction.findMany({
+        where: { depotId: depot.id },
+        orderBy: { date: "asc" },
+      });
+
+      // Compute holdings and cash
+      const holdingsMap = computeHoldings(txns);
+      const cashBalance = computeCashBalance(txns).toNumber();
+      const tickers = Array.from(holdingsMap.keys());
+
+      // Fetch current quotes
+      const quotes = await Promise.all(tickers.map(t => getCachedQuoteSWR(t)));
+      const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
+
+      // Collect unique foreign currencies
+      const stockCurrencies = [...new Set(
+        tickers
+          .map(t => quoteMap.get(t)?.currency)
+          .filter((c): c is string => c != null && c !== 'N/A' && c !== depot.currency)
+      )];
+
+      // Batch fetch FX rates
+      const fxRates = new Map<string, number | null>();
+      fxRates.set(depot.currency, 1);
+      await Promise.all(
+        stockCurrencies.map(async (c) => {
+          const rate = await getCachedFxRate(c, depot.currency);
+          fxRates.set(c, rate);
+        })
+      );
+
+      // Compute FX-converted total market value and invested capital
+      let totalMarketValue = cashBalance; // cash already in depot base currency
+      let totalInvested = 0;
+
+      for (const [ticker, holding] of holdingsMap) {
+        const quote = quoteMap.get(ticker);
+        const stockCurrency = quote?.currency ?? 'N/A';
+        const price = quote?.price ?? null;
+
+        // Market value: convert stock value to depot currency
+        if (price !== null) {
+          const nativeMv = price * holding.quantity.toNumber();
+          const convertedMv = convertAmount(nativeMv, stockCurrency, depot.currency, fxRates);
+          totalMarketValue += convertedMv ?? nativeMv; // fallback to native if no rate
+        }
+
+        // Invested capital: totalCost is in native currency, convert to depot currency
+        const nativeCost = holding.totalCost.toNumber();
+        const convertedCost = convertAmount(nativeCost, stockCurrency, depot.currency, fxRates);
+        totalInvested += convertedCost ?? nativeCost;
+      }
+
+      return {
+        depotId: depot.id,
+        depotName: depot.name,
+        currency: depot.currency,
+        totalMarketValue,
+        totalInvested,
+      };
+    })
+  );
+
+  // Aggregate FX-converted totals by currency group
+  const fxByCurrencyMap = new Map<string, typeof depotFxTotals>();
+  for (const dt of depotFxTotals) {
+    const group = fxByCurrencyMap.get(dt.currency) ?? [];
     group.push(dt);
-    byCurrencyMap.set(dt.currency, group);
+    fxByCurrencyMap.set(dt.currency, group);
   }
 
-  const currencyGroups: CurrencyGroupSummary[] = Array.from(byCurrencyMap.entries()).map(
+  const currencyGroups: CurrencyGroupSummary[] = Array.from(fxByCurrencyMap.entries()).map(
     ([currency, summaries]) => {
-      const totalMarketValue = summaries.reduce(
-        (sum, d) => sum + (d.lastPoint?.totalDepotValue ?? 0),
-        0
-      );
-      const totalInvested = summaries.reduce(
-        (sum, d) => sum + (d.lastPoint?.investedCapital ?? 0),
-        0
-      );
+      const totalMarketValue = summaries.reduce((sum, d) => sum + d.totalMarketValue, 0);
+      const totalInvested = summaries.reduce((sum, d) => sum + d.totalInvested, 0);
       const pnl = totalMarketValue - totalInvested;
       const pnlPct = totalInvested > 0 ? (pnl / totalInvested) * 100 : 0;
       return { currency, totalMarketValue, totalInvested, pnl, pnlPct };
     }
   );
 
-  // Build allocation entries per currency group
+  // Build allocation entries per currency group (using FX-converted values)
   const allocationsByCurrency = new Map<string, AllocationEntry[]>();
-  for (const [currency, summaries] of byCurrencyMap.entries()) {
+  for (const [currency, summaries] of fxByCurrencyMap.entries()) {
     const entries: AllocationEntry[] = summaries.map((s) => ({
       name: s.depotName,
-      value: s.lastPoint?.totalDepotValue ?? 0,
+      value: s.totalMarketValue,
     }));
     allocationsByCurrency.set(currency, entries);
   }
 
-  // Build per-depot lookup for DepotCard props
+  // Build per-depot lookup for DepotCard props (FX-converted market value + sparklines from timeline)
   const depotSummaryMap = new Map(
-    depotTimelines.map((dt) => [
-      dt.depotId,
-      {
-        marketValue: dt.lastPoint?.totalDepotValue ?? null,
-        pnlPct:
-          dt.lastPoint && dt.lastPoint.investedCapital > 0
-            ? ((dt.lastPoint.totalDepotValue - dt.lastPoint.investedCapital) /
-                dt.lastPoint.investedCapital) *
-              100
-            : null,
-        sparklineData: dt.chartPoints,
-      },
-    ])
+    depotTimelines.map((dt) => {
+      const fxTotal = depotFxTotals.find(f => f.depotId === dt.depotId);
+      return [
+        dt.depotId,
+        {
+          marketValue: fxTotal?.totalMarketValue ?? dt.lastPoint?.totalDepotValue ?? null,
+          pnlPct:
+            fxTotal && fxTotal.totalInvested > 0
+              ? ((fxTotal.totalMarketValue - fxTotal.totalInvested) / fxTotal.totalInvested) * 100
+              : dt.lastPoint && dt.lastPoint.investedCapital > 0
+                ? ((dt.lastPoint.totalDepotValue - dt.lastPoint.investedCapital) / dt.lastPoint.investedCapital) * 100
+                : null,
+          sparklineData: dt.chartPoints,
+        },
+      ];
+    })
   );
 
   return (
