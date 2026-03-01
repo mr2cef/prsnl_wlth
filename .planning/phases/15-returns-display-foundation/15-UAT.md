@@ -1,5 +1,5 @@
 ---
-status: complete
+status: diagnosed
 phase: 15-returns-display-foundation
 source: 15-04-SUMMARY.md, 15-05-SUMMARY.md, 15-06-SUMMARY.md
 started: 2026-03-01T20:00:00Z
@@ -49,10 +49,14 @@ skipped: 0
   reason: "User reported: bulk entry is still too small"
   severity: major
   test: 2
-  root_cause: ""
-  artifacts: []
-  missing: []
-  debug_session: ""
+  root_cause: "dialog.tsx max-w-[calc(100%-2rem)] caps all dialogs at viewport-minus-32px across ALL breakpoints, preventing sm:max-w-5xl from taking effect"
+  artifacts:
+    - path: "src/components/ui/dialog.tsx"
+      issue: "Line 64 max-w-[calc(100%-2rem)] overrides consumer max-width at all breakpoints"
+    - path: "src/components/bulk-transaction-form.tsx"
+      issue: "Line 176 sm:max-w-5xl is correct but ineffective due to dialog's calc() constraint"
+  missing:
+    - "Add sm:max-w-none to dialog.tsx to release the calc() constraint at sm+ breakpoints, allowing consumer classes like sm:max-w-5xl to take effect"
 
 ## User Feedback (New Requirements)
 
