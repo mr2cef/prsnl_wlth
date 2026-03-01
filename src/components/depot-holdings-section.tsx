@@ -15,6 +15,9 @@ interface DepotHoldingsSectionProps {
   totalMarketValue: string | null;
   hasPriceData: boolean;
   onMutation?: () => void;
+  fxUnavailable?: boolean;
+  fxTimestamp?: string | null;
+  hasForeignCurrencies?: boolean;
 }
 
 export function DepotHoldingsSection({
@@ -27,6 +30,9 @@ export function DepotHoldingsSection({
   totalMarketValue,
   hasPriceData,
   onMutation,
+  fxUnavailable,
+  fxTimestamp,
+  hasForeignCurrencies,
 }: DepotHoldingsSectionProps) {
   const router = useRouter();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -100,6 +106,9 @@ export function DepotHoldingsSection({
         cashBalance={cashBalance}
         depotCurrency={depotCurrency}
         isLoading={isRefreshing}
+        fxUnavailable={fxUnavailable}
+        fxTimestamp={fxTimestamp}
+        hasForeignCurrencies={hasForeignCurrencies}
       />
       {totalMarketValue !== null && (
         <div className="flex justify-end text-sm text-muted-foreground pt-1">

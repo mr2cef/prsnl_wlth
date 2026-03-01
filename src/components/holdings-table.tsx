@@ -32,6 +32,11 @@ export interface HoldingRow {
   debtEquity: string | null;
   evEbitda: string | null;
   sparklineData: Array<{ close: number }>; // empty array = no history; renders — in PriceSparkline
+  // FX conversion fields — added by Plan 17-02
+  convertedMarketValue: string | null;  // market value in depot base currency
+  convertedPnl: string | null;          // P&L amount in depot base currency
+  depotCurrency: string;                // depot's base currency for display
+  fxRate: number | null;                // applied FX rate, for tooltip
 }
 
 interface HoldingsTableProps {
@@ -39,6 +44,9 @@ interface HoldingsTableProps {
   cashBalance: string;    // Decimal.toFixed(2), "0.00" when no cash
   depotCurrency: string;  // from depot.currency (e.g. "EUR")
   isLoading?: boolean;
+  fxUnavailable?: boolean;
+  fxTimestamp?: string | null;
+  hasForeignCurrencies?: boolean;
 }
 
 /** Strip trailing zeros from a fixed-decimal string e.g. "10.000000" -> "10" */
@@ -47,7 +55,7 @@ function stripTrailingZeros(value: string): string {
   return value.replace(/\.?0+$/, '');
 }
 
-export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading }: HoldingsTableProps) {
+export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading, fxUnavailable, fxTimestamp, hasForeignCurrencies }: HoldingsTableProps) {
   if (holdings.length === 0 && cashBalance === '0.00') {
     return (
       <div className="py-12 text-center">
@@ -60,6 +68,14 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
 
   return (
     <div className="overflow-x-auto">
+      {fxUnavailable && (
+        <div className="text-sm text-muted-foreground bg-muted/50 rounded px-3 py-2 mb-2">
+          FX rates unavailable — showing native currencies
+        </div>
+      )}
+      {hasForeignCurrencies && fxTimestamp && !fxUnavailable && (
+        <p className="text-xs text-muted-foreground mb-2">FX rates as of {fxTimestamp}</p>
+      )}
       <Table>
         <TableHeader>
           <TableRow>
@@ -68,6 +84,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
             <TableHead>Avg Cost</TableHead>
             <TableHead>Current Price</TableHead>
             <TableHead className="hidden sm:table-cell w-24">Trend</TableHead>
+            <TableHead>Market Value</TableHead>
             <TableHead>Total P&amp;L</TableHead>
             <TableHead>Total Return</TableHead>
             <TableHead className="text-right">P/E</TableHead>
@@ -112,9 +129,58 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
                 <TableCell className="hidden sm:table-cell w-24 p-1">
                   <PriceSparkline data={row.sparklineData} />
                 </TableCell>
+                {/* Market Value — dual-currency cell */}
+                <TableCell className="tabular-nums">
+                  {row.currentPrice !== null ? (
+                    <div>
+                      {row.convertedMarketValue !== null ? (
+                        <span title={row.currency !== depotCurrency && row.fxRate != null
+                          ? `1 ${row.currency} = ${row.fxRate.toFixed(4)} ${depotCurrency}`
+                          : undefined}
+                        >
+                          {formatCurrency(parseFloat(row.convertedMarketValue), depotCurrency)}
+                        </span>
+                      ) : (
+                        <span>
+                          {formatCurrency(
+                            parseFloat(row.currentPrice) * parseFloat(row.quantity),
+                            row.currency
+                          )}
+                        </span>
+                      )}
+                      {row.currency !== depotCurrency && row.convertedMarketValue !== null && (
+                        <div className="text-xs text-muted-foreground">
+                          {formatCurrency(
+                            parseFloat(row.currentPrice) * parseFloat(row.quantity),
+                            row.currency
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">N/A</span>
+                  )}
+                </TableCell>
+                {/* Total P&L — dual-currency cell */}
                 <TableCell className={`tabular-nums ${pnlClass}`}>
                   {row.unrealizedPnl !== null ? (
-                    formatCurrency(parseFloat(row.unrealizedPnl), row.currency)
+                    <div>
+                      {row.convertedPnl !== null ? (
+                        <span title={row.currency !== depotCurrency && row.fxRate != null
+                          ? `1 ${row.currency} = ${row.fxRate.toFixed(4)} ${depotCurrency}`
+                          : undefined}
+                        >
+                          {formatCurrency(parseFloat(row.convertedPnl), depotCurrency)}
+                        </span>
+                      ) : (
+                        <span>{formatCurrency(parseFloat(row.unrealizedPnl), row.currency)}</span>
+                      )}
+                      {row.currency !== depotCurrency && row.convertedPnl !== null && (
+                        <div className="text-xs text-muted-foreground">
+                          {formatCurrency(parseFloat(row.unrealizedPnl), row.currency)}
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <span className="text-muted-foreground">N/A</span>
                   )}
@@ -157,6 +223,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
                 {formatCurrency(parseFloat(cashBalance), depotCurrency)}
               </TableCell>
               <TableCell className="hidden sm:table-cell text-muted-foreground">—</TableCell>
+              <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>

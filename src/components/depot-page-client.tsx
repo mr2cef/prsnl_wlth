@@ -21,6 +21,9 @@ interface DepotPageClientProps {
   totalMarketValue: string | null;
   hasPriceData: boolean;
   transactions: TransactionRow[];
+  fxUnavailable: boolean;
+  fxTimestamp: string | null;
+  hasForeignCurrencies: boolean;
 }
 
 export function DepotPageClient({
@@ -35,6 +38,9 @@ export function DepotPageClient({
   totalMarketValue,
   hasPriceData,
   transactions,
+  fxUnavailable,
+  fxTimestamp,
+  hasForeignCurrencies,
 }: DepotPageClientProps) {
   const router = useRouter();
   const [refreshKey, setRefreshKey] = useState(0);
@@ -65,6 +71,9 @@ export function DepotPageClient({
         totalMarketValue={totalMarketValue}
         hasPriceData={hasPriceData}
         onMutation={handleMutation}
+        fxUnavailable={fxUnavailable}
+        fxTimestamp={fxTimestamp}
+        hasForeignCurrencies={hasForeignCurrencies}
       />
 
       {/* Transaction history section */}
