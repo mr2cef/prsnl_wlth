@@ -20,6 +20,26 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Database Setup
+
+This project uses SQLite via Prisma. On first clone or after pulling new migrations:
+
+```bash
+npx prisma migrate deploy
+```
+
+To reset the database (deletes all data):
+
+```bash
+npx prisma migrate reset
+```
+
+To view the database in a GUI:
+
+```bash
+npx prisma studio
+```
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

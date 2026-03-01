@@ -3,6 +3,8 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Globe, Lock, Users } from "lucide-react";
 import { MarketValueSparkline } from "@/components/market-value-sparkline";
+import { formatCurrency, formatPercent } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { ChartPoint } from "@/lib/performance";
 
 interface DepotCardProps {
@@ -35,22 +37,13 @@ export function DepotCard({
   pnlPct,
   sparklineData,
 }: DepotCardProps) {
-  function formatCurrencyValue(value: number): string {
-    return new Intl.NumberFormat("de-DE", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value);
-  }
-
-  function formatPercent(value: number): string {
-    return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
-  }
-
   return (
     <Link href={`/depots/${id}`} className="block">
-      <Card className="hover:bg-accent/30 transition-colors cursor-pointer h-full">
+      <Card className={cn(
+        "hover:bg-accent/30 transition-colors cursor-pointer h-full",
+        !isOwner && isPublic && "border-l-4 border-l-blue-500/50",
+        !isOwner && isShared && "border-l-4 border-l-amber-500/50",
+      )}>
         <CardHeader className="pb-2">
           <div className="flex items-start justify-between gap-2">
             <CardTitle className="text-base leading-snug">{name}</CardTitle>
@@ -84,7 +77,7 @@ export function DepotCard({
           {(marketValue !== undefined || pnlPct !== undefined) && (
             <div className="flex items-center gap-3 text-xs mt-2">
               <span className="text-foreground font-medium tabular-nums">
-                {marketValue != null ? formatCurrencyValue(marketValue) : "—"}
+                {marketValue != null ? formatCurrency(marketValue, currency) : "—"}
               </span>
               <span
                 className={`tabular-nums font-medium ${
