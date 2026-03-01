@@ -72,7 +72,7 @@ export default async function DashboardPage() {
   const currencyGroups: CurrencyGroupSummary[] = Array.from(byCurrencyMap.entries()).map(
     ([currency, summaries]) => {
       const totalMarketValue = summaries.reduce(
-        (sum, d) => sum + (d.lastPoint?.marketValue ?? 0),
+        (sum, d) => sum + (d.lastPoint?.totalDepotValue ?? 0),
         0
       );
       const totalInvested = summaries.reduce(
@@ -90,7 +90,7 @@ export default async function DashboardPage() {
   for (const [currency, summaries] of byCurrencyMap.entries()) {
     const entries: AllocationEntry[] = summaries.map((s) => ({
       name: s.depotName,
-      value: s.lastPoint?.marketValue ?? 0,
+      value: s.lastPoint?.totalDepotValue ?? 0,
     }));
     allocationsByCurrency.set(currency, entries);
   }
@@ -100,10 +100,10 @@ export default async function DashboardPage() {
     depotTimelines.map((dt) => [
       dt.depotId,
       {
-        marketValue: dt.lastPoint?.marketValue ?? null,
+        marketValue: dt.lastPoint?.totalDepotValue ?? null,
         pnlPct:
           dt.lastPoint && dt.lastPoint.investedCapital > 0
-            ? ((dt.lastPoint.marketValue - dt.lastPoint.investedCapital) /
+            ? ((dt.lastPoint.totalDepotValue - dt.lastPoint.investedCapital) /
                 dt.lastPoint.investedCapital) *
               100
             : null,

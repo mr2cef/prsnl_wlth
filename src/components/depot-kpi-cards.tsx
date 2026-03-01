@@ -17,19 +17,19 @@ export function DepotKpiCards({ data, currency, totalDividends = 0 }: DepotKpiCa
   const last = data[data.length - 1];
 
   const totalInvested = last.investedCapital;
-  const marketValue = last.marketValue;
-  const gainLoss = marketValue - totalInvested + totalDividends;
+  const totalValue = last.totalDepotValue;
+  const gainLoss = totalValue - totalInvested;
   const totalReturnPct =
-    totalInvested > 0 ? ((marketValue - totalInvested + totalDividends) / totalInvested) * 100 : 0;
+    totalInvested > 0 ? ((totalValue - totalInvested) / totalInvested) * 100 : 0;
 
-  // CAGR: ((marketValue + totalDividends) / investedCapital)^(1/years) - 1
+  // CAGR: (totalDepotValue / investedCapital)^(1/years) - 1
   const daysBetween =
     (new Date(last.date).getTime() - new Date(first.date).getTime()) /
     (1000 * 60 * 60 * 24);
   const years = daysBetween / 365.25;
   const cagr =
     years > 0 && totalInvested > 0
-      ? (Math.pow((marketValue + totalDividends) / totalInvested, 1 / years) - 1) * 100
+      ? (Math.pow(totalValue / totalInvested, 1 / years) - 1) * 100
       : null;
 
   const kpis = [
@@ -40,7 +40,7 @@ export function DepotKpiCards({ data, currency, totalDividends = 0 }: DepotKpiCa
     },
     {
       label: "Market Value",
-      value: formatCurrency(marketValue, currency),
+      value: formatCurrency(totalValue, currency),
       colored: false,
     },
     {

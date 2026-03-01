@@ -10,8 +10,8 @@ interface MarketValueSparklineProps {
 export function MarketValueSparkline({ data }: MarketValueSparklineProps) {
   if (data.length === 0) return null;
 
-  const first = data[0].marketValue;
-  const last = data[data.length - 1].marketValue;
+  const first = data[0].totalDepotValue;
+  const last = data[data.length - 1].totalDepotValue;
   const isUp = last >= first;
   const strokeColor = isUp ? "rgb(34, 197, 94)" : "rgb(239, 68, 68)"; // green-500 / red-500
 
@@ -20,7 +20,7 @@ export function MarketValueSparkline({ data }: MarketValueSparklineProps) {
       <LineChart data={data}>
         <Line
           type="monotone"
-          dataKey="marketValue"
+          dataKey="totalDepotValue"
           stroke={strokeColor}
           strokeWidth={1.5}
           dot={false}
