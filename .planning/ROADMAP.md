@@ -105,12 +105,12 @@ Plans:
   1. Each holding's current market value is displayed in the depot's base currency (converted from the stock's native currency using live FX rates)
   2. The portfolio dashboard shows unified totals per depot base currency, collapsing previously fragmented per-currency buckets into one number
   3. FX rates are fetched from Yahoo Finance FX pair tickers and cached in FxRateCache with the same TTL as stock quotes; stale rates are refreshed automatically
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 17-01: TBD
-- [ ] 17-02: TBD
-- [ ] 17-03: TBD
+- [ ] 17-01-PLAN.md — FxRateCache schema + service layer + conversion utility + unit tests
+- [ ] 17-02-PLAN.md — Depot holdings FX conversion with dual-currency display
+- [ ] 17-03-PLAN.md — Dashboard FX consolidation and allocation chart weighting
 
 ### Phase 18: Stock Analysis Page
 **Goal**: Users can open a per-ticker analysis page that shows a 1-year price chart, all fundamentals, the DCF calculator, and company description — giving value investors a single destination for research
