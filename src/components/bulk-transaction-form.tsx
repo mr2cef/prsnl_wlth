@@ -173,7 +173,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
           Bulk Entry
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-5xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-5xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Bulk Transaction Entry</DialogTitle>
         </DialogHeader>
