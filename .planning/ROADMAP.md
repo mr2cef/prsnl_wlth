@@ -91,11 +91,11 @@ Plans:
   1. Performance graph Y-axis scales dynamically to the data range (no fixed 0 baseline that flattens meaningful movements)
   2. A gray area beneath the market value line shows idle cash balance over time, reflecting CASH_IN, CASH_OUT, DIVIDEND, BUY, and SELL events
   3. The market value line shows true total depot value (stock holdings + cash balance), not just stock market value
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 16-01: TBD
-- [ ] 16-02: TBD
+- [ ] 16-01-PLAN.md — Extend ChartPoint with cash tracking and migrate all consumers
+- [ ] 16-02-PLAN.md — Rebuild chart with stacked areas, dynamic Y-axis, and updated tooltip
 
 ### Phase 17: FX Conversion
 **Goal**: Users with multicurrency depots see all holdings and portfolio totals converted to the depot's base currency, giving a single unified view of what their money is worth
