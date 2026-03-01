@@ -57,7 +57,7 @@ See archive: `.planning/milestones/v2.0-ROADMAP.md`
 **Milestone Goal:** Deepen analytical capabilities (total return with dividends, multicurrency FX conversion, stock analysis page) and polish remaining UX gaps (number formatting, performance graph, responsive bulk entry).
 
 - [x] **Phase 15: Returns & Display Foundation** — Total return calculation, number formatting, and low-complexity polish items (completed 2026-03-01)
-- [ ] **Phase 16: Performance Graph** — Cash area, market value correction, and dynamic Y-axis
+- [x] **Phase 16: Performance Graph** — Cash area, market value correction, and dynamic Y-axis (completed 2026-03-01)
 - [ ] **Phase 17: FX Conversion** — Multicurrency support via FxRateCache and Yahoo FX pairs
 - [ ] **Phase 18: Stock Analysis Page** — Unified per-ticker analysis view with price chart, fundamentals, and company info
 
@@ -141,7 +141,7 @@ Phases execute in numeric order: 15 → 16 → 17 → 18
 | 13. Bulk Data Entry and CSV | v2.0 | 3/3 | Complete | 2026-02-28 |
 | 14. v2.0 Cleanup | v2.0 | 1/1 | Complete | 2026-02-28 |
 | 15. Returns & Display Foundation | 6/6 | Complete    | 2026-03-01 | - |
-| 16. Performance Graph | 1/2 | In Progress|  | - |
+| 16. Performance Graph | 2/2 | Complete   | 2026-03-01 | - |
 | 17. FX Conversion | v2.1 | 0/? | Not started | - |
 | 18. Stock Analysis Page | v2.1 | 0/? | Not started | - |
 
@@ -150,7 +150,7 @@ Phases execute in numeric order: 15 → 16 → 17 → 18
 **Goal:** [To be planned]
 **Requirements**: TBD
 **Depends on:** Phase 18
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 
 Plans:
 - [ ] TBD (run /gsd:plan-phase 19 to break down)
