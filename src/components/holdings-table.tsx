@@ -98,13 +98,13 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
                 </TableCell>
                 <TableCell className="tabular-nums">{stripTrailingZeros(row.quantity)}</TableCell>
                 <TableCell className="tabular-nums">
-                  {formatCurrency(parseFloat(row.avgCost), row.currency, 4)}
+                  {formatCurrency(parseFloat(row.avgCost), row.currency)}
                 </TableCell>
                 <TableCell className="tabular-nums">
                   {isLoading && row.currentPrice === null
                     ? <Skeleton className="h-4 w-20" />
                     : row.currentPrice !== null ? (
-                        formatCurrency(parseFloat(row.currentPrice), row.currency, 4)
+                        formatCurrency(parseFloat(row.currentPrice), row.currency)
                       ) : (
                         <span className="text-muted-foreground">N/A</span>
                       )}
