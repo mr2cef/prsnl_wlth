@@ -74,7 +74,7 @@ export function DepotPageClient({
             Transaction History
           </h2>
           {canWrite && (
-            <div className="flex items-center gap-2">
+            <div className="hidden sm:flex items-center gap-2">
               <BulkTransactionForm depotId={depotId} onSubmitted={handleMutation} />
               <CsvImportDialog depotId={depotId} onImported={handleMutation} />
             </div>

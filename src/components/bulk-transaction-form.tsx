@@ -65,6 +65,23 @@ function makeEmptyRow(): BulkFormValues['rows'][0] {
   };
 }
 
+/** Format a numeric string with thousand separators for display in input fields */
+function formatInputDisplay(val: string): string {
+  if (!val) return val;
+  const num = parseFloat(val.replace(/,/g, ''));
+  if (!isFinite(num)) return val;
+  // Show full precision with thousand separators (no compact notation in inputs)
+  const parts = val.replace(/,/g, '').split('.');
+  const intPart = parseInt(parts[0], 10);
+  const formatted = new Intl.NumberFormat('en-US', { useGrouping: true }).format(intPart);
+  return parts.length > 1 ? `${formatted}.${parts[1]}` : formatted;
+}
+
+/** Strip thousand separators back to raw number string */
+function stripFormatting(val: string): string {
+  return val.replace(/,/g, '');
+}
+
 interface BulkTransactionFormProps {
   depotId: string;
   onSubmitted?: () => void;
@@ -91,7 +108,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
     setSubmitError(null);
     setSuccessCount(null);
 
-    // Convert string fields to API payload shape
+    // Convert string fields to API payload shape (strip commas from formatted values)
     const rows = data.rows.map(row => {
       const base: Record<string, unknown> = {
         type: row.type,
@@ -101,16 +118,16 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
       };
       if (row.type === 'BUY' || row.type === 'SELL') {
         base.ticker = row.ticker;
-        base.quantity = parseFloat(row.quantity || '0');
-        base.price = parseFloat(row.price || '0');
-        base.fees = parseFloat(row.fees || '0');
+        base.quantity = parseFloat(stripFormatting(row.quantity || '0'));
+        base.price = parseFloat(stripFormatting(row.price || '0'));
+        base.fees = parseFloat(stripFormatting(row.fees || '0'));
       } else if (row.type === 'DIVIDEND') {
         base.ticker = row.ticker;
-        base.price = parseFloat(row.amount || '0');
-        base.fees = parseFloat(row.fees || '0');
+        base.price = parseFloat(stripFormatting(row.amount || '0'));
+        base.fees = parseFloat(stripFormatting(row.fees || '0'));
       } else {
         // CASH_IN, CASH_OUT
-        base.price = parseFloat(row.amount || '0');
+        base.price = parseFloat(stripFormatting(row.amount || '0'));
       }
       return base;
     });
@@ -254,11 +271,17 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                 <div>
                   <Input
                     {...form.register(`rows.${i}.quantity`)}
-                    type="number"
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
                     placeholder={showQty ? '0' : '—'}
                     disabled={!showQty}
                     className={`h-8 text-xs ${errs?.quantity ? 'border-destructive' : ''}`}
+                    onBlur={(e) => {
+                      form.setValue(`rows.${i}.quantity`, formatInputDisplay(e.target.value));
+                    }}
+                    onFocus={(e) => {
+                      form.setValue(`rows.${i}.quantity`, stripFormatting(e.target.value));
+                    }}
                   />
                   {errs?.quantity && (
                     <p className="text-destructive text-[10px] mt-0.5">{errs.quantity.message}</p>
@@ -271,10 +294,16 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                     <>
                       <Input
                         {...form.register(`rows.${i}.price`)}
-                        type="number"
-                        step="any"
+                        type="text"
+                        inputMode="decimal"
                         placeholder="0.00"
                         className={`h-8 text-xs ${errs?.price ? 'border-destructive' : ''}`}
+                        onBlur={(e) => {
+                          form.setValue(`rows.${i}.price`, formatInputDisplay(e.target.value));
+                        }}
+                        onFocus={(e) => {
+                          form.setValue(`rows.${i}.price`, stripFormatting(e.target.value));
+                        }}
                       />
                       {errs?.price && (
                         <p className="text-destructive text-[10px] mt-0.5">{errs.price.message}</p>
@@ -285,10 +314,16 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                     <>
                       <Input
                         {...form.register(`rows.${i}.amount`)}
-                        type="number"
-                        step="any"
+                        type="text"
+                        inputMode="decimal"
                         placeholder="0.00"
                         className={`h-8 text-xs ${errs?.amount ? 'border-destructive' : ''}`}
+                        onBlur={(e) => {
+                          form.setValue(`rows.${i}.amount`, formatInputDisplay(e.target.value));
+                        }}
+                        onFocus={(e) => {
+                          form.setValue(`rows.${i}.amount`, stripFormatting(e.target.value));
+                        }}
                       />
                       {errs?.amount && (
                         <p className="text-destructive text-[10px] mt-0.5">{errs.amount.message}</p>
@@ -301,10 +336,16 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                 <div>
                   <Input
                     {...form.register(`rows.${i}.fees`)}
-                    type="number"
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
                     placeholder="0"
                     className="h-8 text-xs"
+                    onBlur={(e) => {
+                      form.setValue(`rows.${i}.fees`, formatInputDisplay(e.target.value));
+                    }}
+                    onFocus={(e) => {
+                      form.setValue(`rows.${i}.fees`, stripFormatting(e.target.value));
+                    }}
                   />
                 </div>
 
