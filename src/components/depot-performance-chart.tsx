@@ -32,10 +32,10 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
 
   const point = payload[0].payload;
-  const gainLoss = point.marketValue - point.investedCapital;
+  const gainLoss = point.totalReturn - point.investedCapital;
   const gainLossPct =
     point.investedCapital > 0
-      ? ((point.marketValue - point.investedCapital) / point.investedCapital) * 100
+      ? ((point.totalReturn - point.investedCapital) / point.investedCapital) * 100
       : 0;
   const isPositive = gainLoss >= 0;
 
@@ -57,8 +57,16 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
             {formatNumber(point.marketValue)}
           </span>
         </p>
+        {point.dividendAccumulated > 0 && (
+          <p className="text-muted-foreground">
+            Dividends:{" "}
+            <span className="text-foreground font-medium">
+              {formatNumber(point.dividendAccumulated)}
+            </span>
+          </p>
+        )}
         <p className="text-muted-foreground">
-          Gain/Loss:{" "}
+          Total Return:{" "}
           <span
             className={`font-medium ${isPositive ? "text-green-500" : "text-red-500"}`}
           >
@@ -76,9 +84,10 @@ export function DepotPerformanceChart({
 }: DepotPerformanceChartProps) {
   if (data.length === 0) return null;
 
-  // Determine overall gain/loss for gap fill color
+  // Determine overall gain/loss for gap fill color (based on total return including dividends)
   const last = data[data.length - 1];
-  const isOverallPositive = last.marketValue >= last.investedCapital;
+  const isOverallPositive = last.totalReturn >= last.investedCapital;
+  const hasDividends = data.some((p) => p.dividendAccumulated > 0);
   const gapFillColor = isOverallPositive
     ? "rgba(34, 197, 94, 0.25)"
     : "rgba(239, 68, 68, 0.25)";
@@ -127,10 +136,10 @@ export function DepotPerformanceChart({
           name="Invested Capital"
         />
 
-        {/* Gap area between market value and invested capital */}
+        {/* Gap area between total return and invested capital */}
         <Area
           type="monotone"
-          dataKey="marketValue"
+          dataKey="totalReturn"
           stroke={gapStrokeColor}
           strokeWidth={0}
           fill={gapFillColor}
@@ -147,6 +156,19 @@ export function DepotPerformanceChart({
           dot={false}
           name="Market Value"
         />
+
+        {/* Total return line (market value + dividends) — only render if dividends exist */}
+        {hasDividends && (
+          <Line
+            type="monotone"
+            dataKey="totalReturn"
+            stroke="hsl(var(--chart-3))"
+            strokeWidth={2}
+            strokeDasharray="6 3"
+            dot={false}
+            name="Total Return"
+          />
+        )}
 
       </ComposedChart>
     </ResponsiveContainer>
