@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Analytics & Polish
 status: unknown
-last_updated: "2026-03-01T19:20:48.633Z"
+last_updated: "2026-03-01T19:39:17.861Z"
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 17
-  completed_plans: 18
+  total_plans: 18
+  completed_plans: 19
 ---
 
 # Project State
@@ -45,6 +45,7 @@ Progress: [░░░░░░░░░░] 0%
 ## Accumulated Context
 | Phase 15-returns-display-foundation P04 | 7 | 2 tasks | 4 files |
 | Phase 15 P05 | 7 | 2 tasks | 2 files |
+| Phase 15 P06 | 3 | 1 tasks | 1 files |
 
 ### Decisions
 
@@ -59,6 +60,7 @@ Recent decisions affecting current work:
 - [Phase 15-04]: formatCurrency 4-decimal param removed — default 2 decimals correct for UI price display
 - [Phase 15]: Dividends are additive income in performance timeline — accumulated separately, do not adjust investedCapital
 - [Phase 15]: Total return line on performance chart is conditional — only rendered when depot has dividend transactions
+- [Phase 15]: No changes to depot-kpi-cards.tsx — it already handles totalDividends correctly, only the prop wire was missing in depot-performance-section.tsx
 
 ### Pending Todos
 
@@ -72,5 +74,5 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 15-04-PLAN.md — UAT UI fixes (decimal places, dialog width, depot max-width)
+Stopped at: Completed 15-06-PLAN.md — wire totalDividends to DepotKpiCards (RETN-02 closed, Phase 15 complete)
 Resume file: None
