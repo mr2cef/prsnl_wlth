@@ -9,6 +9,8 @@ export interface ChartPoint {
   date: string;           // ISO date string "YYYY-MM-DD"
   investedCapital: number; // Decimal -> number at serialization
   marketValue: number;     // Decimal -> number at serialization
+  dividendAccumulated: number; // Running total of dividend income received
+  totalReturn: number;         // marketValue + dividendAccumulated
 }
 
 /** Transaction with date field for timeline replay */
@@ -144,6 +146,7 @@ export async function computePerformanceTimeline(
 
   const runningHoldings = new Map<string, Prisma.Decimal>();
   let investedCapital = new Prisma.Decimal(0);
+  let dividendAccumulated = new Prisma.Decimal(0);
   let txnIdx = 0;
 
   const points: ChartPoint[] = [];
@@ -178,8 +181,11 @@ export async function computePerformanceTimeline(
         investedCapital = investedCapital
           .minus(txn.quantity.times(txn.price).times(fxRate))
           .plus(txn.fees.times(fxRate));
+      } else if (txn.type === 'DIVIDEND') {
+        // Accumulate dividend income: price field holds the total dividend amount
+        dividendAccumulated = dividendAccumulated.plus(txn.price.times(fxRate));
       }
-      // CASH_IN/CASH_OUT/DIVIDEND: skip (don't affect invested capital in stock terms)
+      // CASH_IN/CASH_OUT: skip (don't affect invested capital in stock terms)
 
       txnIdx++;
     }
@@ -208,6 +214,8 @@ export async function computePerformanceTimeline(
       date: dateStr,
       investedCapital: investedCapital.toNumber(),
       marketValue: marketValue.toNumber(),
+      dividendAccumulated: dividendAccumulated.toNumber(),
+      totalReturn: marketValue.plus(dividendAccumulated).toNumber(),
     });
   }
 
