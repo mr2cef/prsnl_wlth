@@ -11,16 +11,11 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { format, parseISO } from "date-fns";
+import { formatNumber } from "@/lib/format";
 import type { ChartPoint } from "@/lib/performance";
 
 interface DepotPerformanceChartProps {
   data: ChartPoint[];
-}
-
-function formatCurrencyShort(value: number): string {
-  if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (Math.abs(value) >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
-  return value.toFixed(0);
 }
 
 interface CustomTooltipProps {
@@ -53,19 +48,13 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
         <p className="text-muted-foreground">
           Invested:{" "}
           <span className="text-foreground font-medium">
-            {point.investedCapital.toLocaleString("de-DE", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
+            {formatNumber(point.investedCapital)}
           </span>
         </p>
         <p className="text-muted-foreground">
           Market Value:{" "}
           <span className="text-foreground font-medium">
-            {point.marketValue.toLocaleString("de-DE", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
+            {formatNumber(point.marketValue)}
           </span>
         </p>
         <p className="text-muted-foreground">
@@ -73,13 +62,8 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
           <span
             className={`font-medium ${isPositive ? "text-green-500" : "text-red-500"}`}
           >
-            {isPositive ? "+" : ""}
-            {gainLoss.toLocaleString("de-DE", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}{" "}
-            ({isPositive ? "+" : ""}
-            {gainLossPct.toFixed(2)}%)
+            {formatNumber(gainLoss)}{" "}
+            ({isPositive ? "+" : ""}{gainLossPct.toFixed(2)}%)
           </span>
         </p>
       </div>
@@ -123,7 +107,7 @@ export function DepotPerformanceChart({
           minTickGap={40}
         />
         <YAxis
-          tickFormatter={formatCurrencyShort}
+          tickFormatter={(v: number) => formatNumber(v, 0)}
           tick={{ fontSize: 11 }}
           tickLine={false}
           axisLine={false}

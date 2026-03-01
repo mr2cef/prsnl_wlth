@@ -136,7 +136,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading 
                   {isLoading && row.dividendYield === null
                     ? <Skeleton className="h-4 w-10 ml-auto" />
                     : row.dividendYield !== null
-                      ? `${(parseFloat(row.dividendYield) * 100).toFixed(2)}%`
+                      ? `${formatKpi(String(parseFloat(row.dividendYield) * 100))}%`
                       : <span className="text-muted-foreground">N/A</span>}
                 </TableCell>
                 <TableCell className="text-right text-muted-foreground text-sm tabular-nums">

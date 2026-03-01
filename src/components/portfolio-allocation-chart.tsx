@@ -1,6 +1,7 @@
 "use client";
 
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { formatNumber } from "@/lib/format";
 
 export interface AllocationEntry {
   name: string;   // depot name
@@ -44,12 +45,7 @@ export function PortfolioAllocationChart({ data }: PortfolioAllocationChartProps
           ))}
         </Pie>
         <Tooltip
-          formatter={(value: number) =>
-            value.toLocaleString("de-DE", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })
-          }
+          formatter={(value: number) => formatNumber(value)}
         />
         <Legend />
       </PieChart>

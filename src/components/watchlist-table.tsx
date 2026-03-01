@@ -346,7 +346,7 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
                       {row.kpisLoading && row.dividendYield === null
                         ? <Skeleton className="h-4 w-10 ml-auto" />
                         : row.dividendYield !== null
-                          ? `${(parseFloat(row.dividendYield) * 100).toFixed(2)}%`
+                          ? `${formatKpi(String(parseFloat(row.dividendYield) * 100))}%`
                           : "N/A"}
                     </TableCell>
                     <TableCell>

@@ -1,27 +1,16 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { formatCurrency, formatPercent } from "@/lib/format";
 import type { ChartPoint } from "@/lib/performance";
 
 interface DepotKpiCardsProps {
   data: ChartPoint[];
   currency: string;
+  totalDividends?: number;
 }
 
-function formatCurrency(value: number, currency: string): string {
-  return new Intl.NumberFormat("de-DE", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
-}
-
-function formatPercent(value: number): string {
-  return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
-}
-
-export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
+export function DepotKpiCards({ data, currency, totalDividends = 0 }: DepotKpiCardsProps) {
   if (data.length === 0) return null;
 
   const first = data[0];
@@ -29,18 +18,18 @@ export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
 
   const totalInvested = last.investedCapital;
   const marketValue = last.marketValue;
-  const gainLoss = marketValue - totalInvested;
+  const gainLoss = marketValue - totalInvested + totalDividends;
   const totalReturnPct =
-    totalInvested > 0 ? ((marketValue - totalInvested) / totalInvested) * 100 : 0;
+    totalInvested > 0 ? ((marketValue - totalInvested + totalDividends) / totalInvested) * 100 : 0;
 
-  // CAGR: (marketValue / investedCapital)^(1/years) - 1
+  // CAGR: ((marketValue + totalDividends) / investedCapital)^(1/years) - 1
   const daysBetween =
     (new Date(last.date).getTime() - new Date(first.date).getTime()) /
     (1000 * 60 * 60 * 24);
   const years = daysBetween / 365.25;
   const cagr =
     years > 0 && totalInvested > 0
-      ? (Math.pow(marketValue / totalInvested, 1 / years) - 1) * 100
+      ? (Math.pow((marketValue + totalDividends) / totalInvested, 1 / years) - 1) * 100
       : null;
 
   const kpis = [
@@ -56,7 +45,7 @@ export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
     },
     {
       label: "Gain / Loss",
-      value: `${gainLoss >= 0 ? "+" : ""}${formatCurrency(gainLoss, currency)}`,
+      value: formatCurrency(gainLoss, currency),
       colored: true,
       positive: gainLoss >= 0,
     },

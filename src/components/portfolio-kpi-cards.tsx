@@ -1,4 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
+import { formatCurrency, formatPercent } from "@/lib/format";
 
 export interface CurrencyGroupSummary {
   currency: string;
@@ -12,19 +13,6 @@ interface PortfolioKpiCardsProps {
   group: CurrencyGroupSummary;
 }
 
-function formatCurrency(value: number, currency: string): string {
-  return new Intl.NumberFormat("de-DE", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
-}
-
-function formatPercent(value: number): string {
-  return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
-}
-
 export function PortfolioKpiCards({ group }: PortfolioKpiCardsProps) {
   const kpis = [
     {
@@ -34,7 +22,7 @@ export function PortfolioKpiCards({ group }: PortfolioKpiCardsProps) {
     },
     {
       label: "Total P&L",
-      value: `${group.pnl >= 0 ? "+" : ""}${formatCurrency(group.pnl, group.currency)}`,
+      value: formatCurrency(group.pnl, group.currency),
       colored: true,
       positive: group.pnl >= 0,
     },
