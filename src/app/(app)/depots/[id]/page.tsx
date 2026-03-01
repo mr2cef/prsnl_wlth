@@ -8,6 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Settings, Globe, Lock } from "lucide-react";
 import { computeHoldings, computeCashBalance } from "@/lib/holdings";
 import { getCachedQuoteSWR } from "@/lib/stock/service";
+import { getCachedFxRate } from "@/lib/stock/fx-service";
+import { getOldestFxTimestamp } from "@/lib/stock/fx-cache";
+import { convertAmount } from "@/lib/fx";
 import { Prisma } from "@/generated/prisma/client";
 import { DepotPageClient } from "@/components/depot-page-client";
 
@@ -110,7 +113,7 @@ export default async function DepotPage({
   }
 
   // Serialize holdings for RSC boundary — Decimal objects cannot cross RSC boundary
-  const holdingsDisplay = Array.from(holdingsMap.values()).map((h) => {
+  const holdingsDisplayBase = Array.from(holdingsMap.values()).map((h) => {
     const quote = quoteMap.get(h.ticker);
     const currentPriceDecimal =
       quote?.price != null ? new Prisma.Decimal(quote.price) : null;
@@ -127,6 +130,7 @@ export default async function DepotPage({
       ? totalPnl.dividedBy(h.totalCost).times(100)
       : null;
     const fundamentals = fundamentalsMap.get(h.ticker) ?? null;
+    const holdingCurrency = quote?.currency ?? "N/A";
     return {
       ticker: h.ticker,
       quantity: h.quantity.toFixed(6),
@@ -135,7 +139,7 @@ export default async function DepotPage({
       currentPrice: currentPriceDecimal?.toFixed(4) ?? null,
       unrealizedPnl: totalPnl?.toFixed(2) ?? null,
       unrealizedPnlPct: totalReturnPct?.toFixed(2) ?? null,
-      currency: quote?.currency ?? "N/A",
+      currency: holdingCurrency,
       dividendsReceived: dividendsReceived.toFixed(2),
       totalReturnPct: totalReturnPct?.toFixed(2) ?? null,
       // KPI fields — serialize Decimal? to string|null; null = no data (show N/A in UI)
@@ -146,6 +150,66 @@ export default async function DepotPage({
       debtEquity: fundamentals?.debtEquity?.toFixed(2) ?? null,
       evEbitda: fundamentals?.evEbitda?.toFixed(2) ?? null,
       sparklineData: sparklineMap.get(h.ticker) ?? [],  // empty array = no history
+    };
+  });
+
+  // ── FX rate batch-fetching ──
+  // Collect unique foreign currencies (those that differ from depot base currency)
+  const stockCurrencies = [...new Set(
+    holdingsDisplayBase
+      .map(h => h.currency)
+      .filter(c => c !== 'N/A' && c !== depot.currency)
+  )];
+
+  // Batch fetch all needed FX rates in parallel
+  const fxRates = new Map<string, number | null>();
+  fxRates.set(depot.currency, 1); // identity rate for same currency
+
+  await Promise.all(
+    stockCurrencies.map(async (stockCurrency) => {
+      const rate = await getCachedFxRate(stockCurrency, depot.currency);
+      fxRates.set(stockCurrency, rate);
+    })
+  );
+
+  // Determine FX availability for banner display
+  const fxUnavailable = stockCurrencies.length > 0 &&
+    stockCurrencies.some(c => fxRates.get(c) === null);
+
+  // Get oldest FX timestamp for "FX rates as of HH:MM" display
+  const fxTimestamp = stockCurrencies.length > 0
+    ? await getOldestFxTimestamp(
+        stockCurrencies.map(c => ({ from: c, to: depot.currency }))
+      )
+    : null;
+  const fxTimestampStr = fxTimestamp
+    ? fxTimestamp.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+    : null;
+
+  // Extend holdings with FX-converted fields
+  const holdingsDisplay = holdingsDisplayBase.map(h => {
+    const holdingCurrency = h.currency;
+    // FX conversion — only market value and P&L amount get converted
+    const marketValue = h.currentPrice !== null
+      ? parseFloat(h.currentPrice) * parseFloat(h.quantity)
+      : null;
+    const convertedMv = marketValue !== null
+      ? convertAmount(marketValue, holdingCurrency, depot.currency, fxRates)
+      : null;
+    const convertedPnlAmt = h.unrealizedPnl !== null
+      ? convertAmount(parseFloat(h.unrealizedPnl), holdingCurrency, depot.currency, fxRates)
+      : null;
+
+    return {
+      ...h,
+      convertedMarketValue: convertedMv?.toFixed(2) ?? null,
+      convertedPnl: convertedPnlAmt?.toFixed(2) ?? null,
+      depotCurrency: depot.currency,
+      fxRate: fxRates.get(holdingCurrency) ?? null,
     };
   });
 
@@ -175,10 +239,13 @@ export default async function DepotPage({
   });
   const canWriteShare = writeShare !== null;
 
-  // Compute total market value = stock values (where price available) + cash balance
+  // Compute total market value = FX-converted stock values + cash balance (already in depot currency)
   const stockMarketValue = holdingsDisplay.reduce((sum, h) => {
     if (h.currentPrice !== null) {
-      return sum + parseFloat(h.currentPrice) * parseFloat(h.quantity);
+      const mv = parseFloat(h.currentPrice) * parseFloat(h.quantity);
+      const rate = fxRates.get(h.currency);
+      const converted = (rate != null && rate !== undefined) ? mv * rate : mv;
+      return sum + converted;
     }
     return sum;
   }, 0);
@@ -241,6 +308,9 @@ export default async function DepotPage({
         totalMarketValue={totalMarketValue}
         hasPriceData={hasPriceData}
         transactions={transactionRows}
+        fxUnavailable={fxUnavailable}
+        fxTimestamp={fxTimestampStr}
+        hasForeignCurrencies={stockCurrencies.length > 0}
       />
     </div>
   );
