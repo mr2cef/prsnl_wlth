@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Analytics & Polish
-status: requirements
-last_updated: "2026-02-28"
+status: roadmap
+last_updated: "2026-03-01"
 progress:
-  total_phases: 0
+  total_phases: 4
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -18,14 +18,29 @@ progress:
 See: .planning/PROJECT.md (updated 2026-02-28)
 
 **Core value:** Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
-**Current focus:** Defining requirements for v2.1 Analytics & Polish
+**Current focus:** Phase 15 — Returns & Display Foundation
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-02-28 — Milestone v2.1 started
+Phase: 15 of 18 (Returns & Display Foundation)
+Plan: — (not yet planned)
+Status: Ready to plan
+Last activity: 2026-03-01 — Roadmap created for v2.1 Analytics & Polish
+
+Progress: [░░░░░░░░░░] 0%
+
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0 (this milestone)
+- Average duration: —
+- Total execution time: —
+
+**By Phase:**
+
+| Phase | Plans | Total | Avg/Plan |
+|-------|-------|-------|----------|
+| - | - | - | - |
 
 ## Accumulated Context
 
@@ -34,29 +49,22 @@ Last activity: 2026-02-28 — Milestone v2.1 started
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
-- [v2.0 research]: Multi-currency totals must be grouped by currency — never summed across currency boundaries
-- [v2.0 research]: Dashboard must filter by `ownerId` only — not the visibility OR clause — to prevent shared depots inflating portfolio totals
-- [v2.0 research]: CSV import requires duplicate detection on `(depotId, date, type, ticker, price, quantity)` before any writes
-- [v2.0 research]: Bulk inserts must use `prisma.$transaction()` — never `Promise.all()` over single-row endpoint
+- [v2.1 research]: Thousand separators should be built first — every other feature touches financial display; formatter utility built once, used everywhere
+- [v2.1 research]: FX conversion applies to current market value only — not historical cost basis (Transaction.fxRate records that at trade time)
+- [v2.1 research]: FxRateCache is a separate Prisma model — do not pollute PriceCache with FX pair tickers
+- [v2.1 research]: Stock analysis page extends /dcf/[ticker] in place; PriceCache already has 1-year data
 
 ### Pending Todos
 
-- Add database migration step to initial setup (database)
-- Delete dead code: src/components/watchlist-actions.tsx (superseded by Phase 9)
-- Add thousand separator for all numbers through the app (ui)
-- Dividends should count as return on investment — total return % and portfolio performance display (ui)
-- Portfolio graph: dynamic Y axis + gray area should show cash (not invested capital) (ui)
-- Performance graph should subtract cash from market value line (ui)
-- Multicurrency support: all values computed in depot currency, except dividend calendar (ui)
-- Stock analysis page per ticker: price chart, fundamentals, DCF, news — accessible from watchlist and holdings (ui)
-- Fix bulk entry dialog too small on desktop; hide Bulk Entry + Import CSV buttons on mobile (ui)
+(Captured from previous milestone — now formalized as requirements)
 
 ### Blockers/Concerns
 
-(None)
+- [Phase 17]: FX via yahoo-finance2 `yf.quote('EURUSD=X')` is community-maintained — validate the pattern works before committing to the full FX layer
+- [Phase 18]: News via `yf.search()` has LOW confidence on freshness — validate before adding news to the UI; ship without news if unreliable
 
 ## Session Continuity
 
-Last session: 2026-02-28
-Stopped at: Milestone v2.1 started — defining requirements
+Last session: 2026-03-01
+Stopped at: Roadmap created — Phase 15 ready to plan
 Resume file: None

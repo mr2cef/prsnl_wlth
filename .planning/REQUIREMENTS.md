@@ -117,6 +117,7 @@ Deferred beyond v2.1. Tracked but not in current roadmap.
 | Time-weighted return (TWR) | Overkill for personal tracker; simple total return answers the question |
 | Dividend reinvestment (DRIP) tracking | Users can log a BUY; no need for special mode |
 | Benchmark comparison | TWR/MWR mismatch without normalization produces misleading comparisons |
+| Historical KPI charts (P/E over time) | Requires daily fundamentals snapshots; not worth the infrastructure |
 | Multiple DCF models per ticker | 5x5 sensitivity table already covers scenario range |
 | Historical KPI charts (P/E over time) | Requires daily fundamentals snapshots; not worth the infrastructure |
 
@@ -147,30 +148,30 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TXN-04 | Phase 13 | Complete |
 | TXN-05 | Phase 13 | Complete |
 | TXN-06 | Phase 13 | Complete |
-| RETN-01 | — | Pending |
-| RETN-02 | — | Pending |
-| FX-01 | — | Pending |
-| FX-02 | — | Pending |
-| FX-03 | — | Pending |
-| PERF-01 | — | Pending |
-| PERF-02 | — | Pending |
-| PERF-03 | — | Pending |
-| STCK-01 | — | Pending |
-| STCK-02 | — | Pending |
-| STCK-03 | — | Pending |
-| STCK-04 | — | Pending |
-| PLSH-01 | — | Pending |
-| PLSH-02 | — | Pending |
-| PLSH-03 | — | Pending |
-| PLSH-04 | — | Pending |
-| HSKP-01 | — | Pending |
-| HSKP-02 | — | Pending |
+| RETN-01 | Phase 15 | Pending |
+| RETN-02 | Phase 15 | Pending |
+| PLSH-01 | Phase 15 | Pending |
+| PLSH-02 | Phase 15 | Pending |
+| PLSH-03 | Phase 15 | Pending |
+| PLSH-04 | Phase 15 | Pending |
+| HSKP-01 | Phase 15 | Pending |
+| HSKP-02 | Phase 15 | Pending |
+| PERF-01 | Phase 16 | Pending |
+| PERF-02 | Phase 16 | Pending |
+| PERF-03 | Phase 16 | Pending |
+| FX-01 | Phase 17 | Pending |
+| FX-02 | Phase 17 | Pending |
+| FX-03 | Phase 17 | Pending |
+| STCK-01 | Phase 18 | Pending |
+| STCK-02 | Phase 18 | Pending |
+| STCK-03 | Phase 18 | Pending |
+| STCK-04 | Phase 18 | Pending |
 
 **Coverage:**
 - v2.1 requirements: 18 total
-- Mapped to phases: 0 (roadmap pending)
-- Unmapped: 18
+- Mapped to phases: 18
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-02-28*
-*Last updated: 2026-03-01 — v2.1 requirements defined*
+*Last updated: 2026-03-01 — v2.1 roadmap created; all 18 requirements mapped to phases 15–18*
