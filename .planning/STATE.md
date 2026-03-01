@@ -47,6 +47,10 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 15 P05 | 7 | 2 tasks | 2 files |
 | Phase 15 P06 | 3 | 1 tasks | 1 files |
 
+### Roadmap Evolution
+
+- Phase 19 added: Bulk Dialog & Chart Redesign
+
 ### Decisions
 
 Decisions are logged in PROJECT.md Key Decisions table.

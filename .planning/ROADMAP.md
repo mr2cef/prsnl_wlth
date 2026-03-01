@@ -144,3 +144,13 @@ Phases execute in numeric order: 15 → 16 → 17 → 18
 | 16. Performance Graph | v2.1 | 0/? | Not started | - |
 | 17. FX Conversion | v2.1 | 0/? | Not started | - |
 | 18. Stock Analysis Page | v2.1 | 0/? | Not started | - |
+
+### Phase 19: Bulk Dialog & Chart Redesign
+
+**Goal:** [To be planned]
+**Requirements**: TBD
+**Depends on:** Phase 18
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 19 to break down)
