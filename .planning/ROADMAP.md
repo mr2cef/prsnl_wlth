@@ -73,14 +73,15 @@ See archive: `.planning/milestones/v2.0-ROADMAP.md`
   3. Bulk entry dialog is wider on desktop screens (sm:max-w-4xl) and bulk action buttons are hidden on mobile
   4. Shared and public depot cards are visually distinguishable from owned private depots (badge, border, or tint)
   5. Dead code (watchlist-actions.tsx) is deleted and database migration step is documented in setup instructions
-**Plans**: 5 plans
+**Plans**: 6 plans
 
 Plans:
 - [x] 15-01-PLAN.md — Number formatting and thousand separators
 - [x] 15-02-PLAN.md — Total return with dividends and format sweep
 - [x] 15-03-PLAN.md — Polish items (bulk dialog, depot visuals, dead code, migration docs)
-- [ ] 15-04-PLAN.md — Gap closure: decimal places, dialog width, depot layout
-- [ ] 15-05-PLAN.md — Gap closure: performance graph dividend visualization
+- [x] 15-04-PLAN.md — Gap closure: decimal places, dialog width, depot layout
+- [x] 15-05-PLAN.md — Gap closure: performance graph dividend visualization
+- [ ] 15-06-PLAN.md — Gap closure: wire totalDividends prop to KPI cards
 
 ### Phase 16: Performance Graph
 **Goal**: Users see an accurate, readable performance graph where the Y-axis zooms to the relevant range, idle cash is visible as a gray area, and the market value line represents true depot value including cash
@@ -139,7 +140,7 @@ Phases execute in numeric order: 15 → 16 → 17 → 18
 | 12. Portfolio Dashboard | v2.0 | 3/3 | Complete | 2026-02-28 |
 | 13. Bulk Data Entry and CSV | v2.0 | 3/3 | Complete | 2026-02-28 |
 | 14. v2.0 Cleanup | v2.0 | 1/1 | Complete | 2026-02-28 |
-| 15. Returns & Display Foundation | 5/5 | Complete   | 2026-03-01 | 2026-03-01 |
+| 15. Returns & Display Foundation | v2.1 | 5/6 | In progress | - |
 | 16. Performance Graph | v2.1 | 0/? | Not started | - |
 | 17. FX Conversion | v2.1 | 0/? | Not started | - |
 | 18. Stock Analysis Page | v2.1 | 0/? | Not started | - |
