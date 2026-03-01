@@ -20,9 +20,9 @@ Requirements for milestone v2.1 Analytics & Polish. Each maps to roadmap phases.
 
 ### Performance Graph
 
-- [ ] **PERF-01**: Y-axis scales dynamically to the data range (no fixed 0 baseline)
-- [ ] **PERF-02**: Gray area shows idle cash balance over time (cash from CASH_IN/OUT, DIVIDEND, BUY/SELL)
-- [ ] **PERF-03**: Market value line includes cash balance (total depot value, not just stock holdings)
+- [x] **PERF-01**: Y-axis scales dynamically to the data range (no fixed 0 baseline)
+- [x] **PERF-02**: Gray area shows idle cash balance over time (cash from CASH_IN/OUT, DIVIDEND, BUY/SELL)
+- [x] **PERF-03**: Market value line includes cash balance (total depot value, not just stock holdings)
 
 ### Stock Analysis
 
@@ -156,9 +156,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PLSH-04 | Phase 15 | Pending |
 | HSKP-01 | Phase 15 | Pending |
 | HSKP-02 | Phase 15 | Pending |
-| PERF-01 | Phase 16 | Pending |
-| PERF-02 | Phase 16 | Pending |
-| PERF-03 | Phase 16 | Pending |
+| PERF-01 | Phase 16 | Complete |
+| PERF-02 | Phase 16 | Complete |
+| PERF-03 | Phase 16 | Complete |
 | FX-01 | Phase 17 | Pending |
 | FX-02 | Phase 17 | Pending |
 | FX-03 | Phase 17 | Pending |
