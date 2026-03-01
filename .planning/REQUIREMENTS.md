@@ -9,8 +9,8 @@ Requirements for milestone v2.1 Analytics & Polish. Each maps to roadmap phases.
 
 ### Returns & Dividends
 
-- [ ] **RETN-01**: Holdings P&L includes dividend income in total return calculation (capital gain + dividends received)
-- [ ] **RETN-02**: Holdings table and depot KPI cards display total return % alongside unrealised P&L %
+- [x] **RETN-01**: Holdings P&L includes dividend income in total return calculation (capital gain + dividends received)
+- [x] **RETN-02**: Holdings table and depot KPI cards display total return % alongside unrealised P&L %
 
 ### Multicurrency
 
@@ -33,9 +33,9 @@ Requirements for milestone v2.1 Analytics & Polish. Each maps to roadmap phases.
 
 ### Display & Polish
 
-- [ ] **PLSH-01**: Compact number notation (k/M suffixes) for all displayed financial numbers
+- [x] **PLSH-01**: Compact number notation (k/M suffixes) for all displayed financial numbers
 - [ ] **PLSH-02**: Thousand separators shown in number input fields for readability
-- [ ] **PLSH-03**: Bulk entry dialog uses wider layout on desktop (sm:max-w-4xl); bulk buttons hidden on mobile
+- [x] **PLSH-03**: Bulk entry dialog uses wider layout on desktop (sm:max-w-4xl); bulk buttons hidden on mobile
 - [ ] **PLSH-04**: Shared/public depots visually distinguished (badge, border, or background tint)
 
 ### Housekeeping
@@ -148,11 +148,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TXN-04 | Phase 13 | Complete |
 | TXN-05 | Phase 13 | Complete |
 | TXN-06 | Phase 13 | Complete |
-| RETN-01 | Phase 15 | Pending |
-| RETN-02 | Phase 15 | Pending |
-| PLSH-01 | Phase 15 | Pending |
+| RETN-01 | Phase 15 | Complete |
+| RETN-02 | Phase 15 | Complete |
+| PLSH-01 | Phase 15 | Complete |
 | PLSH-02 | Phase 15 | Pending |
-| PLSH-03 | Phase 15 | Pending |
+| PLSH-03 | Phase 15 | Complete |
 | PLSH-04 | Phase 15 | Pending |
 | HSKP-01 | Phase 15 | Pending |
 | HSKP-02 | Phase 15 | Pending |

@@ -1,14 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.1
+milestone: v1.0
 milestone_name: Analytics & Polish
 status: unknown
-last_updated: "2026-03-01T16:23:58.944Z"
+last_updated: "2026-03-01T19:20:48.633Z"
 progress:
-  total_phases: 1
-  completed_phases: 1
-  total_plans: 3
-  completed_plans: 3
+  total_phases: 6
+  completed_phases: 5
+  total_plans: 17
+  completed_plans: 18
 ---
 
 # Project State
@@ -43,6 +43,8 @@ Progress: [░░░░░░░░░░] 0%
 | - | - | - | - |
 
 ## Accumulated Context
+| Phase 15-returns-display-foundation P04 | 7 | 2 tasks | 4 files |
+| Phase 15 P05 | 7 | 2 tasks | 2 files |
 
 ### Decisions
 
@@ -53,6 +55,10 @@ Recent decisions affecting current work:
 - [v2.1 research]: FX conversion applies to current market value only — not historical cost basis (Transaction.fxRate records that at trade time)
 - [v2.1 research]: FxRateCache is a separate Prisma model — do not pollute PriceCache with FX pair tickers
 - [v2.1 research]: Stock analysis page extends /dcf/[ticker] in place; PriceCache already has 1-year data
+- [Phase 15-04]: Dialog width override requires sm: prefix on consumer className to match dialog's sm:max-w-lg breakpoint for tailwind-merge resolution
+- [Phase 15-04]: formatCurrency 4-decimal param removed — default 2 decimals correct for UI price display
+- [Phase 15]: Dividends are additive income in performance timeline — accumulated separately, do not adjust investedCapital
+- [Phase 15]: Total return line on performance chart is conditional — only rendered when depot has dividend transactions
 
 ### Pending Todos
 

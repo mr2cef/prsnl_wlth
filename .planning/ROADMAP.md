@@ -139,7 +139,7 @@ Phases execute in numeric order: 15 → 16 → 17 → 18
 | 12. Portfolio Dashboard | v2.0 | 3/3 | Complete | 2026-02-28 |
 | 13. Bulk Data Entry and CSV | v2.0 | 3/3 | Complete | 2026-02-28 |
 | 14. v2.0 Cleanup | v2.0 | 1/1 | Complete | 2026-02-28 |
-| 15. Returns & Display Foundation | v2.1 | 3/5 | Gap closure | 2026-03-01 |
+| 15. Returns & Display Foundation | 5/5 | Complete   | 2026-03-01 | 2026-03-01 |
 | 16. Performance Graph | v2.1 | 0/? | Not started | - |
 | 17. FX Conversion | v2.1 | 0/? | Not started | - |
 | 18. Stock Analysis Page | v2.1 | 0/? | Not started | - |
