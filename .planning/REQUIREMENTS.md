@@ -3,9 +3,50 @@
 **Defined:** 2026-02-28
 **Core Value:** Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
 
-## v2.0 Requirements
+## v2.1 Requirements
 
-Requirements for milestone v2.0 User Experience. Each maps to roadmap phases.
+Requirements for milestone v2.1 Analytics & Polish. Each maps to roadmap phases.
+
+### Returns & Dividends
+
+- [ ] **RETN-01**: Holdings P&L includes dividend income in total return calculation (capital gain + dividends received)
+- [ ] **RETN-02**: Holdings table and depot KPI cards display total return % alongside unrealised P&L %
+
+### Multicurrency
+
+- [ ] **FX-01**: Each holding's current market value is converted to the depot's base currency using live FX rates
+- [ ] **FX-02**: Portfolio dashboard shows unified totals per depot base currency (across holdings with different stock currencies)
+- [ ] **FX-03**: FX rates cached in FxRateCache model with same TTL as stock quotes; fetched via Yahoo Finance FX pairs
+
+### Performance Graph
+
+- [ ] **PERF-01**: Y-axis scales dynamically to the data range (no fixed 0 baseline)
+- [ ] **PERF-02**: Gray area shows idle cash balance over time (cash from CASH_IN/OUT, DIVIDEND, BUY/SELL)
+- [ ] **PERF-03**: Market value line includes cash balance (total depot value, not just stock holdings)
+
+### Stock Analysis
+
+- [ ] **STCK-01**: Stock analysis page per ticker shows 1-year historical price chart from PriceCache data
+- [ ] **STCK-02**: Fundamentals card displays all cached KPIs (P/E, P/B, D/E, EV/EBITDA, Div Yield, EPS, Revenue, FCF, Market Cap)
+- [ ] **STCK-03**: DCF calculator accessible from stock analysis page (existing functionality relocated or linked)
+- [ ] **STCK-04**: Company description and sector/industry from Yahoo Finance assetProfile
+
+### Display & Polish
+
+- [ ] **PLSH-01**: Compact number notation (k/M suffixes) for all displayed financial numbers
+- [ ] **PLSH-02**: Thousand separators shown in number input fields for readability
+- [ ] **PLSH-03**: Bulk entry dialog uses wider layout on desktop (sm:max-w-4xl); bulk buttons hidden on mobile
+- [ ] **PLSH-04**: Shared/public depots visually distinguished (badge, border, or background tint)
+
+### Housekeeping
+
+- [ ] **HSKP-01**: Dead code deleted (src/components/watchlist-actions.tsx)
+- [ ] **HSKP-02**: Database migration step added to initial setup documentation
+
+## v2.0 Requirements (Complete)
+
+<details>
+<summary>All 21 requirements shipped 2026-02-28</summary>
 
 ### Navigation & Layout
 
@@ -46,14 +87,11 @@ Requirements for milestone v2.0 User Experience. Each maps to roadmap phases.
 
 - [x] **FIX-01**: Valuation data loads correctly for newly added stocks without requiring page refresh
 
+</details>
+
 ## Future Requirements
 
-Deferred beyond v2.0. Tracked but not in current roadmap.
-
-### FX Conversion
-
-- **FX-01**: Convert foreign dividends to depot base currency using live FX rates
-- **FX-02**: Cross-currency portfolio totals with FX conversion
+Deferred beyond v2.1. Tracked but not in current roadmap.
 
 ### Advanced Import
 
@@ -69,13 +107,18 @@ Deferred beyond v2.0. Tracked but not in current roadmap.
 
 | Feature | Reason |
 |---------|--------|
-| FX conversion of dividends | No reliable free FX source; show native currency instead |
+| FX conversion of dividend history | Applying today's rate to past dividends is misleading; show native currency |
 | Column mapping wizard for CSV | Overkill for small user group; fixed documented format |
 | Broker OAuth integration | Security surface and maintenance burden; CSV covers bulk load |
-| Real-time price refresh | Wrong cadence for value investors; 24h TTL cache is correct |
+| Real-time price streaming | Wrong cadence for value investors; 15-min intraday + 24h TTL is correct |
 | Treemap/bubble chart visualization | Hard to read in dark mode; donut/bar chart is cleaner |
 | Historical P&L per position | High storage volume; depot-level performance graph covers the need |
 | Push notifications for dividend dates | No push delivery mechanism in self-hosted stack |
+| Time-weighted return (TWR) | Overkill for personal tracker; simple total return answers the question |
+| Dividend reinvestment (DRIP) tracking | Users can log a BUY; no need for special mode |
+| Benchmark comparison | TWR/MWR mismatch without normalization produces misleading comparisons |
+| Multiple DCF models per ticker | 5x5 sensitivity table already covers scenario range |
+| Historical KPI charts (P/E over time) | Requires daily fundamentals snapshots; not worth the infrastructure |
 
 ## Traceability
 
@@ -104,12 +147,30 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TXN-04 | Phase 13 | Complete |
 | TXN-05 | Phase 13 | Complete |
 | TXN-06 | Phase 13 | Complete |
+| RETN-01 | — | Pending |
+| RETN-02 | — | Pending |
+| FX-01 | — | Pending |
+| FX-02 | — | Pending |
+| FX-03 | — | Pending |
+| PERF-01 | — | Pending |
+| PERF-02 | — | Pending |
+| PERF-03 | — | Pending |
+| STCK-01 | — | Pending |
+| STCK-02 | — | Pending |
+| STCK-03 | — | Pending |
+| STCK-04 | — | Pending |
+| PLSH-01 | — | Pending |
+| PLSH-02 | — | Pending |
+| PLSH-03 | — | Pending |
+| PLSH-04 | — | Pending |
+| HSKP-01 | — | Pending |
+| HSKP-02 | — | Pending |
 
 **Coverage:**
-- v2.0 requirements: 21 total
-- Mapped to phases: 21
-- Unmapped: 0 ✓
+- v2.1 requirements: 18 total
+- Mapped to phases: 0 (roadmap pending)
+- Unmapped: 18
 
 ---
 *Requirements defined: 2026-02-28*
-*Last updated: 2026-02-28 — TXN-04/05/06 marked Complete; Phase 14 cleanup added to roadmap*
+*Last updated: 2026-03-01 — v2.1 requirements defined*
