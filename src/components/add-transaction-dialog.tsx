@@ -133,9 +133,9 @@ export function AddTransactionDialog({
     },
   });
 
-  // Pre-fill form when opening in edit mode
+  // Pre-fill form when dialog opens (edit mode or add mode with provided initialValues)
   useEffect(() => {
-    if (isOpen && isEdit && initialValues) {
+    if (isOpen && initialValues) {
       form.reset({
         type: (initialValues.type as FormValues['type']) ?? 'BUY',
         ticker: initialValues.ticker ?? '',
