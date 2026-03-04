@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Analytics & Polish
 status: executing
-stopped_at: Completed 18-02-PLAN.md — /stocks/[ticker] page with chart, fundamentals, company info, DCF
-last_updated: "2026-03-04T21:31:22.421Z"
+stopped_at: Completed 18-03-PLAN.md — position card, watchlist toggle, buy button
+last_updated: "2026-03-04T21:37:09.035Z"
 last_activity: "2026-03-01 — Plan 16-01 complete: cash tracking data model + consumer migration"
 progress:
   total_phases: 5
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 14
-  completed_plans: 13
+  completed_plans: 14
   percent: 0
 ---
 
@@ -51,6 +51,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 15 P06 | 3 | 1 tasks | 1 files |
 | Phase 18-stock-analysis-page P01 | 20 | 2 tasks | 11 files |
 | Phase 18-stock-analysis-page P02 | 266 | 2 tasks | 6 files |
+| Phase 18-stock-analysis-page P03 | 15 | 2 tasks | 4 files |
 
 ### Roadmap Evolution
 
@@ -74,6 +75,8 @@ Recent decisions affecting current work:
 - [Phase 18-stock-analysis-page]: finnhub-provider returns description: null — Finnhub does not provide company descriptions
 - [Phase 18-stock-analysis-page]: TickerSearch extracted as reusable component — enables use from RSC page without client boundary issues
 - [Phase 18-stock-analysis-page]: 1Y chart range reverts to server-fetched initialData without re-fetching — avoids redundant network request on default range
+- [Phase 18-stock-analysis-page]: AddTransactionDialog wrapped in hidden div to suppress internal trigger button while using controlled open state
+- [Phase 18-stock-analysis-page]: Per-depot market value uses depot currency, not stock currency — avoids cross-currency aggregation pitfall
 
 ### Pending Todos
 
@@ -86,6 +89,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-03-04T21:31:22.418Z
-Stopped at: Completed 18-02-PLAN.md — /stocks/[ticker] page with chart, fundamentals, company info, DCF
+Last session: 2026-03-04T21:37:09.032Z
+Stopped at: Completed 18-03-PLAN.md — position card, watchlist toggle, buy button
 Resume file: None
