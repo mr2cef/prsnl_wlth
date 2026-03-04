@@ -1,9 +1,9 @@
 ---
-status: diagnosed
+status: resolved
 phase: 18-stock-analysis-page
 source: 18-01-SUMMARY.md, 18-02-SUMMARY.md, 18-03-SUMMARY.md
 started: 2026-03-04T22:00:00Z
-updated: 2026-03-04T22:25:00Z
+updated: 2026-03-04T23:00:00Z
 ---
 
 ## Current Test
@@ -80,7 +80,7 @@ skipped: 0
 ## Gaps
 
 - truth: "Typing a ticker on /stocks shows search results and selecting one navigates to /stocks/[ticker]"
-  status: failed
+  status: resolved
   reason: "User reported: no, the search doesnt work"
   severity: major
   test: 3
@@ -95,7 +95,7 @@ skipped: 0
     - "Change debounceRef[0]/debounceRef[1] to debounceRef.current"
   debug_session: ".planning/debug/stocks-landing-search-broken.md"
 - truth: "Price chart displays with area (price line) visible on the stock page"
-  status: failed
+  status: resolved
   reason: "User reported: pass, but the chart line is not shown"
   severity: minor
   test: 6
@@ -109,7 +109,7 @@ skipped: 0
     - "Use var(--chart-1) directly instead of hsl(var(--chart-1)) in gradient stopColor and Area stroke"
   debug_session: ""
 - truth: "Price chart area line is visible when switching ranges and interacting with the chart"
-  status: failed
+  status: resolved
   reason: "User reported: all works, but the line is not shown in the graph"
   severity: minor
   test: 7
@@ -121,7 +121,7 @@ skipped: 0
     - "Same fix as test 6"
   debug_session: ""
 - truth: "Company info section with description, sector/industry badges, and expand/collapse is visible on the stock page"
-  status: failed
+  status: resolved
   reason: "User reported: where is the company info?"
   severity: major
   test: 9
