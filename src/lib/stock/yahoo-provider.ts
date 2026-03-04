@@ -69,6 +69,8 @@ async function getFundamentals(
     totalDebt: toBigInt(result?.financialData?.totalDebt),
     totalCash: toBigInt(result?.financialData?.totalCash),
     description: result?.assetProfile?.longBusinessSummary ?? null,
+    sector: result?.assetProfile?.sector ?? null,
+    industry: result?.assetProfile?.industry ?? null,
   };
 }
 

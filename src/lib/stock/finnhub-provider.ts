@@ -102,6 +102,8 @@ async function getFundamentals(
             : null
         ),
         description: null, // Finnhub does not provide a company description
+        sector: null,     // Finnhub companyBasicFinancials does not provide sector
+        industry: null,   // Finnhub companyBasicFinancials does not provide industry
       });
     });
   });

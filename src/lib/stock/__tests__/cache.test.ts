@@ -254,6 +254,8 @@ describe('writeFundamentalsCache', () => {
     totalDebt: BigInt(120_000_000_000),
     totalCash: BigInt(60_000_000_000),
     description: 'Apple Inc. designs, manufactures, and markets smartphones.',
+    sector: 'Technology',
+    industry: 'Consumer Electronics',
   };
 
   it('upserts Stock row first to satisfy FK constraint', async () => {

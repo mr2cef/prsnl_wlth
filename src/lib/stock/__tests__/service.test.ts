@@ -208,6 +208,8 @@ describe('getCachedFundamentals', () => {
     totalDebt: null,
     totalCash: null,
     description: null,
+    sector: null,
+    industry: null,
   };
 
   it('returns cached data when cache is fresh — zero provider calls', async () => {

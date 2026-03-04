@@ -22,6 +22,8 @@ export interface StockFundamentals {
   totalDebt: bigint | null;
   totalCash: bigint | null;
   description: string | null;
+  sector: string | null;
+  industry: string | null;
 }
 
 export interface StockProvider {

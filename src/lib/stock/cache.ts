@@ -98,10 +98,19 @@ export async function writeFundamentalsCache(
   fundamentals: StockFundamentals
 ): Promise<void> {
   // Upsert parent Stock row to satisfy FK constraint
+  // Write sector/industry when available — use ?? undefined so null values do not
+  // overwrite previously stored non-null values (Prisma treats undefined as "skip field").
   await prisma.stock.upsert({
     where: { ticker },
-    create: { ticker },
-    update: {},
+    create: {
+      ticker,
+      sector: fundamentals.sector ?? undefined,
+      industry: fundamentals.industry ?? undefined,
+    },
+    update: {
+      sector: fundamentals.sector ?? undefined,
+      industry: fundamentals.industry ?? undefined,
+    },
   });
 
   const fetchedAt = new Date();
