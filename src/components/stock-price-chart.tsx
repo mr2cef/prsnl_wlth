@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ComposedChart,
   Area,
@@ -123,7 +123,22 @@ function StockTooltip({ active, payload, label, currency }: StockTooltipProps) {
 export function StockPriceChart({ ticker, currency, initialData }: StockPriceChartProps) {
   const [activeRange, setActiveRange] = useState<RangeKey>("1Y");
   const [chartData, setChartData] = useState<ChartDataPoint[]>(initialData);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(initialData.length === 0);
+
+  // Auto-fetch on mount when server had no cached data (new ticker)
+  useEffect(() => {
+    if (initialData.length === 0) {
+      const to = new Date().toISOString().slice(0, 10);
+      const from = subYears(new Date(), 1).toISOString().slice(0, 10);
+      fetch(`/api/stocks/${ticker}/price-history?from=${from}&to=${to}`)
+        .then((r) => r.ok ? r.json() : null)
+        .then((json) => {
+          if (json?.data?.length) setChartData(json.data);
+        })
+        .catch(() => {})
+        .finally(() => setIsLoading(false));
+    }
+  }, [ticker, initialData.length]);
 
   async function handleRangeChange(range: RangeKey) {
     setActiveRange(range);
