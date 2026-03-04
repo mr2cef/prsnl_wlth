@@ -1,9 +1,9 @@
 ---
-status: complete
+status: diagnosed
 phase: 18-stock-analysis-page
 source: 18-01-SUMMARY.md, 18-02-SUMMARY.md, 18-03-SUMMARY.md
 started: 2026-03-04T22:00:00Z
-updated: 2026-03-04T22:15:00Z
+updated: 2026-03-04T22:25:00Z
 ---
 
 ## Current Test
@@ -84,34 +84,57 @@ skipped: 0
   reason: "User reported: no, the search doesnt work"
   severity: major
   test: 3
-  root_cause: ""
-  artifacts: []
-  missing: []
-  debug_session: ""
+  root_cause: "useState used instead of useRef for debounce timer in both stocks/page.tsx and ticker-search.tsx. Stale closure prevents clearTimeout from working, and setState triggers spurious re-renders that hide the dropdown."
+  artifacts:
+    - path: "src/app/(app)/stocks/page.tsx"
+      issue: "Line 20: useState instead of useRef for debounce timer"
+    - path: "src/components/ticker-search.tsx"
+      issue: "Line 24: same useState misuse for debounce timer"
+  missing:
+    - "Change useState to useRef for debounce timer in both files"
+    - "Change debounceRef[0]/debounceRef[1] to debounceRef.current"
+  debug_session: ".planning/debug/stocks-landing-search-broken.md"
 - truth: "Price chart displays with area (price line) visible on the stock page"
   status: failed
   reason: "User reported: pass, but the chart line is not shown"
   severity: minor
   test: 6
-  root_cause: ""
-  artifacts: []
-  missing: []
+  root_cause: "hsl(var(--chart-1)) wraps an oklch() value, producing invalid CSS hsl(oklch(...)). SVG stroke/stopColor silently drops invalid colors, making the Area line and gradient fill invisible."
+  artifacts:
+    - path: "src/components/stock-price-chart.tsx"
+      issue: "Lines 206, 211, 257: hsl() wrapper around oklch CSS variable"
+    - path: "src/app/globals.css"
+      issue: "Lines 70, 104: --chart-1 is oklch(), not HSL channels"
+  missing:
+    - "Use var(--chart-1) directly instead of hsl(var(--chart-1)) in gradient stopColor and Area stroke"
   debug_session: ""
 - truth: "Price chart area line is visible when switching ranges and interacting with the chart"
   status: failed
   reason: "User reported: all works, but the line is not shown in the graph"
   severity: minor
   test: 7
-  root_cause: ""
-  artifacts: []
-  missing: []
+  root_cause: "Same root cause as test 6 — hsl(var(--chart-1)) wrapping oklch() value"
+  artifacts:
+    - path: "src/components/stock-price-chart.tsx"
+      issue: "Lines 206, 211, 257: hsl() wrapper around oklch CSS variable"
+  missing:
+    - "Same fix as test 6"
   debug_session: ""
 - truth: "Company info section with description, sector/industry badges, and expand/collapse is visible on the stock page"
   status: failed
   reason: "User reported: where is the company info?"
   severity: major
   test: 9
-  root_cause: ""
-  artifacts: []
-  missing: []
-  debug_session: ""
+  root_cause: "sector and industry are never extracted from Yahoo Finance assetProfile response. StockFundamentals interface lacks these fields. Stock upsert in cache.ts has empty update:{}, never writes sector/industry. Page guard (description || sector || industry) evaluates to false for most tickers."
+  artifacts:
+    - path: "src/lib/stock/provider.ts"
+      issue: "StockFundamentals interface missing sector and industry fields"
+    - path: "src/lib/stock/yahoo-provider.ts"
+      issue: "assetProfile.sector and .industry fetched but never mapped to return value"
+    - path: "src/lib/stock/cache.ts"
+      issue: "Lines 101-105: Stock upsert update:{} never writes sector/industry"
+  missing:
+    - "Add sector and industry to StockFundamentals interface"
+    - "Map assetProfile.sector and .industry in yahoo-provider.ts"
+    - "Write sector and industry to Stock table in cache.ts upsert"
+  debug_session: ".planning/debug/company-info-missing-stock-page.md"
