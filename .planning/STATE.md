@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Analytics & Polish
 status: executing
-stopped_at: Completed 18-03-PLAN.md — position card, watchlist toggle, buy button
-last_updated: "2026-03-04T21:40:33.139Z"
+stopped_at: Completed 18-04-PLAN.md — search debounce fix and chart color fix
+last_updated: "2026-03-04T22:11:49.096Z"
 last_activity: "2026-03-01 — Plan 16-01 complete: cash tracking data model + consumer migration"
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 14
-  completed_plans: 14
+  total_plans: 16
+  completed_plans: 16
   percent: 0
 ---
 
@@ -52,6 +52,8 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 18-stock-analysis-page P01 | 20 | 2 tasks | 11 files |
 | Phase 18-stock-analysis-page P02 | 266 | 2 tasks | 6 files |
 | Phase 18-stock-analysis-page P03 | 15 | 2 tasks | 4 files |
+| Phase 18-stock-analysis-page P05 | 3 | 1 tasks | 6 files |
+| Phase 18-stock-analysis-page P04 | 3 | 2 tasks | 3 files |
 
 ### Roadmap Evolution
 
@@ -77,6 +79,9 @@ Recent decisions affecting current work:
 - [Phase 18-stock-analysis-page]: 1Y chart range reverts to server-fetched initialData without re-fetching — avoids redundant network request on default range
 - [Phase 18-stock-analysis-page]: AddTransactionDialog wrapped in hidden div to suppress internal trigger button while using controlled open state
 - [Phase 18-stock-analysis-page]: Per-depot market value uses depot currency, not stock currency — avoids cross-currency aggregation pitfall
+- [Phase 18-stock-analysis-page]: Use ?? undefined (not ?? null) in Stock upsert so null provider values skip field write and preserve stored non-null sector/industry
+- [Phase 18-stock-analysis-page]: useRef is correct for mutable debounce timer IDs in React — useState causes stale closures
+- [Phase 18-stock-analysis-page]: CSS --chart-1 is a complete oklch() value; use var(--chart-1) directly in SVG attributes, not hsl(var(--chart-1))
 
 ### Pending Todos
 
@@ -89,6 +94,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-03-04T21:37:09.032Z
-Stopped at: Completed 18-03-PLAN.md — position card, watchlist toggle, buy button
+Last session: 2026-03-04T22:11:49.093Z
+Stopped at: Completed 18-04-PLAN.md — search debounce fix and chart color fix
 Resume file: None

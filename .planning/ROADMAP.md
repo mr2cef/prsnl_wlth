@@ -143,14 +143,14 @@ Phases execute in numeric order: 15 → 16 → 17 → 18
 | 15. Returns & Display Foundation | 6/6 | Complete    | 2026-03-01 | - |
 | 16. Performance Graph | 2/2 | Complete    | 2026-03-01 | - |
 | 17. FX Conversion | 3/3 | Complete    | 2026-03-01 | - |
-| 18. Stock Analysis Page | 3/3 | Complete    | 2026-03-04 | - |
+| 18. Stock Analysis Page | 5/5 | Complete   | 2026-03-04 | - |
 
 ### Phase 19: Bulk Dialog & Chart Redesign
 
 **Goal:** [To be planned]
 **Requirements**: TBD
 **Depends on:** Phase 18
-**Plans:** 3/3 plans complete
+**Plans:** 5/5 plans complete
 
 Plans:
 - [ ] TBD (run /gsd:plan-phase 19 to break down)
