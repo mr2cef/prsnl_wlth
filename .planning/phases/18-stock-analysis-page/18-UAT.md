@@ -23,9 +23,7 @@ result: pass
 
 ### 3. Stocks Landing Page
 expected: Navigating to /stocks shows a page with a ticker search input. Typing a ticker (e.g., "AAPL") shows search results, and selecting one navigates to /stocks/AAPL.
-result: issue
-reported: "no, the search doesnt work"
-severity: major
+result: pass (re-tested after fix)
 
 ### 4. DCF Redirect
 expected: Navigating to /dcf redirects permanently to /stocks. Navigating to /dcf/AAPL redirects permanently to /stocks/AAPL.
@@ -37,15 +35,11 @@ result: pass
 
 ### 6. Stock Page Layout
 expected: /stocks/[ticker] shows four sections: (1) header with ticker, company name, price, daily change; (2) price chart; (3) fundamentals card; (4) company info with sector/industry badges; and an embedded DCF calculator below.
-result: issue
-reported: "pass, but the chart line is not shown"
-severity: minor
+result: pass (re-tested after fix)
 
 ### 7. Price Chart Range Selectors
 expected: Price chart displays with area (price) and bars (volume). Seven range selector buttons (1M, 3M, 6M, 1Y, 5Y, 10Y, Total) switch the displayed range. Hovering shows a crosshair tooltip with date, price, and volume. Range change shows a green/red summary of price movement.
-result: issue
-reported: "all works, but the line is not shown in the graph"
-severity: minor
+result: pass (re-tested after fix)
 
 ### 8. Fundamentals Card KPIs
 expected: Fundamentals card displays up to 9 KPIs (P/E, EPS, market cap, etc.) in a responsive grid. Null values show em-dash. Card shows "Updated X ago" timestamp.
@@ -53,9 +47,7 @@ result: pass
 
 ### 9. Company Description Expand/Collapse
 expected: For stocks with long descriptions (>300 chars), the company info section shows truncated text with a "Show more" link. Clicking expands to full text with "Show less" to collapse.
-result: issue
-reported: "where is the company info?"
-severity: major
+result: pass (re-tested after fix)
 
 ### 10. Position Card (Owned Stock)
 expected: For a ticker you hold positions in, a position card appears showing per-depot breakdown: quantity, average cost, market value, and P&L. P&L is green for gains, red for losses. If you don't hold the stock, no position card appears.
@@ -72,8 +64,8 @@ result: pass
 ## Summary
 
 total: 12
-passed: 8
-issues: 4
+passed: 12
+issues: 0
 pending: 0
 skipped: 0
 
