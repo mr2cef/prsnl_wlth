@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 
@@ -21,13 +21,13 @@ export function TickerSearch({ placeholder = "Search ticker...", className }: Ti
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
-  const debounceRef = useState<ReturnType<typeof setTimeout> | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function handleChange(value: string) {
     const upper = value.toUpperCase();
     setQuery(upper);
 
-    if (debounceRef[0]) clearTimeout(debounceRef[0]);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
 
     if (upper.length < 2) {
       setResults([]);
@@ -46,7 +46,7 @@ export function TickerSearch({ placeholder = "Search ticker...", className }: Ti
         })
         .catch(() => setIsSearching(false));
     }, 300);
-    debounceRef[1](timer);
+    debounceRef.current = timer;
   }
 
   function handleSelect(symbol: string) {
