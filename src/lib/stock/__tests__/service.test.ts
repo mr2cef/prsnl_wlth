@@ -207,6 +207,7 @@ describe('getCachedFundamentals', () => {
     sharesOutstanding: null,
     totalDebt: null,
     totalCash: null,
+    description: null,
   };
 
   it('returns cached data when cache is fresh — zero provider calls', async () => {

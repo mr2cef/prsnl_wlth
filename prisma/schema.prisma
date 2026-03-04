@@ -181,6 +181,7 @@ model FundamentalsCache {
   sharesOutstanding BigInt?
   totalDebt         BigInt?
   totalCash         BigInt?
+  description       String?
   fetchedAt         DateTime
 
   stock             Stock    @relation(fields: [ticker], references: [ticker])

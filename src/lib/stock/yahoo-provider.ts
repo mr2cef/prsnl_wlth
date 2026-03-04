@@ -28,7 +28,7 @@ async function getFundamentals(
 
   try {
     result = await yf.quoteSummary(ticker, {
-      modules: ['financialData', 'defaultKeyStatistics', 'summaryDetail'],
+      modules: ['financialData', 'defaultKeyStatistics', 'summaryDetail', 'assetProfile'],
     });
   } catch (err) {
     // FailedYahooValidationError has partial data in .result — still usable
@@ -68,6 +68,7 @@ async function getFundamentals(
     ),
     totalDebt: toBigInt(result?.financialData?.totalDebt),
     totalCash: toBigInt(result?.financialData?.totalCash),
+    description: result?.assetProfile?.longBusinessSummary ?? null,
   };
 }
 

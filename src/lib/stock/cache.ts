@@ -122,6 +122,7 @@ export async function writeFundamentalsCache(
       sharesOutstanding: fundamentals.sharesOutstanding,
       totalDebt: fundamentals.totalDebt,
       totalCash: fundamentals.totalCash,
+      description: fundamentals.description,
       fetchedAt,
     },
     update: {
@@ -137,6 +138,7 @@ export async function writeFundamentalsCache(
       sharesOutstanding: fundamentals.sharesOutstanding,
       totalDebt: fundamentals.totalDebt,
       totalCash: fundamentals.totalCash,
+      description: fundamentals.description,
       fetchedAt,
     },
   });

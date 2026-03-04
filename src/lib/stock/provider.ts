@@ -21,6 +21,7 @@ export interface StockFundamentals {
   sharesOutstanding: bigint | null;
   totalDebt: bigint | null;
   totalCash: bigint | null;
+  description: string | null;
 }
 
 export interface StockProvider {

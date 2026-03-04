@@ -101,6 +101,7 @@ async function getFundamentals(
             ? m.cashAndEquivalentsAnnual * 1_000_000
             : null
         ),
+        description: null, // Finnhub does not provide a company description
       });
     });
   });
