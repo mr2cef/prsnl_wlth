@@ -54,6 +54,13 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       });
 
       if (historical.length > 0) {
+        // Ensure Stock row exists (FK constraint on PriceCache.ticker)
+        await prisma.stock.upsert({
+          where: { ticker: upper },
+          create: { ticker: upper },
+          update: {},
+        });
+
         // Batch upsert
         await prisma.$transaction(
           historical.map((h) =>
