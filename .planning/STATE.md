@@ -1,14 +1,17 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.0
+milestone: v2.1
 milestone_name: Analytics & Polish
-status: unknown
-last_updated: "2026-03-01T21:05:23.578Z"
+status: executing
+stopped_at: Completed 18-01-PLAN.md — description on FundamentalsCache, /stocks landing page, nav rewired
+last_updated: "2026-03-04T21:25:29.587Z"
+last_activity: "2026-03-01 — Plan 16-01 complete: cash tracking data model + consumer migration"
 progress:
-  total_phases: 9
-  completed_phases: 7
-  total_plans: 23
-  completed_plans: 24
+  total_phases: 5
+  completed_phases: 3
+  total_plans: 14
+  completed_plans: 12
+  percent: 0
 ---
 
 # Project State
@@ -46,6 +49,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 15-returns-display-foundation P04 | 7 | 2 tasks | 4 files |
 | Phase 15 P05 | 7 | 2 tasks | 2 files |
 | Phase 15 P06 | 3 | 1 tasks | 1 files |
+| Phase 18-stock-analysis-page P01 | 20 | 2 tasks | 11 files |
 
 ### Roadmap Evolution
 
@@ -65,6 +69,8 @@ Recent decisions affecting current work:
 - [Phase 15]: Dividends are additive income in performance timeline — accumulated separately, do not adjust investedCapital
 - [Phase 15]: Total return line on performance chart is conditional — only rendered when depot has dividend transactions
 - [Phase 15]: No changes to depot-kpi-cards.tsx — it already handles totalDividends correctly, only the prop wire was missing in depot-performance-section.tsx
+- [Phase 18-stock-analysis-page]: Used prisma db push + migrate resolve --applied to fix migration drift rather than migrate reset (dev data preserved)
+- [Phase 18-stock-analysis-page]: finnhub-provider returns description: null — Finnhub does not provide company descriptions
 
 ### Pending Todos
 
@@ -77,6 +83,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-03-01
-Stopped at: Completed 16-01-PLAN.md — extended ChartPoint with cash tracking, migrated all consumers
+Last session: 2026-03-04T21:25:29.585Z
+Stopped at: Completed 18-01-PLAN.md — description on FundamentalsCache, /stocks landing page, nav rewired
 Resume file: None

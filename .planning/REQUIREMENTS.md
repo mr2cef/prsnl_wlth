@@ -28,8 +28,8 @@ Requirements for milestone v2.1 Analytics & Polish. Each maps to roadmap phases.
 
 - [ ] **STCK-01**: Stock analysis page per ticker shows 1-year historical price chart from PriceCache data
 - [ ] **STCK-02**: Fundamentals card displays all cached KPIs (P/E, P/B, D/E, EV/EBITDA, Div Yield, EPS, Revenue, FCF, Market Cap)
-- [ ] **STCK-03**: DCF calculator accessible from stock analysis page (existing functionality relocated or linked)
-- [ ] **STCK-04**: Company description and sector/industry from Yahoo Finance assetProfile
+- [x] **STCK-03**: DCF calculator accessible from stock analysis page (existing functionality relocated or linked)
+- [x] **STCK-04**: Company description and sector/industry from Yahoo Finance assetProfile
 
 ### Display & Polish
 
@@ -164,8 +164,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FX-03 | Phase 17 | Complete |
 | STCK-01 | Phase 18 | Pending |
 | STCK-02 | Phase 18 | Pending |
-| STCK-03 | Phase 18 | Pending |
-| STCK-04 | Phase 18 | Pending |
+| STCK-03 | Phase 18 | Complete |
+| STCK-04 | Phase 18 | Complete |
 
 **Coverage:**
 - v2.1 requirements: 18 total
