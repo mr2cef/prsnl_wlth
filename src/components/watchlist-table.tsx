@@ -303,7 +303,7 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
                   <TableRow key={row.id}>
                     <TableCell>
                       <div className="flex items-center gap-1.5">
-                        <Link href={`/dcf/${row.ticker}`} className="font-bold hover:underline hover:text-primary">
+                        <Link href={`/stocks/${row.ticker}`} className="font-bold hover:underline hover:text-primary">
                           {row.ticker}
                         </Link>
                         {ownedTickers.includes(row.ticker) && (

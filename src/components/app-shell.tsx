@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
-import { LayoutDashboard, Briefcase, LogOut, Menu, Bookmark, CalendarDays, Calculator } from "lucide-react";
+import { LayoutDashboard, Briefcase, LogOut, Menu, Bookmark, CalendarDays, BarChart2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ const navItems = [
   { href: "/depots", label: "Depots", icon: Briefcase },
   { href: "/watchlist", label: "Watchlist", icon: Bookmark },
   { href: "/dividends", label: "Dividends", icon: CalendarDays },
-  { href: "/dcf", label: "DCF", icon: Calculator },
+  { href: "/stocks", label: "Stocks", icon: BarChart2 },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

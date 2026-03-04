@@ -109,7 +109,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading,
             return (
               <TableRow key={row.ticker}>
                 <TableCell className="font-medium">
-                  <Link href={`/dcf/${row.ticker}`} className="hover:underline hover:text-primary">
+                  <Link href={`/stocks/${row.ticker}`} className="hover:underline hover:text-primary">
                     {row.ticker}
                   </Link>
                 </TableCell>
