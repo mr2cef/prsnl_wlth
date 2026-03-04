@@ -4,7 +4,7 @@ milestone: v2.1
 milestone_name: Analytics & Polish
 status: executing
 stopped_at: Completed 18-03-PLAN.md — position card, watchlist toggle, buy button
-last_updated: "2026-03-04T21:37:09.035Z"
+last_updated: "2026-03-04T21:40:33.139Z"
 last_activity: "2026-03-01 — Plan 16-01 complete: cash tracking data model + consumer migration"
 progress:
   total_phases: 5
