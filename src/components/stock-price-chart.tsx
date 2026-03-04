@@ -203,12 +203,12 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
               <linearGradient id="priceGradient" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="5%"
-                  stopColor="hsl(var(--chart-1))"
+                  stopColor="var(--chart-1)"
                   stopOpacity={0.3}
                 />
                 <stop
                   offset="95%"
-                  stopColor="hsl(var(--chart-1))"
+                  stopColor="var(--chart-1)"
                   stopOpacity={0}
                 />
               </linearGradient>
@@ -254,7 +254,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
             <Area
               yAxisId="price"
               dataKey="close"
-              stroke="hsl(var(--chart-1))"
+              stroke="var(--chart-1)"
               strokeWidth={2}
               fill="url(#priceGradient)"
               dot={false}
