@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Analytics & Polish
 status: executing
-stopped_at: Phase 19 context gathered
-last_updated: "2026-03-04T22:48:06.699Z"
+stopped_at: Completed 18.1-02-PLAN.md
+last_updated: "2026-03-06T19:24:25.885Z"
 last_activity: "2026-03-01 — Plan 16-01 complete: cash tracking data model + consumer migration"
 progress:
-  total_phases: 5
+  total_phases: 6
   completed_phases: 4
-  total_plans: 16
-  completed_plans: 16
+  total_plans: 18
+  completed_plans: 17
   percent: 0
 ---
 
@@ -82,6 +82,8 @@ Recent decisions affecting current work:
 - [Phase 18-stock-analysis-page]: Use ?? undefined (not ?? null) in Stock upsert so null provider values skip field write and preserve stored non-null sector/industry
 - [Phase 18-stock-analysis-page]: useRef is correct for mutable debounce timer IDs in React — useState causes stale closures
 - [Phase 18-stock-analysis-page]: CSS --chart-1 is a complete oklch() value; use var(--chart-1) directly in SVG attributes, not hsl(var(--chart-1))
+- [Phase 18.1-v2.1-cleanup]: TickerSearchNav created as thin client wrapper — keeps TickerSearchInput API clean
+- [Phase 18.1-v2.1-cleanup]: fmtCcy named as local adapter in DCF calculator to signal null-safety shim over shared formatCurrency
 
 ### Pending Todos
 
@@ -94,6 +96,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-03-04T22:48:06.696Z
-Stopped at: Phase 19 context gathered
-Resume file: .planning/phases/19-bulk-dialog-chart-redesign/19-CONTEXT.md
+Last session: 2026-03-06T19:24:25.729Z
+Stopped at: Completed 18.1-02-PLAN.md
+Resume file: None
