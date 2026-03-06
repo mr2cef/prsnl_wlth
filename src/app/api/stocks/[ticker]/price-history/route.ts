@@ -61,6 +61,12 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
           update: {},
         });
 
+        // Get stock's actual currency (set during stock creation via Yahoo quote)
+        const stockRow = await prisma.stock.findUnique({
+          where: { ticker: upper },
+          select: { currency: true },
+        });
+
         // Batch upsert
         await prisma.$transaction(
           historical.map((h) =>
@@ -74,7 +80,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                 low: h.low ?? null,
                 close: h.close ?? null,
                 volume: h.volume ?? null,
-                currency: "USD",
+                currency: stockRow?.currency ?? "USD",
               },
               update: {
                 open: h.open ?? null,
