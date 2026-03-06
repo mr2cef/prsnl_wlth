@@ -2,7 +2,7 @@
 
 ## What This Is
 
-A self-hosted, dark-mode web application for a small group of friends to track their stock investments like value investors. Each user manages multiple depots (portfolios) with full transaction history, real-time holdings and P&L, live stock ticker search, value investor KPIs (P/E, P/B, D/E, EV/EBITDA), DCF intrinsic value calculator with 5×5 sensitivity table, interactive performance graphs, dividend calendar, personal watchlist with multi-tag filtering, portfolio dashboard with allocation and sparklines, and CSV data portability — built on Yahoo Finance data.
+A self-hosted, dark-mode web application for a small group of friends to track their stock investments like value investors. Each user manages multiple depots (portfolios) with full transaction history, real-time holdings and P&L, live stock ticker search, value investor KPIs (P/E, P/B, D/E, EV/EBITDA), DCF intrinsic value calculator with 5×5 sensitivity table, interactive performance graphs with cash area and dynamic Y-axis, dividend calendar, personal watchlist with multi-tag filtering, portfolio dashboard with FX-converted totals and allocation charts, per-ticker stock analysis page with price chart and fundamentals, and CSV data portability — built on Yahoo Finance data.
 
 ## Core Value
 
@@ -28,7 +28,7 @@ Value investors can see what their money is actually worth relative to what they
 - ✓ Performance graph: invested capital vs market value with KPI cards, time presets, brush — v1.1
 - ✓ Dividend calendar: upcoming ex-dates and estimated payouts from current holdings — v1.1
 - ✓ Navigation cleanup: hamburger-only mobile nav, frosted glass top bar, border accent active state — v2.0
-- ✓ Holdings and watchlist ticker rows link directly to DCF page — v2.0
+- ✓ Holdings and watchlist ticker rows link directly to stock analysis page — v2.0
 - ✓ tabular-nums on all financial figures; text-2xl KPI card values — v2.0
 - ✓ Transaction edit dialog pre-filled with current values; delete with confirmation — v2.0
 - ✓ Quick-add repeat mode keeps form open pre-filled after each submission — v2.0
@@ -39,28 +39,21 @@ Value investors can see what their money is actually worth relative to what they
 - ✓ DCF page 5×5 sensitivity table (discount rate × terminal growth rate) — v2.0
 - ✓ Portfolio dashboard: total market value + P&L + allocation donut per currency group — v2.0
 - ✓ Depot card shows 30-day market value sparkline — v2.0
-- ✓ Multi-currency portfolios show separate totals per currency (no FX conversion) — v2.0
 - ✓ Multi-row bulk transaction entry form with atomic writes — v2.0
 - ✓ CSV export of all transactions for a depot (client-side download) — v2.0
 - ✓ CSV import with preview table, per-row validation, and duplicate detection — v2.0
+- ✓ Total return includes dividend income alongside capital gain; KPI cards show total return % — v2.1
+- ✓ Consistent thousand separators and compact k/M notation on all financial displays — v2.1
+- ✓ Bulk entry dialog wider on desktop; bulk buttons hidden on mobile — v2.1
+- ✓ Shared/public depots visually distinguished (colored left border) — v2.1
+- ✓ Performance graph: dynamic Y-axis, gray cash area, market value includes cash — v2.1
+- ✓ Multicurrency FX conversion via cached Yahoo FX pairs; unified dashboard totals — v2.1
+- ✓ Stock analysis page per ticker: 1Y price chart, 9-KPI fundamentals, DCF, company profile — v2.1
+- ✓ Dead code cleanup, DB migration docs, stale page deletion, component consolidation — v2.1
 
 ### Active
 
-#### Current Milestone: v2.1 Analytics & Polish
-
-**Goal:** Deepen analytical capabilities (total return with dividends, multicurrency, stock analysis page) and polish remaining UX gaps (thousand separators, graph fixes, responsive bulk entry).
-
-**Target features:**
-- [ ] Dividends counted in total return on investment (ROI/TWR calculation update)
-- [ ] Multicurrency support — compute all values in depot base currency via FX rates
-- [ ] Portfolio performance graph: dynamic Y axis scaling; gray area shows cash (not invested capital)
-- [ ] Performance graph subtracts cash from market value line
-- [ ] Bulk entry dialog wider on desktop; bulk buttons hidden on mobile
-- [ ] Thousand separator for all numbers throughout the app
-- [ ] Stock analysis page per ticker (price chart, fundamentals, DCF, news)
-- [ ] Differentiate shared/public depot visual appearance (background color)
-- [ ] Add database migration step to initial setup documentation
-- [ ] Delete dead code: src/components/watchlist-actions.tsx
+(No active milestone — run `/gsd:new-milestone` to start next)
 
 ### Out of Scope
 
@@ -81,7 +74,8 @@ Value investors can see what their money is actually worth relative to what they
 - **Shipped v1.0** (2026-02-25): Auth, multi-depot, sharing, mobile UI, stock cache, transactions, P&L
 - **Shipped v1.1** (2026-02-27): KPIs, watchlist, hybrid caching, DCF calculator, performance graph, dividend calendar, UX polish
 - **Shipped v2.0** (2026-02-28): Navigation cleanup, transaction CRUD, sparklines, DCF sensitivity, portfolio dashboard, CSV import/export, bulk entry
-- ~41,500 LOC TypeScript/TSX | Next.js 16, Prisma, SQLite, Better Auth, shadcn/ui, Yahoo Finance v3, Recharts, papaparse
+- **Shipped v2.1** (2026-03-06): Total return with dividends, number formatting, performance graph overhaul, FX conversion, stock analysis page, integration cleanup
+- ~44,800 LOC TypeScript/TSX | Next.js 16, Prisma, SQLite, Better Auth, shadcn/ui, Yahoo Finance v3, Recharts, papaparse
 - Self-hosted on a small private server; small trusted user group
 - "Depot" is the user's term for portfolio — use throughout
 
@@ -117,6 +111,12 @@ Value investors can see what their money is actually worth relative to what they
 | papaparse for CSV import (v2.0) | Robust parsing, header normalization, skipEmptyLines | ✓ Good — handles edge cases well |
 | Duplicate detection before any write (v2.0) | Composite key (date+type+ticker+price+qty) | ✓ Good — prevents double-import |
 | prisma.$transaction for bulk insert (v2.0) | Atomic: all rows succeed or none | ✓ Good — consistent with single-row |
+| Shared format.ts utility (v2.1) | One formatter library for currency, percent, compact notation | ✓ Good — used by all 4 phases |
+| FX conversion on current value only (v2.1) | Historical cost basis uses Transaction.fxRate at trade time | ✓ Good — avoids misleading retroactive FX |
+| FxRateCache separate model (v2.1) | Don't pollute PriceCache with FX pair tickers | ✓ Good — clean schema separation |
+| Stock analysis replaces /dcf route (v2.1) | /stocks/[ticker] extends DCF into full research page | ✓ Good — single destination for research |
+| Dynamic Y-axis on performance graph (v2.1) | Fixed 0 baseline flattened meaningful movements | ✓ Good — data range visible |
+| Cash area as gray stacked area (v2.1) | Shows idle cash over time beneath market value line | ✓ Good — clear visual separation |
 
 ---
-*Last updated: 2026-02-28 after v2.1 Analytics & Polish milestone started*
+*Last updated: 2026-03-06 after v2.1 Analytics & Polish milestone shipped*

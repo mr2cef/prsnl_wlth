@@ -1,5 +1,32 @@
 # Project Milestones: Depot Manager
 
+## v2.1 Analytics & Polish (Shipped: 2026-03-06)
+
+**Delivered:** Deeper analytical capabilities — total return with dividends, multicurrency FX conversion, stock analysis page with price chart and fundamentals, and performance graph overhaul with cash area and dynamic Y-axis.
+
+**Phases completed:** 15–18.1 (5 phases, 18 plans)
+
+**Key accomplishments:**
+- Shared formatting library (`format.ts`) with thousand separators, compact k/M notation, and consistent currency/percent display across all views
+- Total return calculation includes dividend income alongside capital gain; depot KPI cards reflect total return %
+- Performance graph: dynamic Y-axis scaling, stacked gray cash area, market value line includes cash balance
+- Multicurrency FX conversion via cached Yahoo Finance FX pairs — holdings and dashboard convert to depot base currency
+- Stock analysis page per ticker: 1Y price chart, 9-KPI fundamentals card, DCF calculator, company profile with sector/industry
+- Integration cleanup: deleted stale /dcf pages, fixed hardcoded USD in backfill, consolidated duplicate ticker search components
+
+**Stats:**
+- ~44,777 lines of TypeScript
+- 5 phases, 18 plans, ~40 commits
+- 6 days (2026-03-01 → 2026-03-06)
+- 1 decimal phase (18.1 v2.1 Cleanup — gap closure from milestone audit)
+- 224 files changed, +34,205 / -2,021 lines
+
+**Git range:** Phase 15 → Phase 18.1
+
+**What's next:** v2.2 — TBD (run `/gsd:new-milestone`)
+
+---
+
 ## v2.0 User Experience (Shipped: 2026-02-28)
 
 **Phases completed:** 5 phases, 13 plans, 0 tasks
