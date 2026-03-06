@@ -232,7 +232,6 @@ export function DepotPerformanceSection({
       <DepotKpiCards
         data={visibleData}
         currency={depotCurrency}
-        totalDividends={visibleData.length > 0 ? visibleData[visibleData.length - 1].dividendAccumulated : 0}
       />
 
       <Card>

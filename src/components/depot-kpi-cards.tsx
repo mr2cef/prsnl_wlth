@@ -7,10 +7,9 @@ import type { ChartPoint } from "@/lib/performance";
 interface DepotKpiCardsProps {
   data: ChartPoint[];
   currency: string;
-  totalDividends?: number;
 }
 
-export function DepotKpiCards({ data, currency, totalDividends = 0 }: DepotKpiCardsProps) {
+export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
   if (data.length === 0) return null;
 
   const first = data[0];
