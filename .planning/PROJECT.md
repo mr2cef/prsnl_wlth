@@ -53,7 +53,14 @@ Value investors can see what their money is actually worth relative to what they
 
 ### Active
 
-(No active milestone — run `/gsd:new-milestone` to start next)
+## Current Milestone: v2.2 Housekeeping & Admin
+
+**Goal:** Close remaining todos, document styling conventions, and add user management admin page.
+
+**Target features:**
+- Resolve pending todos (DB migration docs, watchlist name bug, DCF table bug, number font unification)
+- Document app styling patterns and conventions
+- Admin page: create users, delete users, change passwords, reset passwords
 
 ### Out of Scope
 
@@ -119,4 +126,4 @@ Value investors can see what their money is actually worth relative to what they
 | Cash area as gray stacked area (v2.1) | Shows idle cash over time beneath market value line | ✓ Good — clear visual separation |
 
 ---
-*Last updated: 2026-03-06 after v2.1 Analytics & Polish milestone shipped*
+*Last updated: 2026-03-06 after v2.2 Housekeeping & Admin milestone started*
