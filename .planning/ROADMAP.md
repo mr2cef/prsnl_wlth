@@ -6,6 +6,7 @@
 - ✅ **v1.1 Analytics** — Phases 4–9 (shipped 2026-02-27)
 - ✅ **v2.0 User Experience** — Phases 10–14 (shipped 2026-02-28)
 - ✅ **v2.1 Analytics & Polish** — Phases 15–18.1 (shipped 2026-03-06)
+- 🚧 **v2.2 Housekeeping & Admin** — Phases 19–21 (in progress)
 
 ## Phases
 
@@ -65,12 +66,46 @@ See archive: `.planning/milestones/v2.1-ROADMAP.md`
 
 </details>
 
-### Phase 19: Bulk Dialog & Chart Redesign
+### 🚧 v2.2 Housekeeping & Admin (In Progress)
 
-**Goal:** [To be planned]
-**Requirements**: TBD
-**Depends on:** Phase 18
-**Plans:** TBD (run /gsd:plan-phase 19 to break down)
+**Milestone Goal:** Close remaining todos, document styling conventions, and add user management admin page.
+
+- [ ] **Phase 19: Admin User Management** — Extensible admin shell with user list, create, delete, and password reset
+- [ ] **Phase 20: Bug Fixes** — Correct watchlist name display, DCF table column accumulation, and tabular-nums consistency
+- [ ] **Phase 21: Documentation** — Style guide and database setup docs written after bugs are fixed
+
+## Phase Details
+
+### Phase 19: Admin User Management
+**Goal**: Admin can fully manage the user roster through a dedicated, extensible admin page
+**Depends on**: Phase 18.1
+**Requirements**: ADMIN-01, ADMIN-02, ADMIN-03, ADMIN-04, ADMIN-05
+**Success Criteria** (what must be TRUE):
+  1. Admin can navigate to an admin page with a clearly structured layout that has a users section and room for future sections
+  2. Admin can see a list of all registered users on the admin page
+  3. Admin can create a new user from the admin page
+  4. Admin can delete a user from the admin page, and cannot accidentally delete their own account
+  5. Admin can reset any user's password, receiving a temporary password to share — the admin never directly sets the final password
+**Plans**: TBD
+
+### Phase 20: Bug Fixes
+**Goal**: Three specific code-level defects are corrected so the app behaves as designed
+**Depends on**: Phase 19
+**Requirements**: FIX-01, FIX-02, FIX-03
+**Success Criteria** (what must be TRUE):
+  1. Watchlist ticker rows display the correct company name sourced from the API (not stale or wrong data)
+  2. Changing an input in the DCF sensitivity table regenerates exactly the expected columns — no accumulation of extra columns
+  3. All financial figures across holdings, watchlist, dashboard, and transaction views render with `tabular-nums` digit alignment
+**Plans**: TBD
+
+### Phase 21: Documentation
+**Goal**: Style conventions and database setup are documented in `.planning/` so any developer can orient themselves quickly
+**Depends on**: Phase 20
+**Requirements**: DOC-01, DOC-02
+**Success Criteria** (what must be TRUE):
+  1. `.planning/STYLE-GUIDE.md` exists and documents Tailwind/CSS conventions, color palette, and key component patterns used in the app
+  2. `.planning/` contains a database setup/migration doc that walks through initialising a fresh clone from zero to running
+**Plans**: TBD
 
 ## Progress
 
@@ -80,4 +115,6 @@ See archive: `.planning/milestones/v2.1-ROADMAP.md`
 | 4–9 | v1.1 | 17/17 | Complete | 2026-02-27 |
 | 10–14 | v2.0 | 13/13 | Complete | 2026-02-28 |
 | 15–18.1 | v2.1 | 18/18 | Complete | 2026-03-06 |
-| 19 | TBD | 0/? | Not started | - |
+| 19. Admin User Management | v2.2 | 0/? | Not started | - |
+| 20. Bug Fixes | v2.2 | 0/? | Not started | - |
+| 21. Documentation | v2.2 | 0/? | Not started | - |
