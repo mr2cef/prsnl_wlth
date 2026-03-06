@@ -140,6 +140,11 @@ Plans:
   3. Dead `totalDividends` prop removed from `depot-kpi-cards.tsx` and call sites
   4. Single ticker search component used across the app (no duplicate)
   5. DCF calculator uses shared `formatCurrency` from `format.ts` (no local formatter)
+**Plans**: 2 plans
+
+Plans:
+- [ ] 18.1-01-PLAN.md — Integration fixes: delete /dcf pages, fix currency hardcode, remove dead prop
+- [ ] 18.1-02-PLAN.md — Tech debt: consolidate ticker search, replace local DCF formatter
 
 ## Progress
 
