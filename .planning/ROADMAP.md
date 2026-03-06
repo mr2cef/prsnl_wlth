@@ -60,6 +60,7 @@ See archive: `.planning/milestones/v2.0-ROADMAP.md`
 - [x] **Phase 16: Performance Graph** — Cash area, market value correction, and dynamic Y-axis (completed 2026-03-01)
 - [x] **Phase 17: FX Conversion** — Multicurrency support via FxRateCache and Yahoo FX pairs (completed 2026-03-01)
 - [x] **Phase 18: Stock Analysis Page** — Unified per-ticker analysis view with price chart, fundamentals, and company info (completed 2026-03-04)
+- [ ] **Phase 18.1: v2.1 Cleanup** — Delete stale /dcf pages, fix currency hardcode, remove dead props, consolidate duplicates
 
 ## Phase Details
 
@@ -128,10 +129,22 @@ Plans:
 - [ ] 18-02: TBD
 - [ ] 18-03: TBD
 
+### Phase 18.1: v2.1 Cleanup
+**Goal**: Close integration gaps and tech debt identified by milestone audit — delete stale /dcf pages, fix currency hardcode, remove dead props, consolidate duplicate components
+**Depends on**: Phase 18
+**Requirements**: STCK-01, STCK-03, RETN-02 (integration fixes)
+**Gap Closure**: Closes INT-01, INT-02, INT-03 from v2.1 audit + tech debt
+**Success Criteria** (what must be TRUE):
+  1. Navigating to `/dcf` or `/dcf/TICKER` redirects to `/stocks` or `/stocks/TICKER` (old pages deleted)
+  2. `price-history` route uses actual stock currency on backfill (not hardcoded "USD")
+  3. Dead `totalDividends` prop removed from `depot-kpi-cards.tsx` and call sites
+  4. Single ticker search component used across the app (no duplicate)
+  5. DCF calculator uses shared `formatCurrency` from `format.ts` (no local formatter)
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 15 → 16 → 17 → 18
+Phases execute in numeric order: 15 → 16 → 17 → 18 → 18.1
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|

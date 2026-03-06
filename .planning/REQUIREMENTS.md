@@ -34,14 +34,14 @@ Requirements for milestone v2.1 Analytics & Polish. Each maps to roadmap phases.
 ### Display & Polish
 
 - [x] **PLSH-01**: Compact number notation (k/M suffixes) for all displayed financial numbers
-- [ ] **PLSH-02**: Thousand separators shown in number input fields for readability
+- [x] **PLSH-02**: Thousand separators shown in number input fields for readability
 - [x] **PLSH-03**: Bulk entry dialog uses wider layout on desktop (sm:max-w-4xl); bulk buttons hidden on mobile
-- [ ] **PLSH-04**: Shared/public depots visually distinguished (badge, border, or background tint)
+- [x] **PLSH-04**: Shared/public depots visually distinguished (badge, border, or background tint)
 
 ### Housekeeping
 
-- [ ] **HSKP-01**: Dead code deleted (src/components/watchlist-actions.tsx)
-- [ ] **HSKP-02**: Database migration step added to initial setup documentation
+- [x] **HSKP-01**: Dead code deleted (src/components/watchlist-actions.tsx)
+- [x] **HSKP-02**: Database migration step added to initial setup documentation
 
 ## v2.0 Requirements (Complete)
 
@@ -151,11 +151,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RETN-01 | Phase 15 | Complete |
 | RETN-02 | Phase 15 | Complete |
 | PLSH-01 | Phase 15 | Complete |
-| PLSH-02 | Phase 15 | Pending |
+| PLSH-02 | Phase 15 | Complete |
 | PLSH-03 | Phase 15 | Complete |
-| PLSH-04 | Phase 15 | Pending |
-| HSKP-01 | Phase 15 | Pending |
-| HSKP-02 | Phase 15 | Pending |
+| PLSH-04 | Phase 15 | Complete |
+| HSKP-01 | Phase 15 | Complete |
+| HSKP-02 | Phase 15 | Complete |
 | PERF-01 | Phase 16 | Complete |
 | PERF-02 | Phase 16 | Complete |
 | PERF-03 | Phase 16 | Complete |
