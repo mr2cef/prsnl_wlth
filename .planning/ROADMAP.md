@@ -86,7 +86,12 @@ See archive: `.planning/milestones/v2.1-ROADMAP.md`
   3. Admin can create a new user from the admin page
   4. Admin can delete a user from the admin page, and cannot accidentally delete their own account
   5. Admin can reset any user's password, receiving a temporary password to share — the admin never directly sets the final password
-**Plans**: TBD
+**Plans:** 3 plans
+
+Plans:
+- [ ] 19-01-PLAN.md — Admin shell layout + user list table
+- [ ] 19-02-PLAN.md — Create user dialog + delete user with confirmation
+- [ ] 19-03-PLAN.md — Password reset + self-change + forced-change modal
 
 ### Phase 20: Bug Fixes
 **Goal**: Three specific code-level defects are corrected so the app behaves as designed
@@ -115,6 +120,6 @@ See archive: `.planning/milestones/v2.1-ROADMAP.md`
 | 4–9 | v1.1 | 17/17 | Complete | 2026-02-27 |
 | 10–14 | v2.0 | 13/13 | Complete | 2026-02-28 |
 | 15–18.1 | v2.1 | 18/18 | Complete | 2026-03-06 |
-| 19. Admin User Management | v2.2 | 0/? | Not started | - |
+| 19. Admin User Management | v2.2 | 0/3 | Not started | - |
 | 20. Bug Fixes | v2.2 | 0/? | Not started | - |
 | 21. Documentation | v2.2 | 0/? | Not started | - |
