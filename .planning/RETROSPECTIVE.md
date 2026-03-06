@@ -93,6 +93,77 @@
 
 ---
 
+## Milestone: v2.0 — User Experience
+
+**Shipped:** 2026-02-28
+**Phases:** 5 | **Plans:** 13
+**Timeline:** 2026-02-28 (1 day — rapid execution)
+
+### What Was Built
+- Navigation cleanup: hamburger-only mobile, frosted glass top bar, border accent active state
+- Transaction CRUD: edit dialog pre-filled, delete with confirmation, quick-add repeat mode
+- Display enhancements: 30-day sparklines on holdings/watchlist, DCF 5×5 sensitivity table
+- Portfolio dashboard: total value + P&L, allocation donut chart, depot sparklines, multi-currency grouping
+- Bulk data entry: multi-row form, CSV export, CSV import with preview/validation/duplicate detection
+
+### What Worked
+- **Rapid single-day execution** — 13 plans across 5 phases in one day; high velocity from established patterns
+- **Currency-group aggregation** — Avoided FX complexity by grouping dashboard totals per currency
+
+### What Was Inefficient
+- **v2.0 MILESTONES.md entry was blank** — "none recorded" for accomplishments; should have captured inline
+
+### Key Lessons
+1. **Capture accomplishments during execution, not after** — milestone archive is only as good as the data captured
+2. **Cleanup phase is valuable** — Phase 14 caught residual issues before milestone close
+
+---
+
+## Milestone: v2.1 — Analytics & Polish
+
+**Shipped:** 2026-03-06
+**Phases:** 5 | **Plans:** 18 | **Commits:** ~40
+**Timeline:** 2026-03-01 → 2026-03-06 (6 days)
+
+### What Was Built
+- Shared `format.ts` utility: formatNumber, formatCurrency, formatPercent with thousand separators and compact k/M notation
+- Total return calculation: dividends added to capital gain; KPI cards show total return %
+- Performance graph overhaul: dynamic Y-axis, stacked gray cash area, market value includes cash balance
+- FX conversion: FxRateCache model, Yahoo Finance FX pairs, holdings and dashboard convert to depot base currency
+- Stock analysis page: /stocks/[ticker] with 1Y price chart, 9-KPI fundamentals card, DCF calculator, company profile
+- Integration cleanup (Phase 18.1): deleted stale /dcf pages, fixed hardcoded USD, consolidated ticker search, removed dead props
+
+### What Worked
+- **Milestone audit before completion** — caught 3 integration issues (stale /dcf pages, hardcoded USD, dead prop) and 4 tech debt items; Phase 18.1 closed them all
+- **format.ts as shared foundation** — built in Phase 15 plan 01, reused across all subsequent phases (16, 17, 18)
+- **FxRateCache as separate model** — clean schema separation from PriceCache; no cross-contamination of stock vs FX data
+- **Stock analysis page extending /dcf** — reused existing DCF calculator and PriceCache 1Y data; no duplication
+
+### What Was Inefficient
+- **Phase 15 had 6 plans** (3 original + 3 gap closures) — initial verification was too loose; gap closure plans should have been caught earlier
+- **SUMMARY.md frontmatter inconsistency** — early phases (15-01 to 15-03) have `## What Was Built` sections; later phases use frontmatter-only format with `one_liner`; extraction tooling failed on the mixed formats
+- **STATE.md progress data was stale** — showed 0% and wrong phase throughout; needs better auto-update from plan completions
+
+### Patterns Established
+- `formatCurrency(value, currency, { compact })` — shared formatter with optional compact notation
+- FX conversion: `getCachedFxRate(from, to)` → `convertAmount(value, fxRate)` — two-step pattern
+- Stock analysis page: RSC layout with client sub-components (chart, fundamentals, position card, header actions)
+- `useRef` for mutable debounce timer IDs (not `useState`) — prevents stale closure bugs
+- CSS oklch variables: `var(--chart-1)` directly in SVG, not `hsl(var(--chart-1))`
+
+### Key Lessons
+1. **Run milestone audit early** — the audit caught issues that would have shipped; Phase 18.1 gap closure took only 2 plans
+2. **Standardize SUMMARY.md format** — mixed frontmatter vs markdown sections makes tooling extraction fail
+3. **FX conversion on current value only** — retroactive FX on historical cost basis is misleading; Transaction.fxRate captures FX at trade time
+4. **Delete stale pages early** — next.config.ts redirects are shadowed by existing page.tsx files; old pages must be deleted, not just redirected
+
+### Cost Observations
+- Model mix: balanced profile (sonnet executor, sonnet verifier)
+- Sessions: ~8 conversations
+- Phase 18 was the largest (5 plans, 266 lines on plan 02) — stock analysis page required significant new UI components
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -101,8 +172,13 @@
 |-----------|--------|-------|------|----------------|
 | v1.0 MVP | 7 | 25 | 4 | Yes (03.1.1 Wave 1) |
 | v1.1 Analytics | 7 | 17 | 3 | No (single-plan phases) |
+| v2.0 User Experience | 5 | 13 | 1 | No |
+| v2.1 Analytics & Polish | 5 | 18 | 6 | No |
 
 ### Recurring Patterns
 
 - Decimal phases used in every milestone so far — reliable pattern for urgent insertions
 - TDD for pure domain logic (computeHoldings, computeCashBalance) — zero regressions after wiring
+- Milestone audit → gap closure phase pattern is now standard (v1.1 Phase 9, v2.1 Phase 18.1)
+- Shared utility pattern: build once in first phase, consume across all subsequent phases (formatKpi in v1.1, format.ts in v2.1)
+- Cleanup phase at end of milestone catches integration issues and tech debt before archival
