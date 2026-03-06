@@ -58,12 +58,11 @@ function buildInitialInputs(
   };
 }
 
-import { formatCurrency as sharedFormatCurrency, formatNumber } from "@/lib/format";
+import { formatCurrency, formatNumber } from "@/lib/format";
 
-function formatCurrencyLocal(value: number, currency: string | null, decimals = 2): string {
-  if (currency) return sharedFormatCurrency(value, currency, decimals);
-  return formatNumber(value, decimals);
-}
+/** Format currency with null-safety — falls back to plain number if no currency */
+const fmtCcy = (value: number, currency: string | null, decimals = 2): string =>
+  currency ? formatCurrency(value, currency, decimals) : formatNumber(value, decimals);
 
 // Sensitivity table helpers (module-level — stable, not recreated on render)
 const SENSITIVITY_STEPS = 2;
@@ -541,7 +540,7 @@ export function DcfCalculator({
                               {cell.intrinsicValue != null ? (
                                 <>
                                   <div className="font-medium">
-                                    {formatCurrencyLocal(cell.intrinsicValue, currency)}
+                                    {fmtCcy(cell.intrinsicValue, currency)}
                                   </div>
                                   <div className="text-muted-foreground text-[10px] mt-0.5">
                                     {cell.marginPct != null
@@ -589,13 +588,13 @@ function ResultColumn({
       <div>
         <p className="text-muted-foreground">Intrinsic Value / Share</p>
         <p className="text-lg font-semibold tabular-nums">
-          {formatCurrencyLocal(result.intrinsicValuePerShare, currency)}
+          {fmtCcy(result.intrinsicValuePerShare, currency)}
         </p>
       </div>
       <div>
         <p className="text-muted-foreground">Current Market Price</p>
         <p className="font-medium tabular-nums">
-          {currentPrice != null ? formatCurrencyLocal(currentPrice, currency) : "N/A"}
+          {currentPrice != null ? fmtCcy(currentPrice, currency) : "N/A"}
         </p>
       </div>
       {margin && (
@@ -609,7 +608,7 @@ function ResultColumn({
           <div>
             <p className="text-muted-foreground">Margin of Safety ($)</p>
             <p className={cn("font-medium tabular-nums", isUpside ? "text-green-600" : "text-red-500")}>
-              {formatCurrencyLocal(margin.marginDollar, currency)}
+              {fmtCcy(margin.marginDollar, currency)}
             </p>
           </div>
           <div>
