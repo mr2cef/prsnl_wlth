@@ -6,7 +6,7 @@ import { DcfCalculator } from "@/components/dcf-calculator";
 import { StockPriceChart } from "@/components/stock-price-chart";
 import { StockFundamentalsCard } from "@/components/stock-fundamentals-card";
 import { Badge } from "@/components/ui/badge";
-import { TickerSearch } from "@/components/ticker-search";
+import { TickerSearchNav } from "@/components/ticker-search-nav";
 import { ExpandableText } from "@/components/expandable-text";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 import { computeHoldings } from "@/lib/holdings";
@@ -240,7 +240,7 @@ export default async function StockPage({
         {/* Ticker search + header actions — right side on desktop */}
         <div className="flex flex-col sm:items-end gap-3">
           <div className="w-full sm:w-64">
-            <TickerSearch placeholder="Jump to ticker..." />
+            <TickerSearchNav />
           </div>
           <StockHeaderActions
             ticker={upper}
