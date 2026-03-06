@@ -1,429 +1,298 @@
 # Architecture Research
 
-**Domain:** Depot Manager v2.1 Analytics & Polish — integration layer for existing Next.js 16 / Prisma / SQLite stack
-**Researched:** 2026-02-28
-**Confidence:** HIGH — based entirely on direct codebase inspection
+**Domain:** Depot Manager v2.2 Housekeeping & Admin — admin user management, style documentation, bug fixes
+**Researched:** 2026-03-06
+**Confidence:** HIGH — based on direct codebase inspection and Better Auth official documentation
 
 ---
 
 ## Existing Architecture Baseline
 
-v2.1 adds to the established v2.0 architecture. All existing patterns must be preserved.
+v2.2 builds on the fully-established v2.1 architecture. No schema changes are expected. No new external service integrations are needed. All work is either:
+
+1. **Completing the admin route skeleton** already scaffolded in v2.1 (add delete/password features)
+2. **Documentation** (style guide — a new `.md` file, not code)
+3. **Bug fixes** (targeted changes to specific components)
 
 ### System Overview
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │                         Next.js App Router                           │
-├──────────────────────┬──────────────────────┬───────────────────────┤
-│   RSC Pages (SSR)    │   Client Components   │   API Routes (fetch)  │
-│  /dashboard          │  DepotPageClient      │  GET /api/stocks/     │
-│  /depots/[id]        │  DepotPerformance     │    [ticker]           │
-│  /dcf/[ticker]       │  DcfCalculator        │  GET /api/depots/[id] │
-│  /stocks/[ticker]**  │  StockAnalysisClient**│    /performance       │
-│                      │                       │  GET /api/stocks/     │
-│                      │                       │    [ticker]/history** │
-├──────────────────────┴──────────────────────┴───────────────────────┤
-│                         Service Layer (src/lib/)                      │
-│  holdings.ts              performance.ts          format-kpi.ts       │
-│  computeHoldings()        computePerformanceTimeline()  formatKpi()  │
-│  computeCashBalance()     ChartPoint{date,          [MODIFY]         │
-│  computeDividendReturn()** investedCapital,                           │
-│  computeTotalReturn()**   marketValue,cashBalance**}                  │
-│                                                   format-number.ts** │
-│  stock/fx.ts**            stock/service.ts        formatNumber()**   │
-│  getFxRate()**            getCachedQuoteSWR()                        │
+├───────────────────┬──────────────────────────┬──────────────────────┤
+│  /admin/users     │  /(app)/...              │  API Routes          │
+│  [NEW FEATURES]   │  [existing app routes]   │  [no changes]        │
+│                   │                          │                      │
+│  layout.tsx       │  dashboard, depots,      │  All existing        │
+│  (server guard)   │  watchlist, stocks,      │  /api/... routes     │
+│  ✓ already exists │  dividends               │  unchanged           │
+│                   │                          │                      │
+│  page.tsx         │                          │                      │
+│  (create user)    │                          │                      │
+│  ✓ already exists │                          │                      │
+├───────────────────┴──────────────────────────┴──────────────────────┤
+│                       Server Actions (src/lib/actions/)              │
+│                                                                       │
+│  admin.ts  ← adminCreateUser() ✓ exists                             │
+│             adminDeleteUser()  ← NEW                                 │
+│             adminSetPassword() ← NEW                                 │
+│             adminListUsers()   ← NEW                                 │
+├─────────────────────────────────────────────────────────────────────┤
+│                  Better Auth Admin Plugin (better-auth/plugins)       │
+│                                                                       │
+│  auth.api.createUser()      ✓ used by adminCreateUser()             │
+│  auth.api.removeUser()      ← will be used by adminDeleteUser()     │
+│  auth.api.setUserPassword() ← will be used by adminSetPassword()    │
+│  auth.api.listUsers()       ← will be used by adminListUsers()      │
+│  auth.api.getSession()      ✓ used by admin layout guard            │
 ├─────────────────────────────────────────────────────────────────────┤
 │                         Data Layer (Prisma + SQLite)                  │
-│  Transaction  PriceCache  FundamentalsCache  Dividend  DepotSnapshot │
-│  FxRateCache** (fromCurrency+toCurrency+date composite PK)           │
 │                                                                       │
-│  Providers: Yahoo Finance v3 (primary) → Finnhub (fallback)          │
-│  FX: Yahoo Finance 'EURUSD=X' pair quotes                            │
+│  User model — role field (admin|user) — managed by Better Auth      │
+│  Session, Account — cascade-deleted on user removal                  │
+│  All application data (Depot, Transaction, etc.) — onDelete:Cascade │
+│                                                                       │
+│  No schema changes needed for v2.2                                   │
 └─────────────────────────────────────────────────────────────────────┘
 ```
-
-** = new in v2.1
-
-### Existing Constraints (Must Not Break)
-
-1. **RSC boundary serialization:** `Prisma.Decimal` and `BigInt` cannot cross the RSC→Client boundary. All server components call `.toFixed(n)` or `.toString()` before passing as props. TypeScript does not catch violations — enforced by convention.
-
-2. **SWR-style price fetching:** Pages use `getCachedQuoteSWR`, never `getCachedQuote`. Never block RSC render on live provider calls.
-
-3. **Batch DB reads:** No per-ticker queries in loops. Always `findMany({ where: { ticker: { in: tickers } } })` then build a Map.
-
-4. **canWrite / canRead auth pattern:** All mutation API routes check auth using the established depot-ownership OR write-share pattern.
-
-5. **Transaction model invariant:** `fxRate` field already exists on `Transaction` (default 1). `currency` field already exists. Both were added in v1.x and are available for FX conversion without migration.
 
 ---
 
 ## New Feature Integration Analysis
 
-### Feature 1: Total Return (Dividends in ROI)
+### Feature 1: Admin User Management (Create/Delete/Password)
 
-**What changes:** The existing "Total Return" KPI on holdings and portfolio cards shows simple unrealized P&L (market value vs cost). v2.1 adds received dividends to the numerator.
+**Current state of the admin route:**
 
-**Current state:**
-- `computeHoldings()` in `src/lib/holdings.ts` ignores DIVIDEND transactions (documented behavior)
-- `computeCashBalance()` correctly adds DIVIDEND `price` field to cash
-- KPI display shows `(marketValue - totalCost) / totalCost * 100` — no dividend component
+The `/admin` route was scaffolded in a prior phase. The following already exists and must NOT be broken:
 
-**Integration approach:** Add two pure functions to `src/lib/holdings.ts`. No I/O. The transactions array is already in scope at the depot page RSC.
+| File | Status | What it does |
+|------|--------|-------------|
+| `src/app/admin/layout.tsx` | EXISTS | Server-side role guard: redirects to `/login` if no session, `/dashboard` if not admin |
+| `src/app/admin/users/page.tsx` | EXISTS | Client component with create-user form calling `adminCreateUser()` |
+| `src/lib/actions/admin.ts` | EXISTS | `adminCreateUser()` server action using `auth.api.createUser()` |
+| `src/lib/auth.ts` | EXISTS | `admin` plugin configured with `defaultRole: "user"` |
+| `src/lib/auth-client.ts` | EXISTS | `adminClient()` plugin registered on client |
 
-**New functions in `src/lib/holdings.ts`:**
+**What v2.2 adds:**
+
+The current `/admin/users/page.tsx` is a minimal create-user form. It needs to become a full user management page showing all users and supporting delete + password change/reset.
+
+**Architecture decision: Single page vs separate pages**
+
+Keep everything in a single `/admin/users/page.tsx`. The user list, create form, delete action, and set-password form all belong together. Navigation to a per-user detail page would add unnecessary routing complexity for a small admin tool. Render the user list and actions inline.
+
+**Server actions to add in `src/lib/actions/admin.ts`:**
+
 ```typescript
-export interface ReturnMetrics {
-  totalDividendsReceived: Prisma.Decimal;
-  totalReturn: Prisma.Decimal;      // (marketValue + dividends - cost)
-  totalReturnPct: Prisma.Decimal;   // as percentage
-}
+// List all users — server action returning serializable data
+export async function adminListUsers(): Promise<UserSummary[]>
 
-// Sum all DIVIDEND transaction price fields (the received amount)
-export function computeDividendReturn(transactions: TxnInput[]): Prisma.Decimal {
-  let total = new Prisma.Decimal(0);
-  for (const tx of transactions) {
-    if (tx.type === 'DIVIDEND') total = total.plus(tx.price);
-  }
-  return total;
-}
+// Delete a user — accepts userId, cascades via Prisma onDelete:Cascade
+export async function adminDeleteUser(userId: string): Promise<void>
 
-// Simple total return: (marketValue + dividendsReceived - totalCost) / totalCost
-export function computeTotalReturn(
-  totalCost: Prisma.Decimal,
-  currentMarketValue: Prisma.Decimal,
-  dividendsReceived: Prisma.Decimal,
-): ReturnMetrics {
-  const gain = currentMarketValue.plus(dividendsReceived).minus(totalCost);
-  const pct = totalCost.isZero()
-    ? new Prisma.Decimal(0)
-    : gain.dividedBy(totalCost).times(100);
-  return { totalDividendsReceived: dividendsReceived, totalReturn: gain, totalReturnPct: pct };
-}
+// Set a user's password (admin override — no current password required)
+export async function adminSetPassword(userId: string, newPassword: string): Promise<void>
 ```
 
-**Data flow:**
-```
-depots/[id]/page.tsx (RSC)
-  → transactions already fetched (all 5 types)
-  → computeHoldings(transactions) → holdingsMap (existing)
-  → computeDividendReturn(transactions) → dividendsReceived  [NEW]
-  → for each holding:
-      computeTotalReturn(h.totalCost, marketValue, dividendsReceived)  [NEW]
-  → extend holdingsDisplay[] with: dividendReturnPct, totalReturnPct
-  → DepotKpiCards → add Total Return (with dividends) row  [MODIFY]
-  → HoldingsTable → add total return column (optional per-holding)  [MODIFY]
-```
+**Better Auth API methods used:**
 
-**Modified files:**
-- `src/lib/holdings.ts` — add `computeDividendReturn`, `computeTotalReturn`, `ReturnMetrics`
-- `src/app/(app)/depots/[id]/page.tsx` — compute and serialize new return metrics
-- `src/components/depot-kpi-cards.tsx` — add Total Return (dividends included) KPI card
-- `src/components/portfolio-kpi-cards.tsx` — add Total Return (dividends included) to dashboard summary
+| Action | Better Auth API | Notes |
+|--------|----------------|-------|
+| List users | `auth.api.listUsers({ query: { limit: 100 } })` | Returns `{ users, total }`. Small user base — no pagination needed initially |
+| Delete user | `auth.api.removeUser({ body: { userId } })` | Hard deletes. Cascade in Prisma schema handles all app data |
+| Set password | `auth.api.setUserPassword({ body: { userId, newPassword } })` | Server-side only per Better Auth docs. Admin can set without knowing old password |
 
-**No schema changes. No new API routes.**
+All three methods require `headers: await headers()` for the session cookie — same pattern as `adminCreateUser()`.
 
----
+**Guard pattern — all actions follow the same shape:**
 
-### Feature 2: Multicurrency FX Conversion
-
-**What changes:** Multi-currency depots currently show separate currency-group totals (EUR total, USD total). v2.1 converts everything to depot base currency so one unified total is shown.
-
-**Current state:**
-- `Transaction` has `fxRate Decimal @default(1)` and `currency String` — existing fields, defaulted to 1 (identity)
-- `computePerformanceTimeline` already multiplies by `txn.fxRate` in the replay loop (code at line 165)
-- Dashboard aggregates by `depot.currency` key — separate groups, no FX
-- Users currently enter FX rates manually (or leave at 1 for same-currency transactions)
-
-**Integration approach — two-part:**
-
-**Part A — Auto-populate `fxRate` on transaction POST:** When a new transaction is submitted and `tx.currency !== depot.currency`, look up the current FX rate and store it on the transaction record. This preserves the rate at transaction time (important for historical accuracy). Existing transactions with `fxRate = 1` are correct for same-currency transactions and approximately correct for cross-currency ones entered before this feature.
-
-**Part B — FX display in holdings and dashboard:** Use the stored `fxRate` on each transaction to compute a base-currency equivalent for aggregation. For current holdings market value, fetch today's FX rate.
-
-**New module: `src/lib/stock/fx.ts`:**
 ```typescript
-import YahooFinance from 'yahoo-finance2';
-import { prisma } from '@/lib/prisma';
+"use server";
 
-const yf = new YahooFinance();
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
 
-export async function getFxRate(
-  from: string,
-  to: string,
-): Promise<number | null> {
-  if (from === to) return 1;
+export async function adminDeleteUser(userId: string) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) throw new Error("Unauthorized");
+  if (session.user.role !== "admin") throw new Error("Admin access required");
 
-  // Check FxRateCache — fresh if fetched today
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
+  // Prevent admin from deleting themselves
+  if (session.user.id === userId) throw new Error("Cannot delete your own account");
 
-  const cached = await prisma.fxRateCache.findFirst({
-    where: { fromCurrency: from, toCurrency: to, date: { gte: today } },
-  });
-  if (cached) return cached.rate.toNumber();
-
-  // Fetch from Yahoo Finance currency pair (e.g., 'EURUSD=X')
-  const pair = `${from}${to}=X`;
-  try {
-    const quote = await yf.quote(pair);
-    const rate = (quote as { regularMarketPrice?: number }).regularMarketPrice ?? null;
-    if (rate != null) {
-      await prisma.stock.upsert({ where: { ticker: pair }, create: { ticker: pair }, update: {} });
-      await prisma.fxRateCache.upsert({
-        where: { fromCurrency_toCurrency_date: { fromCurrency: from, toCurrency: to, date: today } },
-        create: { fromCurrency: from, toCurrency: to, date: today, rate },
-        update: { rate },
-      });
-    }
-    return rate;
-  } catch {
-    return null;
-  }
+  await auth.api.removeUser({ body: { userId }, headers: await headers() });
+  revalidatePath("/admin/users");
 }
 ```
 
-**New Prisma model (`prisma/schema.prisma`):**
-```prisma
-model FxRateCache {
-  fromCurrency String
-  toCurrency   String
-  date         DateTime
-  rate         Decimal
+**UI structure of the updated `/admin/users/page.tsx`:**
 
-  @@id([fromCurrency, toCurrency, date])
-  @@index([fromCurrency, toCurrency, date])
-}
+```
+AdminUsersPage (client component)
+├── UserList section
+│   ├── useEffect → calls adminListUsers() on mount + after mutations
+│   └── Table rows per user:
+│       ├── Name, Email, Role badge, Created date
+│       ├── "Set Password" button → inline form or dialog
+│       └── "Delete" button → confirmation before calling adminDeleteUser()
+│
+└── CreateUser section (existing form — no changes needed)
+    ├── Name, Email, Temporary Password inputs
+    └── Submit → adminCreateUser() → refreshes user list
 ```
 
-**Modified files:**
-- `prisma/schema.prisma` — add `FxRateCache` model (requires `prisma migrate dev`)
-- `src/lib/stock/fx.ts` — new module
-- `src/app/api/depots/[id]/transactions/route.ts` — on POST, call `getFxRate(tx.currency, depot.currency)` if currencies differ; store result as `fxRate`
-- `src/app/(app)/dashboard/page.tsx` — fetch today's FX rate for each cross-currency depot; convert market values to user's primary currency for unified total
-- `src/app/(app)/depots/[id]/page.tsx` — use stored `fxRate` on each transaction when summing total cost in base currency; use current FX rate for current market value in base currency
+**Data flow — user list:**
 
-**Important:** FX rate fetch may fail (Yahoo Finance down, unknown pair). Always default to `fxRate = 1` if null. Never block transaction save on FX failure.
-
----
-
-### Feature 3: Performance Graph Improvements
-
-**What changes:**
-1. Y-axis currently uses a fixed domain causing flat graphs when invested capital and market value are close in magnitude. Replace with dynamic domain.
-2. The "cash" area below invested capital is missing. Add a gray area representing idle cash balance.
-3. Market value line should represent equity only (stock value), not include cash. Currently `marketValue` in ChartPoint does not include cash — this is already correct. The graph just needs a cash band shown visually.
-
-**Current `ChartPoint` interface:**
-```typescript
-export interface ChartPoint {
-  date: string;
-  investedCapital: number;
-  marketValue: number;
-}
+```
+AdminUsersPage (client, on mount)
+    ↓
+adminListUsers() server action
+    ↓
+auth.api.listUsers({ query: { limit: 100 }, headers: await headers() })
+    ↓
+Better Auth queries user table
+    ↓
+Returns UserSummary[] (id, name, email, role, createdAt — serialized strings)
+    ↓
+useState(users) → rendered in table
 ```
 
-**Modified `ChartPoint` (backward-compatible):**
-```typescript
-export interface ChartPoint {
-  date: string;
-  investedCapital: number;
-  marketValue: number;
-  cashBalance?: number;  // NEW — optional, undefined if not computed
-}
+**Data flow — delete user:**
+
+```
+Admin clicks "Delete" → confirmation dialog
+    ↓
+adminDeleteUser(userId) server action
+    ↓
+auth.api.removeUser({ body: { userId }, headers })
+    ↓
+Better Auth deletes user row → Prisma onDelete:Cascade removes:
+  Session, Account (Better Auth tables)
+  Depot, WatchlistEntry, Tag, DcfOverride, DepotShare (app tables)
+    ↓
+revalidatePath("/admin/users") → refreshes list
 ```
 
-**Changes to `computePerformanceTimeline`:**
-Add a running cash balance tracker alongside the existing `investedCapital` tracker. Cash follows all 5 transaction types (BUY subtracts, SELL adds, CASH_IN adds, CASH_OUT subtracts, DIVIDEND adds). Emit `cashBalance` on each ChartPoint.
+**Data flow — set password:**
 
-**Changes to `DepotPerformanceChart`:**
 ```
-Before:
-  Area (investedCapital) — blue gradient
-  Area (marketValue gap) — green/red gap between market and invested
-  Line (marketValue) — bold chart-1 color
-
-After:
-  Area (cashBalance) — gray, rendered lowest (shows idle cash band)
-  Area (investedCapital) — blue gradient (cost basis of stocks)
-  Area (marketValue gap) — green/red gap between market and invested
-  Line (marketValue) — bold chart-1 color (stock equity only)
-
-Y-axis domain: [
-  Math.min(...data.flatMap(p => [p.cashBalance ?? 0, p.investedCapital, p.marketValue])) * 0.95,
-  Math.max(...data.flatMap(p => [p.investedCapital, p.marketValue])) * 1.05
-]
+Admin enters new password for a user
+    ↓
+adminSetPassword(userId, newPassword) server action
+    ↓
+auth.api.setUserPassword({ body: { userId, newPassword }, headers })
+    ↓
+Better Auth hashes and stores new password in Account table
+    ↓
+Existing sessions remain valid (Better Auth default behavior)
+    ↓
+Success feedback displayed inline
 ```
-
-**Modified files:**
-- `src/lib/performance.ts` — add `cashBalance` to `ChartPoint`; track running cash balance in replay loop
-- `src/components/depot-performance-chart.tsx` — add cash area; dynamic Y-axis domain; update CustomTooltip
-
-**The API route response gains the `cashBalance` field automatically** — it serializes `ChartPoint[]` as JSON. No route change needed.
-
----
-
-### Feature 4: Thousand Separator for All Numbers
-
-**What changes:** Numbers throughout the app show without thousand separators (`12345.67` instead of `12,345.67` or `12.345,67` in de-DE locale). The de-DE locale is already used inconsistently in `depot-performance-chart.tsx` CustomTooltip and `portfolio-kpi-cards.tsx`.
-
-**Integration approach:** New central `formatNumber()` utility. Mechanically applied to all financial displays. Replaces inline `toLocaleString` calls and extends `formatKpi`.
-
-**New module: `src/lib/format-number.ts`:**
-```typescript
-export interface FormatNumberOptions {
-  decimals?: number;             // default 2
-  style?: 'decimal' | 'currency' | 'percent';
-  currency?: string;             // required if style = 'currency'
-  compact?: boolean;             // K/M shorthand (for axis labels only)
-}
-
-export function formatNumber(
-  value: number | string | null | undefined,
-  options: FormatNumberOptions = {},
-): string {
-  if (value == null) return 'N/A';
-  const num = typeof value === 'string' ? parseFloat(value) : value;
-  if (!isFinite(num)) return 'N/A';
-
-  const { decimals = 2, style = 'decimal', currency, compact = false } = options;
-
-  if (compact) {
-    if (Math.abs(num) >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
-    if (Math.abs(num) >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
-  }
-
-  return new Intl.NumberFormat('de-DE', {
-    style,
-    currency,
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(num);
-}
-```
-
-**Modification to `formatKpi`:** Update to delegate to `formatNumber` for its final string output, preserving the existing N/A-for-null contract.
-
-**Scope of number display changes (mechanical sweep):**
-- `src/components/holdings-table.tsx` — all price/cost/P&L cells
-- `src/components/watchlist-table.tsx` — price cells
-- `src/components/transaction-history.tsx` — price/qty cells
-- `src/components/depot-performance-chart.tsx` — CustomTooltip (replace `toLocaleString`)
-- `src/components/portfolio-kpi-cards.tsx` — `formatCurrency` function (replace with `formatNumber`)
-- `src/components/depot-kpi-cards.tsx` — all KPI values
-- `src/components/dividend-calendar-table.tsx` — amount cells
-- `src/components/depot-card.tsx` — market value display
-- Any new components created in v2.1
-
-**Modified files:**
-- `src/lib/format-number.ts` — new module
-- `src/lib/format-kpi.ts` — delegate to `formatNumber`
-- All financial display components (see scope above)
-
-**No schema changes. No API changes.**
-
----
-
-### Feature 5: Stock Analysis Page
-
-**What changes:** A new `/stocks/[ticker]` page providing a per-ticker hub: 1-year price chart, fundamentals summary (KPI cards), and a link to the DCF calculator.
-
-**Current state:** The DCF landing page at `/dcf` already has a ticker search and routes to `/dcf/[ticker]`. Holdings rows and watchlist rows link to `/dcf/[ticker]` per v2.0. The stock analysis page is a richer companion — ticker overview with price history — sitting at `/stocks/[ticker]`.
-
-**New RSC page: `src/app/(app)/stocks/[ticker]/page.tsx`:**
-```
-depots/[id] and watchlist rows → link to /stocks/[ticker]
-/stocks/[ticker] RSC page:
-  → auth check (redirect to /login if not authenticated)
-  → prisma.priceCache.findMany (1yr history for chart)
-  → prisma.fundamentalsCache.findUnique (KPIs)
-  → prisma.dcfOverride.findUnique (user's saved override, for DCF link)
-  → if priceCache coverage < 50%: yf.historical() backfill (same pattern as performance.ts)
-  → serialize all Decimal/Date to primitives
-  → return <StockAnalysisClient> with pre-loaded data
-```
-
-**New client component: `src/components/stock-analysis-client.tsx`:**
-```
-StockAnalysisClient receives:
-  ticker: string
-  history: { date: string; close: number | null }[]
-  fundamentals: { peRatio, pbRatio, dividendYield, debtEquity, evEbitda, ... } | null
-  currentPrice: number | null
-  currency: string | null
-
-Renders:
-  - Ticker header with current price and currency
-  - Recharts AreaChart for 1yr price history (same library as existing charts)
-    - time preset buttons: 1M / 3M / 6M / 1Y (client-side filter on history array)
-  - Fundamentals KPI cards (reuse existing KPI display pattern from HoldingsTable)
-  - "Open DCF Calculator" button → /dcf/[ticker]
-```
-
-**New API route: `src/app/api/stocks/[ticker]/history/route.ts`:**
-```
-GET /api/stocks/[ticker]/history?from=YYYY-MM-DD&to=YYYY-MM-DD
-  → auth check
-  → read PriceCache for ticker in date range
-  → if coverage < 50%: backfill from Yahoo Finance historical (same pattern)
-  → return { history: { date, close }[] }
-```
-
-This API route is optional at initial implementation. The RSC page can read PriceCache directly (same as `depots/[id]` reads sparklines from PriceCache). An API route is only needed if `StockAnalysisClient` wants to re-fetch when the user changes time presets. For v2.1, use client-side filtering of the pre-loaded 1yr data; skip the API route entirely.
-
-**Ticker linking:** Update holdings-table and watchlist-table row click/link targets to include `/stocks/[ticker]` option (or make the ticker chip a link to `/stocks/[ticker]`).
 
 **New files:**
-- `src/app/(app)/stocks/[ticker]/page.tsx`
-- `src/components/stock-analysis-client.tsx`
+
+None. All changes are inside existing files.
 
 **Modified files:**
-- `src/components/holdings-table.tsx` — ticker cell links to `/stocks/[ticker]`
-- `src/components/watchlist-table.tsx` — ticker cell links to `/stocks/[ticker]`
 
-**No schema changes. No new API routes (client-side filtering handles time presets).**
+| File | Change |
+|------|--------|
+| `src/lib/actions/admin.ts` | Add `adminListUsers()`, `adminDeleteUser()`, `adminSetPassword()` |
+| `src/app/admin/users/page.tsx` | Expand from create-only form to full management page (user table + actions) |
+
+**No schema changes. No new API routes. No new components outside the admin page.**
 
 ---
 
-### Feature 6: Bulk Entry Dialog UX
+### Feature 2: Style Documentation
 
-**What changes:** The bulk entry dialog is too narrow on desktop. Bulk entry buttons are confusing on mobile (no space for a spreadsheet layout).
+**What it is:** A developer-facing document capturing the app's Tailwind/shadcn/ui conventions as they exist in v2.1 code, so future phases have a reference and don't diverge.
 
-**Integration approach:** Pure UI changes to `bulk-transaction-form.tsx` and the dialog wrapper that renders it.
+**Where it lives:** `.planning/research/UI-DESIGN.md` already exists (created in a prior research cycle). The style guide should either update that file or live as a separate `STYLE-GUIDE.md` in `.planning/`. It is **not** a code file — it is a Markdown document.
 
-**Changes:**
-- Dialog `max-w` class: change from current value to `sm:max-w-4xl` for desktop width
-- Bulk entry trigger buttons: wrap in `hidden sm:flex` (or `sm:block`) to hide on mobile
-- Alternatively, move bulk entry to a separate route (`/depots/[id]/bulk-entry`) with a dedicated page for mobile-friendliness — but this is more invasive. Dialog approach is lower risk.
+**Structure of the style documentation:**
+
+```
+STYLE-GUIDE.md (or extend UI-DESIGN.md)
+├── Color System
+│   ├── CSS custom properties from globals.css (--background, --foreground, etc.)
+│   ├── Dark mode default (class="dark" on <html>)
+│   └── Semantic usage: when to use muted-foreground vs foreground, etc.
+│
+├── Typography
+│   ├── Font families: Geist Sans (body), Geist Mono (code/numbers)
+│   ├── tabular-nums rule: ALL financial figures use font-variant-numeric: tabular-nums
+│   ├── Number size conventions: text-2xl for KPI card values
+│   └── muted-foreground for secondary labels
+│
+├── Number Display Conventions
+│   ├── formatCurrency() — monetary values with currency symbol
+│   ├── formatPercent() — percentage with sign (green/red coloring)
+│   ├── formatKpi() — nullable financial KPIs (returns "N/A" for null)
+│   └── Compact notation (k/M) rules: axis labels only, not table cells
+│
+├── Component Patterns
+│   ├── Card layout: CardHeader/CardTitle/CardDescription/CardContent
+│   ├── Destructive actions: destructive/10 bg + destructive/20 border
+│   ├── Success feedback: green-500/10 bg + green-500/20 border
+│   ├── Loading states: disabled={isLoading} + skeleton pattern
+│   └── Positive/negative coloring: text-green-500 / text-red-500
+│
+├── Layout Conventions
+│   ├── Mobile-first, 375px minimum
+│   ├── p-6 for page padding
+│   ├── Responsive hiding: hidden sm:flex, hidden md:block
+│   └── Navigation: hamburger-only mobile, sidebar desktop
+│
+└── Active State / Navigation
+    ├── border-l-2 border-primary on active nav items
+    └── bg-accent/30 pl-[10px] active background
+```
+
+**Implementation:** The style doc is written as a Markdown file. It is **not** a phase — it is research output. The executor writes it as part of the documentation phase.
 
 **Modified files:**
-- `src/components/bulk-transaction-form.tsx` — or the dialog wrapper in `depot-page-client.tsx` — widen dialog, conditionally hide trigger on mobile
 
-**No schema changes. No API changes.**
+| File | Change |
+|------|--------|
+| `.planning/STYLE-GUIDE.md` (new) | Authoritatively documents all styling conventions |
 
 ---
 
-### Feature 7: Depot Visibility Polish
+### Feature 3: Bug Fixes
 
-**What changes:** Shared and public depots should visually distinguish from owned depots.
+Three bugs are in the pending todos. Each is a targeted, isolated fix with no architectural implications.
 
-**Integration approach:** Pure CSS/class changes to `DepotCard` and possibly the depot page header. A subtle background color difference (e.g., `bg-muted/30` for public, `bg-blue-950/20` for shared) plus a badge already exists (`Public`/`Private`).
+#### Bug 1: DCF Table Adding Extra Columns
 
-**Modified files:**
-- `src/components/depot-card.tsx` — apply conditional background class based on `isOwner` and `isPublic` props (both already passed)
-- Optionally `src/app/(app)/depots/[id]/page.tsx` — apply different page-level background wrapper class
+**File:** `src/app/(app)/dcf/page.tsx` (possibly also `src/components/dcf-calculator.tsx`)
 
-**No schema changes. No API changes.**
+**Root cause pattern:** The column definition array is being mutated or appended to instead of replaced when state changes. Likely a `useMemo` with missing or stale dependency, or a `setState(prev => [...prev, newColumn])` in a `useEffect` that fires on every change.
 
----
+**Fix pattern:** Ensure column definitions are derived fresh from current state, not accumulated. No props change, no schema change, no data flow change.
 
-### Feature 8: Dead Code Deletion
+**Scope:** Single component fix, purely presentational.
 
-**What to delete:**
-- `src/components/watchlist-actions.tsx` — verified as dead code per PROJECT.md
+#### Bug 2: Watchlist Name Column Empty
 
-**No other changes.**
+**File:** `src/components/watchlist-client.tsx` or `watchlist-table.tsx`
+
+**Root cause pattern:** Field name mismatch. The Yahoo Finance `quote` response uses `shortName` or `longName`. The Prisma `Stock` model has `name String?`. The watchlist query may not be joining the `Stock` relation, or the component accesses `entry.stock.companyName` (doesn't exist) instead of `entry.stock.name`.
+
+**Fix pattern:** Verify the Prisma query includes `include: { stock: true }` and the component references `entry.stock?.name`. One-line field reference fix.
+
+**Scope:** Single component, possibly single query. No schema change.
+
+#### Bug 3: Unify Number Font Styles
+
+**File:** Multiple components across the app.
+
+**Root cause pattern:** Some components use `font-mono` for numbers, others use `tabular-nums`, others have no special class. The `tabular-nums` convention was established in v2.0 but not applied retroactively to all components.
+
+**Fix pattern:** Audit all financial number displays. Apply `tabular-nums` consistently (Tailwind class `font-variant-numeric: tabular-nums` via `tabular-nums` utility). This is the same mechanical sweep as the thousand-separator work in v2.1 — identify components, apply class, verify visually.
+
+**Scope:** Audit + class application across financial display components. No logic change.
 
 ---
 
@@ -433,278 +302,212 @@ This API route is optional at initial implementation. The RSC page can read Pric
 
 | File | Type | Purpose |
 |------|------|---------|
-| `src/lib/format-number.ts` | Utility | `formatNumber()` with thousand separators — central formatter |
-| `src/lib/stock/fx.ts` | Service | `getFxRate()` — Yahoo Finance currency pair fetch, FxRateCache read/write |
-| `src/app/(app)/stocks/[ticker]/page.tsx` | RSC page | Stock analysis hub: price chart, fundamentals, DCF link |
-| `src/components/stock-analysis-client.tsx` | Client component | 1yr Recharts price chart, time presets, fundamentals KPI cards |
+| `.planning/STYLE-GUIDE.md` | Documentation | Authoritative style conventions reference |
 
 ### Modified Files
 
-| File | Change Summary |
-|------|----------------|
-| `src/lib/holdings.ts` | Add `computeDividendReturn()`, `computeTotalReturn()`, `ReturnMetrics` interface |
-| `src/lib/performance.ts` | Add `cashBalance?` to `ChartPoint`; track running cash in replay loop |
-| `src/lib/format-kpi.ts` | Delegate to `formatNumber()` for consistent thousand separator |
-| `prisma/schema.prisma` | Add `FxRateCache` model |
-| `src/app/(app)/depots/[id]/page.tsx` | Compute `dividendsReceived`, `totalReturn`; serialize new fields |
-| `src/app/(app)/dashboard/page.tsx` | FX-convert cross-currency depot values for unified totals |
-| `src/app/api/depots/[id]/transactions/route.ts` | Auto-populate `fxRate` via `getFxRate()` on POST |
-| `src/components/depot-performance-chart.tsx` | Add cash area; dynamic Y-axis domain; update CustomTooltip |
-| `src/components/depot-kpi-cards.tsx` | Add Total Return (dividends included) KPI card |
-| `src/components/portfolio-kpi-cards.tsx` | Add Total Return (dividends included) KPI card |
-| `src/components/holdings-table.tsx` | Ticker links to `/stocks/[ticker]`; apply `formatNumber()` |
-| `src/components/watchlist-table.tsx` | Ticker links to `/stocks/[ticker]`; apply `formatNumber()` |
-| `src/components/transaction-history.tsx` | Apply `formatNumber()` |
-| `src/components/depot-performance-chart.tsx` | Replace inline `toLocaleString` with `formatNumber()` |
-| `src/components/portfolio-kpi-cards.tsx` | Replace inline `formatCurrency` with `formatNumber()` |
-| `src/components/dividend-calendar-table.tsx` | Apply `formatNumber()` |
-| `src/components/depot-card.tsx` | Apply `formatNumber()`; conditional background for shared/public |
-| `src/components/bulk-transaction-form.tsx` | Wider dialog on desktop; hide bulk buttons on mobile |
-
-### Deleted Files
-
-| File | Reason |
+| File | Change |
 |------|--------|
-| `src/components/watchlist-actions.tsx` | Dead code — no current consumers |
+| `src/lib/actions/admin.ts` | Add `adminListUsers()`, `adminDeleteUser()`, `adminSetPassword()` server actions |
+| `src/app/admin/users/page.tsx` | Expand to full user management page with list, delete, set-password |
+| `src/app/(app)/dcf/page.tsx` or `src/components/dcf-calculator.tsx` | Fix column accumulation bug |
+| `src/components/watchlist-client.tsx` or watchlist query | Fix name field reference |
+| Multiple financial display components | Apply consistent `tabular-nums` + font conventions |
+
+### No New API Routes, No Schema Changes
+
+Better Auth admin plugin operations (`removeUser`, `setUserPassword`, `listUsers`) are called directly from server actions using `auth.api.*` — no API routes needed.
 
 ---
 
 ## Data Flow Patterns
 
-### Pattern 1: Total Return with Dividends
+### Pattern 1: Admin Server Action (Standard Shape)
+
+All admin actions follow the same 4-step guard-then-act pattern:
 
 ```
-RSC DepotPage
-    |
-transactions[] (already fetched — all 5 types)
-    |
-    +---> computeHoldings(transactions)  → holdingsMap  [existing]
-    +---> computeDividendReturn(transactions)  → dividendsReceived  [NEW]
-    |
-    for each holding in holdingsMap:
-      currentMarketValue = qty × currentPrice  [existing]
-      totalCost = h.totalCost  [existing]
-      computeTotalReturn(totalCost, currentMarketValue, dividendsReceived)  [NEW]
-          |
-          → totalReturnPct (serialized to string → client)
-          → totalReturn (serialized to string → client)
-    |
-    holdingsDisplay[].totalReturnPct → HoldingsTable  [MODIFY]
-    depotKpiCards.totalReturn        → DepotKpiCards  [MODIFY]
+Client component (admin page)
+    ↓  calls server action with args
+Server action (src/lib/actions/admin.ts)
+    ↓  auth.api.getSession({ headers }) — verify session exists
+    ↓  check session.user.role === "admin" — verify admin role
+    ↓  auth.api.[operation]({ body: { ... }, headers }) — perform operation
+    ↓  revalidatePath("/admin/users") — invalidate cached page data
+    ↑  return { success: true } or throw Error
+Client component
+    ↑  catches error, shows inline error/success feedback
+    ↑  re-fetches user list on success
 ```
 
-### Pattern 2: FX Rate Flow
+### Pattern 2: User List as Server Action (not API route)
+
+The user list is loaded via a server action call, not an API route fetch. This matches the existing server action pattern in the codebase and avoids adding an API route for admin-only data:
 
 ```
-POST /api/depots/[id]/transactions
-    |
-    if tx.currency !== depot.currency:
-      getFxRate(tx.currency, depot.currency)  [NEW, may return null]
-          |
-          FxRateCache check → if fresh: return cached
-          Yahoo Finance 'EURUSD=X' quote → store in FxRateCache
-    |
-    prisma.transaction.create({ ..., fxRate: fxRate ?? 1 })
-    |
-    [stored on transaction — preserved for historical replay]
-
-computePerformanceTimeline() already uses txn.fxRate → no change needed
+AdminUsersPage mounts (client component)
+    ↓  useEffect: adminListUsers()
+    ↓  server action calls auth.api.listUsers()
+    ↓  Better Auth queries user table, returns typed user array
+    ↓  server action serializes: id, name, email, role, createdAt (ISO string)
+    ↑  useState(users) populated
+    ↑  Table rendered with per-user action buttons
 ```
 
-### Pattern 3: Stock Analysis Page
+After any mutation (create/delete/set-password):
 
 ```
-User navigates to /stocks/[ticker]
-    |
-RSC StockAnalysisPage
-    |
-    Parallel Prisma queries:
-      priceCache.findMany (1yr, orderBy date asc) → history[]
-      fundamentalsCache.findUnique              → fundamentals
-      (optional) dcfOverride.findUnique         → has saved DCF?
-    |
-    if history coverage < 50%:
-      yf.historical() backfill (same pattern as performance.ts lines 94-137)
-    |
-    Serialize: date.toISOString().slice(0,10), close.toNumber()
-    |
-    <StockAnalysisClient
-      ticker={upper}
-      history={serializedHistory}
-      fundamentals={serializedFundamentals}
-      currentPrice={number | null}
-      currency={string | null}
-    />
-    |
-    StockAnalysisClient (client):
-      useState: selectedRange = '1Y'  // '1M' | '3M' | '6M' | '1Y'
-      filteredHistory = history.filter(p => p.date >= rangeStart)
-      Recharts AreaChart on filteredHistory (no API call for range change)
-      Fundamentals KPI card grid
-      "DCF Calculator" button → /dcf/[ticker]
+Mutation server action completes
+    ↓  revalidatePath("/admin/users") — clears RSC cache
+Client component
+    ↓  calls adminListUsers() again to refresh local state
+    ↑  Table re-renders with updated data
 ```
 
-### Pattern 4: Performance Graph Cash Area
+### Pattern 3: Cascade Delete (User Removal)
 
 ```
-computePerformanceTimeline() — modify replay loop:
-
-Before (existing):
-  runningHoldings: Map<ticker, qty>
-  investedCapital: Decimal
-
-After (modified):
-  runningHoldings: Map<ticker, qty>
-  investedCapital: Decimal
-  cashBalance: Decimal   [NEW]
-
-  BUY:      cashBalance -= (qty × price + fees)
-  SELL:     cashBalance += (qty × price - fees)
-  CASH_IN:  cashBalance += price
-  CASH_OUT: cashBalance -= price
-  DIVIDEND: cashBalance += price
-
-ChartPoint emits: { date, investedCapital, marketValue, cashBalance }
-
-DepotPerformanceChart:
-  Adds <Area dataKey="cashBalance"> with gray fill, rendered before investedCapital
-  Y-axis domain: [min(cashBalance, investedCapital, marketValue) * 0.95,
-                  max(investedCapital, marketValue) * 1.05]
+adminDeleteUser(userId)
+    ↓
+auth.api.removeUser({ body: { userId } })
+    ↓
+Better Auth: DELETE FROM user WHERE id = userId
+    ↓  (Prisma onDelete: Cascade fires for all relations)
+    ├── Session rows deleted (user logged out everywhere)
+    ├── Account rows deleted (credentials removed)
+    ├── Depot rows deleted → cascades to Transaction, DepotSnapshot, DepotShare
+    ├── WatchlistEntry rows deleted → cascades to WatchlistTag
+    ├── Tag rows deleted → cascades to WatchlistTag
+    └── DcfOverride rows deleted
 ```
+
+No manual cleanup needed — the existing Prisma schema cascade configuration handles all application data.
 
 ---
 
 ## Build Order (Dependency Graph)
 
-Priority: foundational utilities before features that depend on them.
+v2.2 has three independent tracks that can be built in any order:
 
 ```
-Tier 1 — No dependencies (build first):
-  1. formatNumber() utility     — zero deps; all other number display depends on this
-  2. Apply thousand separators  — mechanical sweep using formatNumber(); test visually
-  3. Dead code deletion         — watchlist-actions.tsx; zero risk
+Track A — Admin page completion (most visible, most user value):
+  Step 1: Add adminListUsers() to src/lib/actions/admin.ts
+          Verify: calling action returns user array with correct fields
+  Step 2: Add adminDeleteUser() to src/lib/actions/admin.ts
+          Verify: deletes user, cascades correctly, self-delete blocked
+  Step 3: Add adminSetPassword() to src/lib/actions/admin.ts
+          Verify: sets password, existing sessions unaffected
+  Step 4: Rewrite src/app/admin/users/page.tsx to full management UI
+          Verify: list shows, delete with confirmation works, password change works
 
-Tier 2 — Pure logic, no schema change:
-  4. computeDividendReturn() + computeTotalReturn()   — pure functions, no DB
-  5. Total return in depot KPI cards and holdings    — consumes step 4
+Track B — Bug fixes (highest impact for existing users):
+  Step 5: Fix watchlist name column (easiest, highest visibility)
+          Verify: watchlist shows company names correctly
+  Step 6: Fix DCF table column accumulation
+          Verify: changing discount rate replaces columns, doesn't append
+  Step 7: Unify number font styles (mechanical sweep)
+          Verify: all financial figures use tabular-nums, consistent weight
 
-Tier 3 — Performance graph (no schema change, isolated):
-  6. ChartPoint cashBalance field in performance.ts  — add optional field
-  7. DepotPerformanceChart cash area + Y-axis fix    — consumes step 6
-
-Tier 4 — Schema change (requires migration):
-  8. FxRateCache Prisma model + migration            — DB change, do in isolation
-  9. getFxRate() in stock/fx.ts                      — depends on step 8
-  10. Auto-populate fxRate on transaction POST       — depends on step 9
-  11. FX conversion in dashboard + depot aggregation — depends on steps 9-10
-
-Tier 5 — New pages (no schema change):
-  12. StockAnalysisPage RSC + StockAnalysisClient    — independent of FX; needs formatNumber (step 1)
-  13. Update ticker links in holdings + watchlist    — depends on step 12 existing
-
-Tier 6 — Pure UI polish (no logic, no schema):
-  14. Bulk entry dialog wider + mobile hiding        — no deps
-  15. Depot shared/public visual distinction         — no deps
+Track C — Style documentation (no code risk):
+  Step 8: Write .planning/STYLE-GUIDE.md
+          No verification needed — review for completeness
 ```
 
-**Critical path:** Steps 1-3 unlock parallel work. The schema migration at step 8 is the highest-risk step (SQLite migration in production — needs documented rollback).
+**Recommended order:** A → B → C. Admin page delivers the milestone's headline feature. Bugs should be fixed early so they don't creep into subsequent work. Style doc can be written last (it documents what's already there).
 
 ---
 
 ## Anti-Patterns to Avoid
 
-### Anti-Pattern 1: FX Rate Fetch Inside Performance Replay Loop
+### Anti-Pattern 1: Using adminClient for Server-Side Admin Operations
 
-**What people do:** Call `getFxRate()` for each transaction inside the `computePerformanceTimeline()` day-by-day loop, making async calls inside an already-slow computation.
+**What people do:** Import `authClient` from `auth-client.ts` in server actions to call admin operations like `authClient.admin.removeUser()`.
 
-**Why it's wrong:** The replay loop runs O(days × tickers). Async FX calls inside it compound latency and cause N DB roundtrips. The function is already slow on first run (historical Yahoo backfill).
+**Why it's wrong:** `authClient` is the browser client — it makes HTTP requests to `/api/auth/...` endpoints. In server actions, you call `auth.api.*` directly (the server instance). Using the client from a server action makes an unnecessary HTTP round-trip to itself.
 
-**Do this instead:** Pre-fetch all needed FX rates as a batch before the replay loop. Build an `fxMap: Map<'FROM→TO', number>` then use it inline. The `fxRate` is already stored on each `Transaction` — use `txn.fxRate` directly inside the loop (it was auto-populated at transaction entry time).
+**Do this instead:** In server actions, always use `auth.api.removeUser(...)` from `@/lib/auth` (the server-side auth instance). Reserve `authClient` for client components.
 
-### Anti-Pattern 2: Re-Fetching Dividend Transactions Separately
+### Anti-Pattern 2: Fetching User List via a New API Route
 
-**What people do:** Add a new Prisma query to fetch only DIVIDEND transactions for return calculation.
+**What people do:** Create a new `GET /api/admin/users` API route to return the user list, then `fetch()` it in the admin page.
 
-**Why it's wrong:** The depot RSC page already fetches ALL transactions (`prisma.transaction.findMany({ where: { depotId: id } })`). Dividend transactions are already in that array. A second query is an unnecessary DB roundtrip.
+**Why it's wrong:** The existing pattern for admin operations uses server actions. Adding an API route introduces an additional auth check surface and is inconsistent with the existing `adminCreateUser()` server action pattern.
 
-**Do this instead:** Pass the existing `transactions` array to `computeDividendReturn()`. Zero additional I/O.
+**Do this instead:** Use a server action `adminListUsers()` that calls `auth.api.listUsers()`. The admin page calls this via `useEffect` just like it calls `adminCreateUser()`. No API route needed.
 
-### Anti-Pattern 3: Making ChartPoint.cashBalance Breaking
+### Anti-Pattern 3: Allowing Admin to Delete Their Own Account
 
-**What people do:** Change `ChartPoint` to require `cashBalance` (non-optional), breaking existing callers (dashboard uses `computePerformanceTimeline` for 30-day depot sparklines).
+**What people do:** Call `adminDeleteUser(session.user.id)` without checking if the target is the current session user.
 
-**Why it's wrong:** `dashboard/page.tsx` calls `computePerformanceTimeline()` and uses the result for `DepotCard` sparklines. These callers don't need `cashBalance` and their consumers (`MarketValueSparkline`) don't accept it.
+**Why it's wrong:** If the only admin deletes themselves, no admin exists to create new users or manage the app. The system becomes unrecoverable without direct DB access.
 
-**Do this instead:** `cashBalance?: number` — optional field. Existing callers work unchanged. `DepotPerformanceChart` checks `data.some(p => p.cashBalance != null)` before rendering the cash area.
+**Do this instead:** In `adminDeleteUser()`, check `if (session.user.id === userId) throw new Error("Cannot delete your own account")`. Also disable the delete button in the UI for the current user's row.
 
-### Anti-Pattern 4: Blocking Transaction Save on FX Fetch Failure
+### Anti-Pattern 4: Reloading the Page Instead of Re-Fetching User List
 
-**What people do:** `await getFxRate()` in the transaction POST handler and return an error if it fails.
+**What people do:** After a mutation (create/delete/set-password), call `window.location.reload()` or `router.refresh()` to update the user list.
 
-**Why it's wrong:** Yahoo Finance FX quotes can fail for unknown currency pairs or rate limits. Blocking the transaction save makes the app brittle for cross-currency users.
+**Why it's wrong:** Full page reload is jarring UX and loses form state. `router.refresh()` triggers a full RSC re-render which is heavier than needed.
 
-**Do this instead:** `const rate = await getFxRate(tx.currency, depot.currency) ?? 1`. Always default to 1. The FX rate is a best-effort enhancement, not a hard requirement. Stored FX rates can be corrected manually by re-submitting.
+**Do this instead:** After mutation success, call `adminListUsers()` again to update local state. The `revalidatePath` in the server action ensures the cache is cleared. The client re-fetches on success.
 
-### Anti-Pattern 5: Adding Another Data Fetch to StockAnalysisClient for Time Range Changes
+### Anti-Pattern 5: Storing User List in RSC Props (Making Page a Server Component)
 
-**What people do:** Wire the 1M/3M/6M/1Y time preset buttons in `StockAnalysisClient` to make API calls to a new `/api/stocks/[ticker]/history?from=...` route.
+**What people do:** Convert `admin/users/page.tsx` to an RSC that fetches the user list on render and passes it as props to a client sub-component.
 
-**Why it's wrong:** The RSC page already loads 1yr of `PriceCache` data. 1M, 3M, 6M are subsets of the 1Y data. No additional fetch is needed.
+**Why it's wrong:** The create/delete/set-password interactions require client-side state (loading, error, success per-action). The page is already a client component and that's appropriate. Making it RSC+client introduces a split that complicates the re-fetch-after-mutation pattern.
 
-**Do this instead:** Client-side filter: `filteredHistory = history.filter(p => p.date >= rangeStart[selectedRange])`. Zero network roundtrips for range changes. If a user requests a range beyond 1yr, that is out of scope for v2.1.
-
----
-
-## Scaling Considerations
-
-| Scale | Architecture Adjustments |
-|-------|--------------------------|
-| Current (<50 users) | All patterns adequate. SQLite FxRateCache adds one table. |
-| 50–500 users | FxRateCache prevents repeated Yahoo calls; rates cached per day. Performance timeline computation grows with depot count on dashboard — consider DepotSnapshot table (already in schema) for cached summaries. |
-| 500+ users | SQLite write contention. Migrate to PostgreSQL via Prisma. |
+**Do this instead:** Keep the page as a client component. Fetch user list via server action in `useEffect`. This is consistent with the existing pattern.
 
 ---
 
 ## Integration Points
 
-### External Services
-
-| Service | Integration Pattern | Notes |
-|---------|---------------------|-------|
-| Yahoo Finance v3 (prices) | `YahooFinance` instance, `yf.historical()` | Existing pattern in `performance.ts` — reused for stock analysis page history |
-| Yahoo Finance v3 (FX) | `yf.quote('EURUSD=X')` | New pattern in `fx.ts`. Currency pair ticker format: `${FROM}${TO}=X` |
-| Yahoo Finance v3 (search) | `yf.search()` | Existing — no changes |
-| Finnhub | `finnhub-provider.ts` | Fallback only — no changes |
-
 ### Internal Boundaries
 
 | Boundary | Communication | Notes |
 |----------|---------------|-------|
-| RSC page → Client component | Serialized plain objects (no Decimal/Date/BigInt) | Existing constraint — enforce on all new components |
-| `holdings.ts` → depot page | Pure function call, no async | `computeDividendReturn` adds zero I/O |
-| `performance.ts` → API route | Async, returns `ChartPoint[]` | Adding `cashBalance?` is backward-compatible |
-| `fx.ts` → transactions POST | Async `getFxRate()`, may return null | Always `?? 1` fallback |
-| Stock analysis page → DCF page | Navigation link (`/dcf/[ticker]`) | No shared state — pure URL navigation |
-| `formatNumber()` → all displays | Direct import, synchronous | Single import replaces scattered `toLocaleString` calls |
+| `admin/users/page.tsx` (client) → `actions/admin.ts` (server) | Server action call | All admin operations via server actions, never direct Prisma in client |
+| `actions/admin.ts` → Better Auth `auth.api` | Direct method call | `headers: await headers()` required for session cookie forwarding on every call |
+| Better Auth `removeUser` → Prisma `User` table | SQL DELETE | Cascades to all related app data via `onDelete: Cascade` in schema |
+| Admin route → AppShell | None — separate layout | `/admin/...` uses its own minimal layout, not AppShell. No nav changes needed. |
+
+### No External Service Changes
+
+v2.2 touches no external services. Yahoo Finance, Finnhub, and all existing integrations are unchanged.
+
+---
+
+## Confidence Assessment
+
+| Area | Confidence | Basis |
+|------|------------|-------|
+| Better Auth `auth.api.removeUser()` exists | HIGH | Confirmed in installed package `node_modules/better-auth/dist/plugins/admin/routes.mjs` — `"delete"` route present |
+| Better Auth `auth.api.setUserPassword()` exists | HIGH | Confirmed `"set-password"` route in same file |
+| Better Auth `auth.api.listUsers()` exists | HIGH | Confirmed `"list"` + `"users"` routes in same file; documented in official docs |
+| Prisma cascade on User delete | HIGH | Direct inspection of `prisma/schema.prisma` — all relations use `onDelete: Cascade` |
+| Admin plugin `headers` requirement | HIGH | Same pattern used in existing `adminCreateUser()` which works in production |
+| DCF bug root cause | MEDIUM | Pattern inferred from symptom; specific line not pinpointed — phase research will diagnose |
+| Watchlist name bug root cause | MEDIUM | Field mismatch inferred from symptom; exact field name needs code inspection during fix |
 
 ---
 
 ## Sources
 
-- Direct codebase inspection: `src/lib/holdings.ts` — `computeHoldings`, `computeCashBalance`, `TxnInput` interface
-- Direct codebase inspection: `src/lib/performance.ts` — `computePerformanceTimeline`, `ChartPoint`, existing `fxRate` usage at line 165
-- Direct codebase inspection: `src/lib/format-kpi.ts` — current formatter (no thousand separator)
-- Direct codebase inspection: `src/lib/stock/service.ts` — `getCachedQuoteSWR`, `warmTickerCache` patterns
-- Direct codebase inspection: `src/lib/stock/cache.ts` — `FxRateCache` design informed by existing `PriceCache` pattern
-- Direct codebase inspection: `prisma/schema.prisma` — `Transaction.fxRate Decimal @default(1)` and `Transaction.currency String` exist already
-- Direct codebase inspection: `src/app/(app)/depots/[id]/page.tsx` — RSC data orchestration pattern, RSC boundary serialization
-- Direct codebase inspection: `src/app/(app)/dashboard/page.tsx` — currency-group aggregation, `computePerformanceTimeline` call pattern
-- Direct codebase inspection: `src/app/(app)/dcf/[ticker]/page.tsx` — RSC pattern for ticker pages (template for stock analysis page)
-- Direct codebase inspection: `src/components/depot-performance-chart.tsx` — existing chart structure for cash area addition
-- Direct codebase inspection: `src/components/portfolio-kpi-cards.tsx` — `CurrencyGroupSummary` interface, existing `formatCurrency`
-- Direct inspection: `src/app/api/depots/[id]/performance/route.ts` — confirms API route serializes `ChartPoint[]` directly
+- Direct codebase inspection: `src/lib/auth.ts` — `admin` plugin configured, `disableSignUp: true`
+- Direct codebase inspection: `src/lib/auth-client.ts` — `adminClient()` plugin registered
+- Direct codebase inspection: `src/lib/actions/admin.ts` — existing `adminCreateUser()` as pattern template
+- Direct codebase inspection: `src/app/admin/layout.tsx` — role guard pattern, redirect behavior
+- Direct codebase inspection: `src/app/admin/users/page.tsx` — current create-user UI
+- Direct codebase inspection: `prisma/schema.prisma` — `User` model with `role` field; all `onDelete: Cascade` relations verified
+- Direct inspection: `node_modules/better-auth/dist/plugins/admin/routes.mjs` — `"delete"`, `"set-password"`, `"list"`, `"create"` routes verified in installed package (better-auth@1.4.18)
+- Official Better Auth docs: https://better-auth.com/docs/plugins/admin — `listUsers`, `removeUser`, `setUserPassword` API methods
+- Direct codebase inspection: `src/app/globals.css` — CSS custom properties, dark mode configuration
+- Direct codebase inspection: `src/components/app-shell.tsx` — nav pattern, active state classes
+- Direct codebase inspection: `src/components/depot-card.tsx` — `tabular-nums` convention, color usage
+- `.planning/todos/pending/` — bug descriptions for DCF table, watchlist name, number fonts
 
 ---
 
-*Architecture research for: Depot Manager v2.1 Analytics & Polish*
-*Researched: 2026-02-28*
+*Architecture research for: Depot Manager v2.2 Housekeeping & Admin*
+*Researched: 2026-03-06*

@@ -1,210 +1,176 @@
 # Project Research Summary
 
-**Project:** Depot Manager — v2.1 Analytics & Polish
-**Domain:** Value Investor Personal Portfolio Tracker (Next.js / Prisma / SQLite)
-**Researched:** 2026-02-28
+**Project:** Depot Manager — v2.2 Housekeeping & Admin
+**Domain:** Self-hosted stock portfolio tracker — admin user management, style documentation, bug fixes
+**Researched:** 2026-03-06
 **Confidence:** HIGH
 
 ## Executive Summary
 
-Depot Manager v2.1 is a targeted analytics and polish milestone built entirely on the existing installed stack — no new npm packages are required. Every feature (total return with dividends, multicurrency FX conversion, stock analysis page, thousand separators, performance graph improvements, and UI polish) is achievable through existing library APIs: `yahoo-finance2` v3.13.0, `recharts` 2.15.4, `Intl.NumberFormat` (native), and the existing Prisma/SQLite schema. The only structural addition is a single new Prisma model (`FxRateCache`) requiring one database migration. This is the lowest-overhead milestone possible for the value delivered.
+v2.2 is a housekeeping milestone for a mature, well-structured Next.js / Better Auth / Prisma / SQLite application. Research confirms that all required functionality is already present in the installed stack — specifically, the Better Auth admin plugin (v1.4.18) exposes `listUsers`, `removeUser`, and `setUserPassword` operations that directly satisfy every user management requirement. Zero new packages are needed. The work is a targeted expansion of an already-scaffolded `/admin/users` route combined with three isolated bug fixes and one documentation deliverable.
 
-The recommended build sequence is strict dependency order: formatting utilities first (every other feature touches display), then pure analytics logic (dividends, Y-axis), then performance graph extensions, then the schema-requiring FX feature (highest risk), and finally the stock analysis page (reuses all prior groundwork). This sequence ensures each phase builds on a stable foundation and minimizes regression risk. The formatting phase in particular must precede everything else — applying thousand separators to already-formatted strings that downstream code passes through `parseFloat()` is a silent data corruption pitfall confirmed by direct codebase inspection.
+The recommended approach is to build in three independent tracks: (A) complete the admin user management page, (B) fix the three open bugs, and (C) write the style guide. Track A delivers the headline feature and should go first. Track B fixes regressions visible to all existing users and should follow immediately. Track C documents the codebase in its final corrected state — written last so the guide reflects reality, not the buggy baseline. All tracks can be structured as separate phases with no cross-track dependencies.
 
-The primary risks are: (1) dividends being double-counted in total return due to overlapping accumulation paths in `holdings.ts` and `performance.ts`; (2) the FX feature inheriting silently wrong `fxRate = 1` values on all pre-v2.1 transactions (confirmed at `transactions/route.ts` line 167); and (3) the Recharts Y-axis being flattened when the cash area series (small values) is added to the same chart as the portfolio value series (large values). All three are well-understood, tied to specific file locations, and have clear prevention strategies.
+The primary risks are implementation gotchas rather than architectural unknowns. The most dangerous: omitting `headers: await headers()` from any `auth.api.*` server action call (causes a silent runtime 401 with no helpful error), allowing admin self-deletion (makes the app unrecoverable without direct DB access), using a pure client component for the user list (causes a stale list after mutations), and fixing the watchlist name bug at the UI layer only rather than at the API response level (creates a race condition that reverts the name to null on re-render). All four risks have clear, verified prevention strategies derived from direct codebase inspection.
+
+---
 
 ## Key Findings
 
 ### Recommended Stack
 
-The existing stack handles every v2.1 feature without additions. All capabilities are in already-installed packages at already-validated versions.
+The existing stack handles all v2.2 requirements without modification. No new `npm install` is required. Better Auth's admin plugin — already installed, configured, and partially in use via `adminCreateUser()` — exposes the full CRUD surface needed: `auth.api.listUsers()`, `auth.api.removeUser()`, `auth.api.setUserPassword()`. All are callable from server actions using the established `headers: await headers()` pattern already used by `adminCreateUser()`.
 
-**Core technologies (no changes from v2.0):**
-- `yahoo-finance2` v3.13.0 — FX pair quotes via `yf.quote('EURUSD=X')`, price history via `yf.chart()`, company info via `yf.quoteSummary({ modules: ['assetProfile'] })`, news via `yf.search()`
-- `recharts` 2.15.4 — dynamic Y-axis via explicit computed domain, cash area via `<Area>`, time-preset filtering client-side
-- `Intl.NumberFormat` (native V8/browser) — thousand separators; zero bundle cost; hardcode `en-US` locale for consistent server/client rendering
-- `Prisma.Decimal` — existing arithmetic pattern in `holdings.ts` and `performance.ts`; extend in place
-- `date-fns` v4 — `subYears()` for rolling 1-year price history windows
+Style documentation is a Markdown file, not a tooled component library. Storybook and similar tools are explicitly out of scope: they add ~200 MB of devDependencies, require non-trivial Tailwind 4 configuration, and provide zero benefit for a single-developer closed-group app where the styling issues are bugs, not a missing design system.
 
-**Single new addition:**
-- `FxRateCache` Prisma model (schema change only): `(fromCurrency, toCurrency, date, rate)` composite PK — isolates FX data from `PriceCache` stock data; requires one `prisma migrate dev`
-
-**Explicitly excluded:** `lightweight-charts` (40 kB for candlesticks not needed by value investors), `numeral.js` / `accounting.js` (both unmaintained), `swr` / `@tanstack/react-query` (existing SWR pattern covers all cases), any paid news or FX API (free-tier only constraint).
+**Core technologies (unchanged from v2.1):**
+- **better-auth@1.4.18 admin plugin** — `listUsers`, `removeUser`, `setUserPassword` all verified present in installed package (`node_modules/better-auth/dist/plugins/admin/routes.mjs`)
+- **Prisma 7.4.1 + SQLite** — no schema changes needed; all user relations already have `onDelete: Cascade`
+- **Next.js server actions** — established pattern in `src/lib/actions/admin.ts`; all admin mutations continue this pattern
+- **shadcn/ui (Table, Dialog, AlertDialog, Button)** — sufficient for user list UI; already used throughout the app
+- **react-hook-form v7 + zod v4** — existing form validation pattern for password change form
 
 ### Expected Features
 
-**Must have (table stakes) — P1:**
-- Thousand separators on all financial numbers — every screen is affected; absence signals a raw database dump
-- Total return with dividends included — most common complaint about basic trackers; fixes systematically pessimistic ROI display
-- Dynamic Y-axis on performance graph — fixed-axis compresses movements into visual noise
-- Stock analysis page — primary value-investor research destination combining price chart, fundamentals, and DCF
-- Multicurrency FX conversion to depot base currency — unifies fragmented per-currency totals into one actionable number
+All features in scope for v2.2 are LOW complexity. No feature requires a new architectural component. The blocking dependency chain is: user list must exist before delete and set-password actions can be used (both require a `userId` from the list).
 
-**Should have (polish) — P2:**
-- Performance graph cash area showing idle cash vs. invested capital
-- Performance graph market value includes cash balance (true depot value)
-- Visual distinction for shared/public depot cards
-- Bulk entry dialog wider on desktop; bulk buttons hidden on mobile
-- Dead code deletion (`watchlist-actions.tsx`)
-- Database migration documentation update
+**Must have (table stakes):**
+- List all users (name, email, role badge, created date) — prerequisite for all other admin actions
+- Delete user with AlertDialog confirmation and self-deletion guard — admin managing a closed group expects this
+- Change/reset user password inline — critical for unlocking locked-out users with no email service
+- Fix watchlist name column empty — existing users see "—" for stock names; high-visibility regression
+- Fix DCF sensitivity table column desync — highlighted cell moves to wrong row/column on rapid input change
+- Unify `tabular-nums` on all financial display components — inconsistent number alignment across the app
+- DB migration steps in README — fresh-clone setup currently fails without them
+- Style guide (`.planning/STYLE-GUIDE.md`) — captures conventions after bug fixes are merged; prevents future drift
 
-**Defer (confirmed out of scope):**
-- Time-weighted return (TWR) with sub-period chaining — overkill for personal tracker; simple total return answers the user's actual question
-- Historical FX conversion on dividend calendar — no reliable free source for historical FX at ex-date; applying today's rate introduces phantom gains
-- Multiple DCF models per ticker — existing 5×5 sensitivity table covers scenario range
-- Benchmark comparison on performance graph — TWR vs. MWR mismatch makes comparisons misleading
-- Historical KPI charts — requires new daily snapshot table and job; significant infrastructure for an edge-case feature
+**Should have (polish, sequence after table stakes):**
+- User metadata display (role badge, created date) in list — already returned by `listUsers`; trivial to add
+- Inline change-password dialog per user row — reduces context-switching for the admin
+
+**Defer (v2.x or later):**
+- Email-based password reset — no email infrastructure; out of scope for trusted-group use case
+- Invite link / token flow — proportionate only if onboarding friction becomes a real problem
+- Role management UI (promote to admin) — dangerous misclick risk in a small closed app; deliberate DB action is safer
+- Admin activity log — no compliance requirement exists
 
 ### Architecture Approach
 
-v2.1 is an incremental extension of the established v2.0 architecture: Next.js App Router RSC pages fetch data server-side, serialize `Prisma.Decimal` to strings before the RSC→Client boundary, and pass clean plain objects to client components for Recharts rendering. The existing pattern must not be broken. Four new files are created, one Prisma model is added, approximately 12 existing files are modified, and one file is deleted.
+v2.2 makes targeted changes to two existing files (`src/lib/actions/admin.ts`, `src/app/admin/users/page.tsx`) and applies a `tabular-nums` audit across multiple financial display components. No new API routes, no schema changes, no new components outside the admin page. The critical architecture decision for the admin page: the user list must use a server component wrapper for data fetching — keeping the page as a pure `"use client"` component with `useEffect` fetching is the identified pitfall (user list goes stale after mutations, requires full page reload to reflect deletes).
 
-**New files:**
-1. `src/lib/format-number.ts` — central number formatter with `formatNumber()` / `formatCurrency()`; all financial displays import this
-2. `src/lib/stock/fx.ts` — `getFxRate()` fetches Yahoo FX pair quotes, reads/writes `FxRateCache`; called on transaction POST
-3. `src/app/(app)/stocks/[ticker]/page.tsx` — new RSC page: stock analysis hub with price chart, fundamentals, DCF link
-4. `src/components/stock-analysis-client.tsx` — client component: 1yr Recharts area chart, time presets (client-side filter), fundamentals KPI cards
-
-**Key modifications:**
-- `src/lib/holdings.ts` — add `computeDividendReturn()` and `computeTotalReturn()` pure functions; no I/O
-- `src/lib/performance.ts` — extend `ChartPoint` with optional `cashBalance?`; track running cash in replay loop
-- `src/lib/format-kpi.ts` — delegate to `formatNumber()` for consistent output
-- `prisma/schema.prisma` — add `FxRateCache` model
-- All financial display components — apply `formatNumber()` at terminal render layer
-
-**Constraints to preserve:**
-- `Prisma.Decimal` and `BigInt` never cross the RSC→Client boundary — serialize to string/number first
-- No async calls inside `computePerformanceTimeline()` replay loop — pre-fetch all FX rates as a batch
-- Batch DB reads always — `findMany({ where: { ticker: { in: tickers } } })` then build a Map; never N+1
-- FX rate fetch may fail — always default `?? 1`; never block transaction save on FX lookup failure
+**Components and files touched:**
+1. `src/lib/actions/admin.ts` — add `adminListUsers()`, `adminDeleteUser()`, `adminSetPassword()` following the existing 4-step guard-then-act pattern
+2. `src/app/admin/users/page.tsx` — expand from create-only form to full management page; server component wrapper fetches list, client sub-components handle interactive dialogs
+3. `src/app/api/watchlist/entries/route.ts` — fix `stock.upsert` to persist name from the search result passed in the POST body, not just the empty newly-created `Stock` row
+4. `src/components/dcf-calculator.tsx` — refactor `sensitivityMatrix` useMemo to return `{ matrix, discountRates, growthRates }` as one consistent structure; remove the two standalone `generateAxis` render-time calls
+5. Multiple financial display components — apply `tabular-nums` consistently via a full audit pass (not piecemeal)
+6. `.planning/STYLE-GUIDE.md` (new file) — authoritative styling conventions reference
 
 ### Critical Pitfalls
 
-1. **Dividends double-counted in total return** — `computeCashBalance()` in `holdings.ts` already accumulates DIVIDEND transactions into cash balance. Adding a second accumulator in the performance timeline counts the same dividend twice. Prevention: define one canonical `computeDividendReturn()` pure function and use it everywhere. Unit test: 1 BUY + 1 DIVIDEND with unchanged price must show total return equal to dividend yield, not 2× dividend yield.
+1. **Admin self-deletion** — If the delete server action does not check `session.user.id === targetUserId`, the sole admin can delete their own account, making the app unrecoverable without direct DB access. Prevention: server action guard + disable delete button on own row in the UI. Recovery requires `sqlite3 dev.db "UPDATE user SET role='admin'..."`.
 
-2. **Silent `fxRate = 1` on all pre-v2.1 transactions** — confirmed in `src/app/api/depots/[id]/transactions/route.ts` line 167: `// hardcoded for Phase 3; field exists for future use`. When FX-aware calculations read this field, historical data produces wrong base-currency totals silently. Prevention: add a user-facing disclaimer on the performance graph for pre-v2.1 foreign-currency transactions; never auto-backfill historical rates using a live spot rate (wrong by definition for past dates).
+2. **Missing `headers: await headers()` on auth.api calls** — All `auth.api.*` methods in server actions require `headers` for session validation. Omitting it compiles without error but fails at runtime with a generic "Unauthorized" message. Prevention: treat headers as non-negotiable in every `auth.api.*` call; add a comment at the top of `actions/admin.ts`.
 
-3. **`formatKpi` arithmetic breakage from thousand separators** — confirmed in `src/components/holdings-table.tsx` line 143: `parseFloat(row.dividendYield) * 100`. If separators are added to `formatKpi` output, passing formatted strings to `parseFloat()` produces silently wrong values. Prevention: never change `formatKpi` output format; build a separate `formatNumber()` display utility applied only at terminal JSX render steps.
+3. **User list stale after mutations (client component trap)** — If the admin page stays a pure `"use client"` component with `useEffect` fetching, `revalidatePath` in the server action does not trigger a re-fetch in the client component's local state. Prevention: server component shell fetches the user list; `revalidatePath` after any mutation triggers an automatic re-render of the server component and refreshes the list.
 
-4. **Recharts Y-axis flattened by small-value cash area series** — known Recharts issue #776. When a small-value series (cash €500) is added alongside a large-value chart (portfolio €50,000), Recharts' auto-domain is pulled toward zero, compressing all portfolio movement into a flat line. Prevention: compute explicit Y-axis domain from primary series only (`marketValue` and `investedCapital`); use `useMemo`.
+4. **Watchlist name bug fixed at UI layer only** — A client-side optimistic name display creates a race condition: the name reverts to `null` on the next server re-render because the DB still holds `null`. Prevention: fix in `POST /api/watchlist/entries` — the client already has the stock name from the search result; pass it in the request body and persist it via `stock.upsert`.
 
-5. **Stock analysis page duplicating DCF page logic** — building `/stocks/[ticker]` as an independent copy of `/dcf/[ticker]` causes divergence over time. Prevention: establish route hierarchy first (canonical page at `/stocks/[ticker]`, `DcfCalculator` embedded as a component), update all navigation links in one pass, enforce single `DcfCalculator` import location.
+5. **DCF `generateAxis` called twice producing desync** — Two standalone `generateAxis` calls at render time can produce header axes that briefly disagree with the sensitivity matrix on rapid input changes. Prevention: return `{ matrix, discountRates, growthRates }` from a single `sensitivityMatrix` useMemo; remove the standalone calls.
+
+---
 
 ## Implications for Roadmap
 
-Based on the dependency graph across all four research files, five phases with clear tier ordering are recommended:
+Based on research, suggested phase structure:
 
-### Phase 1: Formatting Foundation
+### Phase 1: Admin User Management
 
-**Rationale:** Every other v2.1 feature touches financial display. Building the formatter first means all new display code uses it from inception — no second-pass cleanup. This also resolves the `formatKpi` / `parseFloat` pitfall before any other phase can trigger it. Polish items with no dependencies (bulk entry UX, dead code cleanup) ship here to close them out quickly.
-**Delivers:** `format-number.ts` utility; thousand separators applied app-wide; `formatKpi` updated; dead code deletion; database migration docs; bulk entry dialog width and mobile button visibility fix.
-**Features from FEATURES.md:** Thousand separators (P1), bulk entry UX (P2), dead code cleanup (P2), migration docs (P2).
-**Avoids pitfall:** `formatKpi` arithmetic breakage — audit all `parseFloat` call sites before changing any formatting; apply separators only at terminal render layer.
-**Research flag:** Skip — `Intl.NumberFormat` is MDN-documented; component sweep is mechanical.
+**Rationale:** The headline deliverable of v2.2. The admin route scaffolding already exists (`/admin/users/page.tsx`, `admin/layout.tsx`, `adminCreateUser()` server action). This phase completes it. Self-contained, highest user value, sequenced first.
+**Delivers:** Full `/admin/users` page — user list with role badges and created dates, per-row delete with AlertDialog confirmation, per-row password change dialog, integrated with existing create-user form. All driven by three new server actions.
+**Addresses:** List all users, delete user (self-deletion guard, cascade verification), change/reset password.
+**Avoids:** Admin self-deletion pitfall (server action guard + UI disable on own row), missing headers pitfall (template from existing `adminCreateUser()`), stale user list pitfall (server component wrapper for list fetch).
+**Research flag:** NOT needed — Better Auth admin plugin API fully verified in installed package source. `adminCreateUser()` provides the exact implementation template. shadcn/ui Table + AlertDialog + Dialog are standard, already used in the app.
 
-### Phase 2: Analytics Additions (Pure Logic, No Schema Change)
+### Phase 2: Bug Fixes — Data and Display
 
-**Rationale:** Total return with dividends and dynamic Y-axis are pure logic changes with no database or schema dependencies. Shared/public depot visual is a pure CSS change. These can all land together as a low-risk analytical layer that closes the biggest user-visible gaps.
-**Delivers:** `computeDividendReturn()` + `computeTotalReturn()` in `holdings.ts`; Total Return (incl. dividends) KPI card on depot and portfolio; dynamic Y-axis Recharts prop; shared/public depot visual distinction on `DepotCard`.
-**Features from FEATURES.md:** Total return with dividends (P1), dynamic Y-axis (P1), depot visual distinction (P2).
-**Avoids pitfalls:** Dividend double-count — add unit test before wiring to UI; CAGR short-preset mislead — pass full dataset to KPI cards for cumulative dividend total, not just the visible filtered slice.
-**Research flag:** Skip — pure TypeScript arithmetic on existing data; no novel integration.
+**Rationale:** These fixes affect all existing users now. Sequenced after admin (which is the milestone's primary deliverable) but before the style guide (which should document correct behavior, not the buggy state). Three independent, isolated fixes.
+**Delivers:** Correct stock names in watchlist immediately after adding (no page reload required). Stable DCF sensitivity table with correct highlighted cell on every input change. Consistent `tabular-nums` across all financial display components (full audit pass, not piecemeal).
+**Addresses:** Watchlist name column empty bug, DCF sensitivity table desync bug, number font unification.
+**Avoids:** Client-only watchlist name fix (race condition — fix at API response level). Standalone `generateAxis` desync (unify into single `useMemo`). Partial `tabular-nums` patch leaving gaps (full audit pass required).
+**Research flag:** NOT needed for DCF and tabular-nums — root causes pinpointed to specific files and lines in PITFALLS.md. Watchlist fix carries MEDIUM confidence on exact root cause — one code-inspection step during execution is sufficient to confirm before patching.
 
-### Phase 3: Performance Graph Enhancement
+### Phase 3: Style Documentation and Developer Docs
 
-**Rationale:** The cash area feature extends `ChartPoint` with an optional field (backward-compatible) and modifies the `computePerformanceTimeline` replay loop. It must follow Phase 1 (needs `formatNumber()` for Y-axis tick formatter) and benefits from Phase 2's Y-axis domain thinking. Isolated from schema changes.
-**Delivers:** `cashBalance?` added to `ChartPoint`; running cash accumulator in performance replay loop covering all 5 transaction types; cash area rendered in `DepotPerformanceChart` with explicit Y-axis domain; market value line represents true depot value (stock equity + cash balance).
-**Features from FEATURES.md:** Performance graph cash area (P2), performance graph market value includes cash (P2).
-**Avoids pitfall:** Y-axis scale destroyed by low-value cash area — compute explicit domain from primary series only; test with cash < 5% of portfolio value.
-**Research flag:** Skip — Recharts `Area` + explicit `YAxis domain` is well-documented; domain computation is explicit arithmetic.
-
-### Phase 4: Multicurrency FX
-
-**Rationale:** This is the only phase requiring a Prisma schema migration and is therefore the highest-risk phase. Isolating it after pure-logic phases means the migration runs on a stable codebase. The data quality decision for `fxRate = 1` historical rows must be the very first step in this phase — before writing any calculation code.
-**Delivers:** `FxRateCache` Prisma model + migration; `src/lib/stock/fx.ts` with `getFxRate()`; auto-populate `fxRate` on transaction POST when currencies differ; FX-converted market values in depot summary and portfolio dashboard; user-facing disclaimer for pre-v2.1 foreign-currency transaction data quality.
-**Features from FEATURES.md:** Multicurrency FX conversion (P1).
-**Avoids pitfalls:** Silent `fxRate = 1` inheritance — never silently backfill; add disclaimer; historical FX unreliable from Yahoo — user-entered rate with live spot pre-fill, not auto-backfill; mixed-currency market value sum in `computePerformanceTimeline` — multiply by `txn.fxRate` per holding; never block transaction save on FX lookup failure — always `?? 1`.
-**Research flag:** Warrants extra caution during planning. SQLite migration in production needs a documented rollback strategy. Validate `yf.quote('EURUSD=X')` behavior for all currency pairs in `exchange-currency.ts`. Resolve product decision on `fxRate = 1` data quality (disclaimer vs. user-correction UX) before writing implementation code.
-
-### Phase 5: Stock Analysis Page
-
-**Rationale:** The stock analysis page reuses all prior groundwork — `PriceCache` data, `FundamentalsCache`, `formatNumber()` utility, and the existing `DcfCalculator` component. No schema changes needed. The route architecture decision (canonical URL, DCF page relationship) must be made before writing any page code.
-**Delivers:** New RSC page at `src/app/(app)/stocks/[ticker]/page.tsx`; `StockAnalysisClient` with 1-year Recharts price chart and time presets (client-side filtering — no API calls for range changes); fundamentals KPI cards; "Open DCF Calculator" link; updated ticker links in holdings table and watchlist table.
-**Features from FEATURES.md:** Stock analysis page (P1).
-**Avoids pitfalls:** DCF logic duplication — define route hierarchy first; enforce one `DcfCalculator` import location; update all navigation links in one pass. No personal position data in ticker response (security boundary). News section is optional — validate `yf.search()` freshness before committing to UI.
-**Research flag:** Skip for standard page scaffolding. Validate `yf.search()` news reliability for non-US tickers before shipping news section — low confidence source; omit gracefully if empty.
+**Rationale:** Written last so it reflects the final v2.2 codebase state after all bug fixes are merged. A style guide written before the `tabular-nums` fix documents wrong conventions. No code risk. Includes the trivial README migration steps.
+**Delivers:** `.planning/STYLE-GUIDE.md` with canonical component file references for every pattern (not abstract prose), dark-mode color conventions, typography rules, `format.ts` usage rules, component layout patterns. README updated with DB migration setup steps.
+**Addresses:** Style documentation deliverable, DB migration docs requirement.
+**Avoids:** Style guide staleness pitfall — every pattern must include a concrete file path reference and rationale; the guide should be written after Phase 2 bugs are fixed so it captures the correct final state.
+**Research flag:** NOT needed — this is a documentation phase. The conventions are established in the codebase. FEATURES.md provides the exact convention inventory to document (color semantics, typography scale, formatter rules, component patterns, layout conventions).
 
 ### Phase Ordering Rationale
 
-- Phases 1-3 have no schema dependencies and build in strict data-flow order: formatter → analytics logic → chart extension.
-- Phase 4 (schema migration) is isolated after pure-logic phases to reduce blast radius of migration issues on otherwise-stable code.
-- Phase 5 depends on `formatNumber()` (Phase 1) and is architecturally independent — could run in parallel with Phase 4 by separate contributors if needed.
-- All confirmed anti-features (TWR, real-time FX streaming, historical KPI charts, multiple DCF models, benchmark comparison) are explicitly excluded from all phases.
+- Admin (Phase 1) first: headline milestone feature; self-contained; scaffolding already in place; no dependency on bug fixes.
+- Bug fixes (Phase 2) second: existing users are affected now; style guide must document the corrected state, so bugs must be fixed first.
+- Documentation (Phase 3) last: style guide accuracy depends on the final codebase state after Phase 2.
+- All three phases are independent from an implementation perspective — if needed, Phase 2 and Phase 3 could run in a different order or in parallel, but the above sequence is strongly recommended for documentation accuracy.
 
 ### Research Flags
 
-Phases needing extra caution during planning:
-- **Phase 4 (Multicurrency FX):** Requires a product decision on `fxRate = 1` historical data before implementation. Validate Yahoo FX pair ticker coverage for all currencies in `exchange-currency.ts`. Document migration rollback strategy. This is the only phase that changes the database schema.
+Phases likely needing deeper research during planning:
+- None. All three phases have well-understood patterns with verified API surfaces and pinpointed root causes. Phase-level research (`/gsd:research-phase`) is not warranted for any v2.2 phase.
 
-Phases with standard, well-documented patterns (skip research-phase):
-- **Phase 1 (Formatting Foundation):** `Intl.NumberFormat` is MDN-documented; component sweep is mechanical.
-- **Phase 2 (Analytics Additions):** Pure TypeScript arithmetic on existing data; formulas are standard finance definitions.
-- **Phase 3 (Performance Graph):** Recharts `Area` + explicit `YAxis domain` follows documented library patterns.
-- **Phase 5 (Stock Analysis Page):** RSC page scaffolding follows the existing `depots/[id]/page.tsx` pattern exactly.
+Phases with standard patterns (skip research-phase):
+- **Phase 1 (Admin User Management):** Better Auth admin plugin API fully verified in installed package. `adminCreateUser()` is the template. shadcn/ui components needed are already used in the app.
+- **Phase 2 (Bug Fixes):** Root causes identified to specific files and lines (PITFALLS.md cites `dcf-calculator.tsx` lines 214-215, 258-259; `watchlist entries route.ts` `stock.upsert` pattern; specific missing components for `tabular-nums`).
+- **Phase 3 (Documentation):** No code. Convention inventory already fully documented in FEATURES.md architecture section.
+
+---
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | HIGH | No new packages; all APIs verified via library source inspection and official docs; version compatibility matrix confirmed |
-| Features | HIGH | Based on direct codebase read of all affected files; feature boundaries clearly defined; dependency graph explicitly traced |
-| Architecture | HIGH | Based entirely on direct codebase inspection; build order derived from confirmed dependency graph; specific file and line references throughout |
-| Pitfalls | HIGH | All critical pitfalls traced to specific file and line numbers in the existing codebase; no speculative warnings |
+| Stack | HIGH | Zero new packages. All capabilities verified in installed `better-auth@1.4.18` package source (`routes.mjs`) and official docs. |
+| Features | HIGH | Codebase inspection confirms exactly what exists and what is missing. Feature set is small, well-scoped, and fully enumerated. |
+| Architecture | HIGH | Direct file inspection throughout. Cascade behavior verified in `schema.prisma`. Server/client split pattern derived from existing app pages. No speculative architecture. |
+| Pitfalls | HIGH | All critical pitfalls verified via codebase inspection with specific files and lines cited. Two bugs carry MEDIUM confidence on exact root cause line — resolved by one inspection step at execution time. |
 
-**Overall confidence: HIGH**
+**Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- **`yf.search()` news reliability:** Confirmed via secondary source only (not direct file read). Low confidence on news freshness and availability for non-US/small-cap tickers. Resolution: validate in Phase 5 before committing news section to UI; implement as optional section with graceful omission when result is empty.
+- **Watchlist name bug exact fix location:** PITFALLS.md gives the likely root cause — empty `Stock` row created by `upsert` in `POST /api/watchlist/entries`, name not passed from frontend search result to API body. The exact field name and upsert parameters need one code-inspection step during execution before patching. Not a planning gap.
 
-- **`fxRate = 1` data quality product decision:** A product decision is needed before Phase 4 begins: add a disclaimer to the UI, or provide a transaction-edit path for users to correct historical FX rates. This is a planning decision, not an implementation decision.
+- **DCF bug exact line numbers:** PITFALLS.md cites `dcf-calculator.tsx` lines 214-215 (useMemo) and 258-259 (standalone `generateAxis` calls). These line numbers should be verified at execution time in case prior phases shifted them.
 
-- **Yahoo FX pair currency coverage:** `exchange-currency.ts` maps Yahoo exchange codes to ISO 4217. Verify that all mapped currencies are queryable via `yf.quote('EURUSD=X')` pattern. ECB publishes ~32 currencies; sufficient for most use cases but exotic pairs may return null — confirm graceful fallback to `fxRate = 1` handles these silently.
+- **`tabular-nums` audit scope:** `grep -rn "tabular-nums" src/` returns 42 hits as of 2026-03-06. Missing instances identified: `bulk-transaction-form.tsx`, `depot-holdings-section.tsx`, `watchlist-client.tsx`, `add-transaction-dialog.tsx`. Re-run the grep at execution time to catch any additional gaps introduced by Phase 1 or 2 work.
 
-- **SQLite migration rollback:** The `FxRateCache` migration is additive (new table only) and low-risk, but a rollback procedure should be documented before Phase 4 executes in production.
+---
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- Direct codebase inspection: `src/lib/performance.ts` — `ChartPoint` interface, replay loop structure, `fxRate` usage at line 165, multicurrency TODO at line 110
-- Direct codebase inspection: `src/lib/holdings.ts` — WACB engine, `computeCashBalance`, DIVIDEND accumulation at line 146
-- Direct codebase inspection: `src/lib/format-kpi.ts` — current `toFixed` pattern; no thousand separators
-- Direct codebase inspection: `src/lib/stock/yahoo-provider.ts` — `yf.quote()` and `yf.quoteSummary()` call patterns
-- Direct codebase inspection: `src/lib/stock/exchange-currency.ts` — exchange to ISO 4217 currency mapping
-- Direct codebase inspection: `prisma/schema.prisma` — `Transaction.fxRate Decimal @default(1)`, `Transaction.currency`, `Depot.currency`, `FundamentalsCache` fields
-- Direct codebase inspection: `src/app/api/depots/[id]/transactions/route.ts` — `fxRate: new Prisma.Decimal(1)` hardcoded at line 167
-- Direct codebase inspection: `src/components/holdings-table.tsx` — `parseFloat(row.dividendYield) * 100` at line 143
-- Direct codebase inspection: `src/components/depot-kpi-cards.tsx` — CAGR calculation uses `data[0].date` (breaks on filtered presets)
-- Direct codebase inspection: `src/app/(app)/dcf/[ticker]/page.tsx` — RSC data pattern for ticker pages (template for stock analysis page)
-- [github.com/gadicc/yahoo-finance2 — chart.ts](https://github.com/gadicc/yahoo-finance2/blob/dev/src/modules/chart.ts) — `chart()` params and return type
-- [github.com/gadicc/yahoo-finance2 — quoteSummary-iface.ts](https://github.com/gadicc/yahoo-finance2/blob/dev/src/modules/quoteSummary-iface.ts) — `assetProfile.longBusinessSummary` confirmed
-- [frankfurter.dev](https://frankfurter.dev) — endpoints, ~32 currencies, no API key, no rate limit confirmed
-- [recharts.github.io/en-US/api/YAxis](https://recharts.github.io/en-US/api/YAxis/) — `domain` prop documented
-- [developer.mozilla.org — Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat) — options and behavior confirmed
-- [npmjs.com/package/yahoo-finance2](https://www.npmjs.com/package/yahoo-finance2) — v3.13.0 confirmed latest
+- `src/lib/auth.ts` — admin plugin configured, `disableSignUp: true`, `defaultRole: "user"`
+- `src/lib/auth-client.ts` — `adminClient()` plugin registered, `authClient.admin.*` available client-side
+- `src/lib/actions/admin.ts` — `adminCreateUser()` as implementation template; role guard + headers pattern
+- `src/app/admin/layout.tsx` — server-side role guard, redirect behavior confirmed
+- `src/app/admin/users/page.tsx` — current `"use client"` create-only form state
+- `prisma/schema.prisma` — `onDelete: Cascade` on all user relations confirmed; no schema changes needed
+- `node_modules/better-auth/dist/plugins/admin/routes.mjs` — `"delete"`, `"set-password"`, `"list"`, `"create"` routes verified in installed package (better-auth@1.4.18)
+- `src/app/api/watchlist/entries/route.ts` — `stock.upsert` creates empty Stock row; name not passed from search result
+- `src/components/dcf-calculator.tsx` — dual `generateAxis` calls at lines 258-259 vs. useMemo at lines 214-215
+- `src/app/globals.css` — CSS custom properties, dark mode OKLCH color space, conventions
+- [better-auth.com/docs/plugins/admin](https://better-auth.com/docs/plugins/admin) — `listUsers`, `removeUser`, `setUserPassword` API confirmed
 
 ### Secondary (MEDIUM confidence)
-- yahoo-finance2 search module source inspection — `news[]` array in search result confirmed via secondary source description
-- [Yahoo Finance EUR/USD live rate](https://finance.yahoo.com/quote/EURUSD=X/) — confirms FX pair ticker format is active
-- [Recharts YAxis auto-domain issue #776](https://github.com/recharts/recharts/issues/776) — known behavior confirmed
-- [allinvestview.com — multicurrency portfolio guide](https://www.allinvestview.com/articles/multi-currency-portfolio-guide/) — FX conversion patterns
-- [allinvestview.com — portfolio returns guide](https://www.allinvestview.com/articles/portfolio-returns-guide/) — simple total return appropriate for personal investors
-- [sharesight.com — TWR vs MWR](https://www.sharesight.com/blog/time-weighted-vs-money-weighted-rates-of-return/) — confirms TWR complexity is out of scope for personal trackers
+- `.planning/todos/pending/` — 4 open bug descriptions (symptom descriptions; root causes inferred from codebase inspection)
+- `grep -rn "tabular-nums" src/` — 42 hits; missing components identified by inspection
 
-### Tertiary (LOW confidence / needs validation)
-- `yf.search()` news freshness for non-US tickers — not directly verified; validate before shipping news section in Phase 5
-- `yf.historical('EURUSD=X', ...)` reliability for historical FX — not reliably documented; explicitly excluded from implementation plan
+### Tertiary (LOW confidence)
+- None — no findings in this milestone depend on low-confidence sources.
 
 ---
-*Research completed: 2026-02-28*
+
+*Research completed: 2026-03-06*
 *Ready for roadmap: yes*
