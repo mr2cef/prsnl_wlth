@@ -1,513 +1,476 @@
 # Architecture Research
 
-**Domain:** Depot Manager v2.2 Housekeeping & Admin — admin user management, style documentation, bug fixes
-**Researched:** 2026-03-06
-**Confidence:** HIGH — based on direct codebase inspection and Better Auth official documentation
+**Domain:** Docker containerization of Next.js 16 + Prisma 7 + SQLite (v2.3)
+**Researched:** 2026-03-12
+**Confidence:** HIGH (official Next.js docs, official Prisma docs, verified community patterns)
 
----
-
-## Existing Architecture Baseline
-
-v2.2 builds on the fully-established v2.1 architecture. No schema changes are expected. No new external service integrations are needed. All work is either:
-
-1. **Completing the admin route skeleton** already scaffolded in v2.1 (add delete/password features)
-2. **Documentation** (style guide — a new `.md` file, not code)
-3. **Bug fixes** (targeted changes to specific components)
+## Standard Architecture
 
 ### System Overview
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                         Next.js App Router                           │
-├───────────────────┬──────────────────────────┬──────────────────────┤
-│  /admin/users     │  /(app)/...              │  API Routes          │
-│  [NEW FEATURES]   │  [existing app routes]   │  [no changes]        │
-│                   │                          │                      │
-│  layout.tsx       │  dashboard, depots,      │  All existing        │
-│  (server guard)   │  watchlist, stocks,      │  /api/... routes     │
-│  ✓ already exists │  dividends               │  unchanged           │
-│                   │                          │                      │
-│  page.tsx         │                          │                      │
-│  (create user)    │                          │                      │
-│  ✓ already exists │                          │                      │
-├───────────────────┴──────────────────────────┴──────────────────────┤
-│                       Server Actions (src/lib/actions/)              │
-│                                                                       │
-│  admin.ts  ← adminCreateUser() ✓ exists                             │
-│             adminDeleteUser()  ← NEW                                 │
-│             adminSetPassword() ← NEW                                 │
-│             adminListUsers()   ← NEW                                 │
-├─────────────────────────────────────────────────────────────────────┤
-│                  Better Auth Admin Plugin (better-auth/plugins)       │
-│                                                                       │
-│  auth.api.createUser()      ✓ used by adminCreateUser()             │
-│  auth.api.removeUser()      ← will be used by adminDeleteUser()     │
-│  auth.api.setUserPassword() ← will be used by adminSetPassword()    │
-│  auth.api.listUsers()       ← will be used by adminListUsers()      │
-│  auth.api.getSession()      ✓ used by admin layout guard            │
-├─────────────────────────────────────────────────────────────────────┤
-│                         Data Layer (Prisma + SQLite)                  │
-│                                                                       │
-│  User model — role field (admin|user) — managed by Better Auth      │
-│  Session, Account — cascade-deleted on user removal                  │
-│  All application data (Depot, Transaction, etc.) — onDelete:Cascade │
-│                                                                       │
-│  No schema changes needed for v2.2                                   │
-└─────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                    Docker Build (multi-stage)                    │
+├──────────────────┬──────────────────┬───────────────────────────┤
+│  Stage 1: deps   │  Stage 2: builder│  Stage 3: runner          │
+│                  │                  │                            │
+│  node:20-slim    │  node:20-slim    │  node:20-slim (minimal)    │
+│  npm ci          │  prisma generate │  .next/standalone/         │
+│  (cached layer)  │  next build      │  .next/static/             │
+│                  │  → .next/        │  public/                   │
+│                  │    standalone/   │  prisma/ (migrations)      │
+│                  │                  │  scripts/ (seed-admin)     │
+│                  │                  │  node_modules/prisma/      │
+│                  │                  │  node_modules/@prisma/     │
+│                  │                  │  node_modules/dotenv/      │
+│                  │                  │  node_modules/tsx/         │
+│                  │                  │  entrypoint.sh             │
+└──────────────────┴──────────────────┴───────────────────────────┘
+                                               │
+                                        docker compose up
+                                               │
+                              ┌────────────────▼────────────────┐
+                              │         Container Runtime        │
+                              │                                  │
+                              │  entrypoint.sh                   │
+                              │    1. prisma migrate deploy      │
+                              │    2. tsx seed-admin.ts          │
+                              │       (exits early if admin      │
+                              │        already exists)           │
+                              │    3. exec node server.js        │
+                              │                                  │
+                              │  PORT 3000                       │
+                              └──────────────┬───────────────────┘
+                                             │
+                              ┌──────────────▼───────────────────┐
+                              │         Host Bind-Mount           │
+                              │  host: ./data/                   │
+                              │  container: /data/               │
+                              │  DATABASE_URL=file:/data/app.db  │
+                              └──────────────────────────────────┘
 ```
+
+### Component Responsibilities
+
+| Component | Responsibility | Implementation |
+|-----------|----------------|----------------|
+| `Dockerfile` | Multi-stage production image | 3 stages: deps / builder / runner |
+| `docker-compose.yml` | One-liner deployment, volume wiring, env passthrough | Bind-mount `./data:/data`, port 3000 |
+| `entrypoint.sh` | Migration + idempotent seed + app start | POSIX shell script; `exec node server.js` at end |
+| `next.config.ts` | Enable standalone output | Add `output: "standalone"` |
+| `.dockerignore` | Exclude dev artifacts from build context | node_modules, .next, dev.db, .env |
+| `./data/` (host dir) | Persistent SQLite storage | Created on host before first run; bind-mounted into container |
+
+## Recommended Project Structure
+
+```
+/ (project root)
+├── Dockerfile                    # NEW: multi-stage production build
+├── docker-compose.yml            # NEW: one-liner deployment
+├── entrypoint.sh                 # NEW: migrate + seed + start
+├── .dockerignore                 # NEW: exclude build cruft
+├── next.config.ts                # MODIFY: add output: "standalone"
+├── package.json                  # MODIFY: add "prebuild": "prisma generate"
+├── .gitignore                    # MODIFY: add data/ entry
+├── .env.example                  # MODIFY: update DATABASE_URL example
+├── prisma/
+│   ├── schema.prisma             # unchanged — custom output already set
+│   └── migrations/               # copied into image for migrate deploy
+├── scripts/
+│   └── seed-admin.ts             # unchanged — already idempotent
+├── src/
+│   └── generated/prisma/         # generated during Docker build stage
+└── data/                         # NEW: host directory, git-ignored
+    └── app.db                    # SQLite file, persisted via volume mount
+```
+
+### Structure Rationale
+
+- **`./data/` host directory:** Separates ephemeral container from persistent data. Rebuilt containers do not touch the database. Backups are a simple file copy.
+- **`entrypoint.sh` at project root:** Single entry-point responsibility; keeps Dockerfile CMD clean. Must be `chmod +x` before build.
+- **`prisma/migrations/` in image:** `prisma migrate deploy` needs migration files at runtime. They are NOT part of `.next/standalone/` and must be explicitly copied into the runner stage.
+- **Selective node_modules copies in runner stage:** `prisma` CLI is a devDependency — it won't be in the auto-traced standalone node_modules. Required explicitly for `migrate deploy` at container start.
+
+## Architectural Patterns
+
+### Pattern 1: Next.js Standalone Output Mode
+
+**What:** `output: "standalone"` in `next.config.ts` makes `next build` produce `.next/standalone/` — a self-contained Node.js server with only the node_modules that are actually imported via output file tracing. Final image size drops from ~1 GB to ~150-200 MB.
+
+**When to use:** All production Docker deployments of Next.js apps. Required for this milestone.
+
+**Trade-offs:** Build is slightly slower (file tracing pass). Native binary packages like `better-sqlite3` may need explicit inclusion if tracing misses them — but Next.js has `better-sqlite3` and `@prisma/client` on its auto-externalPackages list, so they will be included in the standalone node_modules automatically (HIGH confidence — verified in Next.js docs).
+
+**Required change to `next.config.ts`:**
+
+```typescript
+const nextConfig: NextConfig = {
+  output: "standalone",   // ADD THIS LINE
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
+  async redirects() {
+    return [
+      { source: "/dcf", destination: "/stocks", permanent: true },
+      { source: "/dcf/:ticker", destination: "/stocks/:ticker", permanent: true },
+    ];
+  },
+};
+```
+
+**Verification:** After adding `output: "standalone"`, run `npm run build` locally and confirm `.next/standalone/` directory is created with `server.js` at its root.
 
 ---
 
-## New Feature Integration Analysis
+### Pattern 2: Prisma Generate in Builder Stage
 
-### Feature 1: Admin User Management (Create/Delete/Password)
+**What:** Run `prisma generate` during the Docker build (builder stage), before `next build`. The generated client lands in `src/generated/prisma/` and gets traced into `.next/standalone/` as part of the build output.
 
-**Current state of the admin route:**
+**When to use:** Every Next.js + Prisma Docker build.
 
-The `/admin` route was scaffolded in a prior phase. The following already exists and must NOT be broken:
+**Trade-offs:** `prisma` CLI is in this project's devDependencies. It's available during the builder stage (full deps install). The runner stage does not need the CLI for Prisma client usage — only for `migrate deploy`.
 
-| File | Status | What it does |
-|------|--------|-------------|
-| `src/app/admin/layout.tsx` | EXISTS | Server-side role guard: redirects to `/login` if no session, `/dashboard` if not admin |
-| `src/app/admin/users/page.tsx` | EXISTS | Client component with create-user form calling `adminCreateUser()` |
-| `src/lib/actions/admin.ts` | EXISTS | `adminCreateUser()` server action using `auth.api.createUser()` |
-| `src/lib/auth.ts` | EXISTS | `admin` plugin configured with `defaultRole: "user"` |
-| `src/lib/auth-client.ts` | EXISTS | `adminClient()` plugin registered on client |
+**Required change to `package.json`:**
 
-**What v2.2 adds:**
-
-The current `/admin/users/page.tsx` is a minimal create-user form. It needs to become a full user management page showing all users and supporting delete + password change/reset.
-
-**Architecture decision: Single page vs separate pages**
-
-Keep everything in a single `/admin/users/page.tsx`. The user list, create form, delete action, and set-password form all belong together. Navigation to a per-user detail page would add unnecessary routing complexity for a small admin tool. Render the user list and actions inline.
-
-**Server actions to add in `src/lib/actions/admin.ts`:**
-
-```typescript
-// List all users — server action returning serializable data
-export async function adminListUsers(): Promise<UserSummary[]>
-
-// Delete a user — accepts userId, cascades via Prisma onDelete:Cascade
-export async function adminDeleteUser(userId: string): Promise<void>
-
-// Set a user's password (admin override — no current password required)
-export async function adminSetPassword(userId: string, newPassword: string): Promise<void>
-```
-
-**Better Auth API methods used:**
-
-| Action | Better Auth API | Notes |
-|--------|----------------|-------|
-| List users | `auth.api.listUsers({ query: { limit: 100 } })` | Returns `{ users, total }`. Small user base — no pagination needed initially |
-| Delete user | `auth.api.removeUser({ body: { userId } })` | Hard deletes. Cascade in Prisma schema handles all app data |
-| Set password | `auth.api.setUserPassword({ body: { userId, newPassword } })` | Server-side only per Better Auth docs. Admin can set without knowing old password |
-
-All three methods require `headers: await headers()` for the session cookie — same pattern as `adminCreateUser()`.
-
-**Guard pattern — all actions follow the same shape:**
-
-```typescript
-"use server";
-
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-
-export async function adminDeleteUser(userId: string) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  if (session.user.role !== "admin") throw new Error("Admin access required");
-
-  // Prevent admin from deleting themselves
-  if (session.user.id === userId) throw new Error("Cannot delete your own account");
-
-  await auth.api.removeUser({ body: { userId }, headers: await headers() });
-  revalidatePath("/admin/users");
+```json
+"scripts": {
+  "prebuild": "prisma generate",
+  "build": "next build",
+  ...
 }
 ```
 
-**UI structure of the updated `/admin/users/page.tsx`:**
+The `prebuild` script fires automatically before `npm run build`, ensuring the generated client exists before Next.js traces imports.
 
-```
-AdminUsersPage (client component)
-├── UserList section
-│   ├── useEffect → calls adminListUsers() on mount + after mutations
-│   └── Table rows per user:
-│       ├── Name, Email, Role badge, Created date
-│       ├── "Set Password" button → inline form or dialog
-│       └── "Delete" button → confirmation before calling adminDeleteUser()
-│
-└── CreateUser section (existing form — no changes needed)
-    ├── Name, Email, Temporary Password inputs
-    └── Submit → adminCreateUser() → refreshes user list
-```
-
-**Data flow — user list:**
-
-```
-AdminUsersPage (client, on mount)
-    ↓
-adminListUsers() server action
-    ↓
-auth.api.listUsers({ query: { limit: 100 }, headers: await headers() })
-    ↓
-Better Auth queries user table
-    ↓
-Returns UserSummary[] (id, name, email, role, createdAt — serialized strings)
-    ↓
-useState(users) → rendered in table
-```
-
-**Data flow — delete user:**
-
-```
-Admin clicks "Delete" → confirmation dialog
-    ↓
-adminDeleteUser(userId) server action
-    ↓
-auth.api.removeUser({ body: { userId }, headers })
-    ↓
-Better Auth deletes user row → Prisma onDelete:Cascade removes:
-  Session, Account (Better Auth tables)
-  Depot, WatchlistEntry, Tag, DcfOverride, DepotShare (app tables)
-    ↓
-revalidatePath("/admin/users") → refreshes list
-```
-
-**Data flow — set password:**
-
-```
-Admin enters new password for a user
-    ↓
-adminSetPassword(userId, newPassword) server action
-    ↓
-auth.api.setUserPassword({ body: { userId, newPassword }, headers })
-    ↓
-Better Auth hashes and stores new password in Account table
-    ↓
-Existing sessions remain valid (Better Auth default behavior)
-    ↓
-Success feedback displayed inline
-```
-
-**New files:**
-
-None. All changes are inside existing files.
-
-**Modified files:**
-
-| File | Change |
-|------|--------|
-| `src/lib/actions/admin.ts` | Add `adminListUsers()`, `adminDeleteUser()`, `adminSetPassword()` |
-| `src/app/admin/users/page.tsx` | Expand from create-only form to full management page (user table + actions) |
-
-**No schema changes. No new API routes. No new components outside the admin page.**
+**Note on custom output path:** This project already has `output = "../src/generated/prisma"` in `schema.prisma`. The generated client is imported from `@/generated/prisma/client` throughout the app. This is the correct approach — it avoids package manager resolution issues inside containers (confirmed in Prisma docs).
 
 ---
 
-### Feature 2: Style Documentation
+### Pattern 3: Selective node_modules Copy for Prisma CLI in Runner Stage
 
-**What it is:** A developer-facing document capturing the app's Tailwind/shadcn/ui conventions as they exist in v2.1 code, so future phases have a reference and don't diverge.
+**What:** The Next.js standalone output only traces runtime imports. The `prisma` CLI (a devDependency) and its dependencies are not included. Since `entrypoint.sh` runs `prisma migrate deploy` at container start, the CLI must be present in the runner stage.
 
-**Where it lives:** `.planning/research/UI-DESIGN.md` already exists (created in a prior research cycle). The style guide should either update that file or live as a separate `STYLE-GUIDE.md` in `.planning/`. It is **not** a code file — it is a Markdown document.
+**Solution:** Explicitly copy the required packages from the builder stage into the runner stage:
 
-**Structure of the style documentation:**
-
-```
-STYLE-GUIDE.md (or extend UI-DESIGN.md)
-├── Color System
-│   ├── CSS custom properties from globals.css (--background, --foreground, etc.)
-│   ├── Dark mode default (class="dark" on <html>)
-│   └── Semantic usage: when to use muted-foreground vs foreground, etc.
-│
-├── Typography
-│   ├── Font families: Geist Sans (body), Geist Mono (code/numbers)
-│   ├── tabular-nums rule: ALL financial figures use font-variant-numeric: tabular-nums
-│   ├── Number size conventions: text-2xl for KPI card values
-│   └── muted-foreground for secondary labels
-│
-├── Number Display Conventions
-│   ├── formatCurrency() — monetary values with currency symbol
-│   ├── formatPercent() — percentage with sign (green/red coloring)
-│   ├── formatKpi() — nullable financial KPIs (returns "N/A" for null)
-│   └── Compact notation (k/M) rules: axis labels only, not table cells
-│
-├── Component Patterns
-│   ├── Card layout: CardHeader/CardTitle/CardDescription/CardContent
-│   ├── Destructive actions: destructive/10 bg + destructive/20 border
-│   ├── Success feedback: green-500/10 bg + green-500/20 border
-│   ├── Loading states: disabled={isLoading} + skeleton pattern
-│   └── Positive/negative coloring: text-green-500 / text-red-500
-│
-├── Layout Conventions
-│   ├── Mobile-first, 375px minimum
-│   ├── p-6 for page padding
-│   ├── Responsive hiding: hidden sm:flex, hidden md:block
-│   └── Navigation: hamburger-only mobile, sidebar desktop
-│
-└── Active State / Navigation
-    ├── border-l-2 border-primary on active nav items
-    └── bg-accent/30 pl-[10px] active background
+```dockerfile
+# In runner stage, after COPY .next/standalone ./
+COPY --from=builder --chown=node:node /app/node_modules/prisma ./node_modules/prisma
+COPY --from=builder --chown=node:node /app/node_modules/@prisma ./node_modules/@prisma
+COPY --from=builder --chown=node:node /app/node_modules/dotenv ./node_modules/dotenv
+COPY --from=builder --chown=node:node /app/node_modules/tsx ./node_modules/tsx
+COPY --from=builder --chown=node:node /app/node_modules/.bin/tsx ./node_modules/.bin/tsx
 ```
 
-**Implementation:** The style doc is written as a Markdown file. It is **not** a phase — it is research output. The executor writes it as part of the documentation phase.
+The standalone output already includes `@prisma/client` and `@prisma/adapter-better-sqlite3` via tracing. The explicit copies above are for the CLI tools only.
 
-**Modified files:**
-
-| File | Change |
-|------|--------|
-| `.planning/STYLE-GUIDE.md` (new) | Authoritatively documents all styling conventions |
+**Why `tsx`:** The `seed-admin.ts` script is TypeScript and is executed via `npx tsx`. `tsx` must be available in the runner stage.
 
 ---
 
-### Feature 3: Bug Fixes
+### Pattern 4: Idempotent Entrypoint Script
 
-Three bugs are in the pending todos. Each is a targeted, isolated fix with no architectural implications.
+**What:** A shell script (`entrypoint.sh`) runs on every container start:
+1. `prisma migrate deploy` — idempotent; only applies pending migrations, safe to repeat every start.
+2. `npx tsx /app/scripts/seed-admin.ts` — naturally idempotent; the script itself queries for an existing admin and returns early if found.
+3. `exec node server.js` — replaces shell with Node process (PID 1), enabling proper SIGTERM handling.
 
-#### Bug 1: DCF Table Adding Extra Columns
+**When to use:** Any container needing schema management and initial data seeding.
 
-**File:** `src/app/(app)/dcf/page.tsx` (possibly also `src/components/dcf-calculator.tsx`)
+**Why `seed-admin.ts` is unconditionally called:** The script already checks `prisma.user.findFirst({ where: { role: "admin" } })` and exits without changes if an admin exists. This one extra DB query per container start (~50ms) is acceptable for a small self-hosted app and is simpler than managing a sentinel file.
 
-**Root cause pattern:** The column definition array is being mutated or appended to instead of replaced when state changes. Likely a `useMemo` with missing or stale dependency, or a `setState(prev => [...prev, newColumn])` in a `useEffect` that fires on every change.
+**`entrypoint.sh`:**
 
-**Fix pattern:** Ensure column definitions are derived fresh from current state, not accumulated. No props change, no schema change, no data flow change.
+```sh
+#!/bin/sh
+set -e
 
-**Scope:** Single component fix, purely presentational.
+echo "[entrypoint] Running database migrations..."
+npx prisma migrate deploy
 
-#### Bug 2: Watchlist Name Column Empty
+echo "[entrypoint] Running admin seed (idempotent)..."
+npx tsx /app/scripts/seed-admin.ts
 
-**File:** `src/components/watchlist-client.tsx` or `watchlist-table.tsx`
+echo "[entrypoint] Starting Next.js server..."
+exec node server.js
+```
 
-**Root cause pattern:** Field name mismatch. The Yahoo Finance `quote` response uses `shortName` or `longName`. The Prisma `Stock` model has `name String?`. The watchlist query may not be joining the `Stock` relation, or the component accesses `entry.stock.companyName` (doesn't exist) instead of `entry.stock.name`.
-
-**Fix pattern:** Verify the Prisma query includes `include: { stock: true }` and the component references `entry.stock?.name`. One-line field reference fix.
-
-**Scope:** Single component, possibly single query. No schema change.
-
-#### Bug 3: Unify Number Font Styles
-
-**File:** Multiple components across the app.
-
-**Root cause pattern:** Some components use `font-mono` for numbers, others use `tabular-nums`, others have no special class. The `tabular-nums` convention was established in v2.0 but not applied retroactively to all components.
-
-**Fix pattern:** Audit all financial number displays. Apply `tabular-nums` consistently (Tailwind class `font-variant-numeric: tabular-nums` via `tabular-nums` utility). This is the same mechanical sweep as the thousand-separator work in v2.1 — identify components, apply class, verify visually.
-
-**Scope:** Audit + class application across financial display components. No logic change.
+**`exec` is mandatory:** Without `exec`, Node.js is a child of the shell. Docker sends SIGTERM to PID 1 (the shell), which may not forward it, causing unclean shutdown.
 
 ---
 
-## Component Boundaries Summary: New vs Modified
+### Pattern 5: SQLite Bind-Mount Volume
+
+**What:** Mount a host directory (`./data/`) to `/data/` in the container. Set `DATABASE_URL=file:/data/app.db`. The SQLite file lives on the host and survives container rebuilds, upgrades, and `docker compose down`.
+
+**When to use:** All single-instance SQLite deployments in Docker.
+
+**Why bind-mount, not named volume:** A bind-mount maps directly to a host filesystem path (`./data/`), making backups trivial (`cp ./data/app.db ./backup/`) and the file directly inspectable. Named volumes are stored in Docker's managed area (`/var/lib/docker/volumes/`) which requires `docker cp` to access.
+
+**`docker-compose.yml`:**
+
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: "file:/data/app.db"
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET}"
+      BETTER_AUTH_URL: "${BETTER_AUTH_URL}"
+      NEXT_PUBLIC_APP_URL: "${NEXT_PUBLIC_APP_URL}"
+      NODE_ENV: "production"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+```
+
+**`.env` file on host (not committed):** `docker-compose.yml` interpolates `${BETTER_AUTH_SECRET}` etc. from a `.env` file in the same directory. The operator creates this file on the server before first run. `DATABASE_URL` is set directly in compose (not interpolated) so it's always correct regardless of host `.env`.
+
+**Host setup steps before first run:**
+```sh
+mkdir -p data
+cp .env.example .env
+# Edit .env with real values
+docker compose up -d
+```
+
+## Data Flow
+
+### Container Startup Flow
+
+```
+docker compose up
+    │
+    ▼
+entrypoint.sh starts
+    │
+    ├─► prisma migrate deploy
+    │       reads: /app/prisma/migrations/
+    │       writes: /data/app.db (creates if absent; applies pending migrations)
+    │       idempotent: no-op if all migrations already applied
+    │
+    ├─► npx tsx /app/scripts/seed-admin.ts
+    │       reads DATABASE_URL → /data/app.db
+    │       queries: user table for existing admin
+    │       if none found: creates admin@depot.local / admin1234
+    │       if found: prints message and exits (no writes)
+    │
+    └─► exec node server.js
+            reads: DATABASE_URL → /data/app.db
+            listens: 0.0.0.0:3000
+            serves: Next.js app router + API routes
+```
+
+### Docker Build Flow
+
+```
+docker build (or docker compose build)
+    │
+    ├─► Stage 1: deps
+    │       COPY package.json package-lock.json
+    │       RUN npm ci
+    │       → layer cached until lockfile changes
+    │
+    ├─► Stage 2: builder
+    │       COPY --from=deps node_modules ./node_modules
+    │       COPY prisma/ src/ public/ next.config.ts tsconfig.json prisma.config.ts
+    │       RUN npm run build
+    │           → fires prebuild: prisma generate (→ src/generated/prisma/)
+    │           → fires next build (→ .next/standalone/)
+    │
+    └─► Stage 3: runner
+            COPY --from=builder .next/standalone ./
+            COPY --from=builder .next/static ./.next/static
+            COPY --from=builder public ./public
+            COPY --from=builder prisma ./prisma          (migrations)
+            COPY --from=builder scripts ./scripts        (seed-admin.ts)
+            COPY --from=builder prisma CLI packages      (for migrate deploy)
+            COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+            USER node
+            ENTRYPOINT ["entrypoint.sh"]
+```
+
+### Request Flow (unchanged from existing app)
+
+```
+Browser Request (port 3000)
+    ↓
+Next.js server.js (standalone)
+    ↓
+App Router: Server Component / API Route
+    ↓
+src/lib/prisma.ts
+  PrismaBetterSqlite3 adapter
+  DATABASE_URL env → /data/app.db
+    ↓
+better-sqlite3 (native addon, auto-traced into standalone)
+    ↓
+SQLite file at /data/app.db (bind-mounted from ./data/app.db on host)
+```
+
+## New vs Modified Components
 
 ### New Files
 
-| File | Type | Purpose |
-|------|------|---------|
-| `.planning/STYLE-GUIDE.md` | Documentation | Authoritative style conventions reference |
+| File | Purpose |
+|------|---------|
+| `Dockerfile` | Multi-stage build (deps / builder / runner) |
+| `docker-compose.yml` | Service definition, volume, env vars, port |
+| `entrypoint.sh` | `prisma migrate deploy` + seed + `exec node server.js` |
+| `.dockerignore` | Exclude node_modules, .next, dev.db, .env, data/ |
+| `data/` (directory) | Host-side SQLite persistence; bind-mounted to `/data/` |
 
 ### Modified Files
 
-| File | Change |
+| File | Change | Reason |
+|------|--------|--------|
+| `next.config.ts` | Add `output: "standalone"` | Required for minimal Docker image |
+| `package.json` | Add `"prebuild": "prisma generate"` script | Ensures client exists before `next build` |
+| `.gitignore` | Add `data/` and `data/*.db` | Prevent committing database file |
+| `.env.example` | Update `DATABASE_URL` example to `file:/data/app.db` | Document production path |
+
+### Unchanged Files
+
+| File | Reason |
 |------|--------|
-| `src/lib/actions/admin.ts` | Add `adminListUsers()`, `adminDeleteUser()`, `adminSetPassword()` server actions |
-| `src/app/admin/users/page.tsx` | Expand to full user management page with list, delete, set-password |
-| `src/app/(app)/dcf/page.tsx` or `src/components/dcf-calculator.tsx` | Fix column accumulation bug |
-| `src/components/watchlist-client.tsx` or watchlist query | Fix name field reference |
-| Multiple financial display components | Apply consistent `tabular-nums` + font conventions |
+| `prisma/schema.prisma` | Custom output path already correctly set to `../src/generated/prisma` |
+| `src/lib/prisma.ts` | Already reads `DATABASE_URL` from env with fallback |
+| `scripts/seed-admin.ts` | Already idempotent; reads `DATABASE_URL` from env |
+| `prisma.config.ts` | Already reads `DATABASE_URL` from env |
+| All application code | No changes needed — containerization is infrastructure only |
 
-### No New API Routes, No Schema Changes
+## Build Order Considerations
 
-Better Auth admin plugin operations (`removeUser`, `setUserPassword`, `listUsers`) are called directly from server actions using `auth.api.*` — no API routes needed.
+**Dependency chain (must be sequential):**
 
----
+1. `npm ci` completes → devDependencies including `prisma` CLI available
+2. `prisma generate` completes → `src/generated/prisma/` exists
+3. `next build` completes → `.next/standalone/` exists with traced deps
+4. Runner stage assembles → image ready
+5. Container starts → `prisma migrate deploy` completes (schema correct)
+6. `seed-admin.ts` runs → admin account created if missing
+7. `node server.js` starts → app accepting requests
 
-## Data Flow Patterns
+**Build cache optimization:** Stage 1 (deps) is cached after first build. Subsequent builds skip `npm ci` unless `package-lock.json` changes. Source code changes only trigger Stage 2 and Stage 3.
 
-### Pattern 1: Admin Server Action (Standard Shape)
+**Critical:** Copy `package.json` and `package-lock.json` into Stage 1 BEFORE copying source code. This keeps the npm install layer cached on source-only changes.
 
-All admin actions follow the same 4-step guard-then-act pattern:
+## Anti-Patterns
 
-```
-Client component (admin page)
-    ↓  calls server action with args
-Server action (src/lib/actions/admin.ts)
-    ↓  auth.api.getSession({ headers }) — verify session exists
-    ↓  check session.user.role === "admin" — verify admin role
-    ↓  auth.api.[operation]({ body: { ... }, headers }) — perform operation
-    ↓  revalidatePath("/admin/users") — invalidate cached page data
-    ↑  return { success: true } or throw Error
-Client component
-    ↑  catches error, shows inline error/success feedback
-    ↑  re-fetches user list on success
-```
+### Anti-Pattern 1: Using `prisma migrate dev` in production
 
-### Pattern 2: User List as Server Action (not API route)
+**What people do:** Put `prisma migrate dev` in the entrypoint script.
 
-The user list is loaded via a server action call, not an API route fetch. This matches the existing server action pattern in the codebase and avoids adding an API route for admin-only data:
+**Why it's wrong:** `migrate dev` is interactive, creates new migration files, and resets the database in some scenarios. It is explicitly not intended for production use.
 
-```
-AdminUsersPage mounts (client component)
-    ↓  useEffect: adminListUsers()
-    ↓  server action calls auth.api.listUsers()
-    ↓  Better Auth queries user table, returns typed user array
-    ↓  server action serializes: id, name, email, role, createdAt (ISO string)
-    ↑  useState(users) populated
-    ↑  Table rendered with per-user action buttons
-```
-
-After any mutation (create/delete/set-password):
-
-```
-Mutation server action completes
-    ↓  revalidatePath("/admin/users") — clears RSC cache
-Client component
-    ↓  calls adminListUsers() again to refresh local state
-    ↑  Table re-renders with updated data
-```
-
-### Pattern 3: Cascade Delete (User Removal)
-
-```
-adminDeleteUser(userId)
-    ↓
-auth.api.removeUser({ body: { userId } })
-    ↓
-Better Auth: DELETE FROM user WHERE id = userId
-    ↓  (Prisma onDelete: Cascade fires for all relations)
-    ├── Session rows deleted (user logged out everywhere)
-    ├── Account rows deleted (credentials removed)
-    ├── Depot rows deleted → cascades to Transaction, DepotSnapshot, DepotShare
-    ├── WatchlistEntry rows deleted → cascades to WatchlistTag
-    ├── Tag rows deleted → cascades to WatchlistTag
-    └── DcfOverride rows deleted
-```
-
-No manual cleanup needed — the existing Prisma schema cascade configuration handles all application data.
+**Do this instead:** Always use `prisma migrate deploy` in production containers. It is safe, idempotent, and only applies pending migrations.
 
 ---
 
-## Build Order (Dependency Graph)
+### Anti-Pattern 2: SQLite file inside the container (no volume)
 
-v2.2 has three independent tracks that can be built in any order:
+**What people do:** Set `DATABASE_URL=file:/app/dev.db` and don't mount a volume.
 
-```
-Track A — Admin page completion (most visible, most user value):
-  Step 1: Add adminListUsers() to src/lib/actions/admin.ts
-          Verify: calling action returns user array with correct fields
-  Step 2: Add adminDeleteUser() to src/lib/actions/admin.ts
-          Verify: deletes user, cascades correctly, self-delete blocked
-  Step 3: Add adminSetPassword() to src/lib/actions/admin.ts
-          Verify: sets password, existing sessions unaffected
-  Step 4: Rewrite src/app/admin/users/page.tsx to full management UI
-          Verify: list shows, delete with confirmation works, password change works
+**Why it's wrong:** The writable layer of a container is discarded when the container is removed or recreated. `docker compose down && docker compose up` loses all data.
 
-Track B — Bug fixes (highest impact for existing users):
-  Step 5: Fix watchlist name column (easiest, highest visibility)
-          Verify: watchlist shows company names correctly
-  Step 6: Fix DCF table column accumulation
-          Verify: changing discount rate replaces columns, doesn't append
-  Step 7: Unify number font styles (mechanical sweep)
-          Verify: all financial figures use tabular-nums, consistent weight
-
-Track C — Style documentation (no code risk):
-  Step 8: Write .planning/STYLE-GUIDE.md
-          No verification needed — review for completeness
-```
-
-**Recommended order:** A → B → C. Admin page delivers the milestone's headline feature. Bugs should be fixed early so they don't creep into subsequent work. Style doc can be written last (it documents what's already there).
+**Do this instead:** Bind-mount `./data:/data` and set `DATABASE_URL=file:/data/app.db`. The SQLite file on the host survives container lifecycle events.
 
 ---
 
-## Anti-Patterns to Avoid
+### Anti-Pattern 3: Copying entire `node_modules` into runner stage
 
-### Anti-Pattern 1: Using adminClient for Server-Side Admin Operations
+**What people do:** `COPY --from=builder /app/node_modules ./node_modules` in the runner stage.
 
-**What people do:** Import `authClient` from `auth-client.ts` in server actions to call admin operations like `authClient.admin.removeUser()`.
+**Why it's wrong:** Copies hundreds of devDependency packages (TypeScript, ESLint, etc.) into the production image. Adds 500MB+ and negates standalone output benefits.
 
-**Why it's wrong:** `authClient` is the browser client — it makes HTTP requests to `/api/auth/...` endpoints. In server actions, you call `auth.api.*` directly (the server instance). Using the client from a server action makes an unnecessary HTTP round-trip to itself.
-
-**Do this instead:** In server actions, always use `auth.api.removeUser(...)` from `@/lib/auth` (the server-side auth instance). Reserve `authClient` for client components.
-
-### Anti-Pattern 2: Fetching User List via a New API Route
-
-**What people do:** Create a new `GET /api/admin/users` API route to return the user list, then `fetch()` it in the admin page.
-
-**Why it's wrong:** The existing pattern for admin operations uses server actions. Adding an API route introduces an additional auth check surface and is inconsistent with the existing `adminCreateUser()` server action pattern.
-
-**Do this instead:** Use a server action `adminListUsers()` that calls `auth.api.listUsers()`. The admin page calls this via `useEffect` just like it calls `adminCreateUser()`. No API route needed.
-
-### Anti-Pattern 3: Allowing Admin to Delete Their Own Account
-
-**What people do:** Call `adminDeleteUser(session.user.id)` without checking if the target is the current session user.
-
-**Why it's wrong:** If the only admin deletes themselves, no admin exists to create new users or manage the app. The system becomes unrecoverable without direct DB access.
-
-**Do this instead:** In `adminDeleteUser()`, check `if (session.user.id === userId) throw new Error("Cannot delete your own account")`. Also disable the delete button in the UI for the current user's row.
-
-### Anti-Pattern 4: Reloading the Page Instead of Re-Fetching User List
-
-**What people do:** After a mutation (create/delete/set-password), call `window.location.reload()` or `router.refresh()` to update the user list.
-
-**Why it's wrong:** Full page reload is jarring UX and loses form state. `router.refresh()` triggers a full RSC re-render which is heavier than needed.
-
-**Do this instead:** After mutation success, call `adminListUsers()` again to update local state. The `revalidatePath` in the server action ensures the cache is cleared. The client re-fetches on success.
-
-### Anti-Pattern 5: Storing User List in RSC Props (Making Page a Server Component)
-
-**What people do:** Convert `admin/users/page.tsx` to an RSC that fetches the user list on render and passes it as props to a client sub-component.
-
-**Why it's wrong:** The create/delete/set-password interactions require client-side state (loading, error, success per-action). The page is already a client component and that's appropriate. Making it RSC+client introduces a split that complicates the re-fetch-after-mutation pattern.
-
-**Do this instead:** Keep the page as a client component. Fetch user list via server action in `useEffect`. This is consistent with the existing pattern.
+**Do this instead:** The standalone output already contains only runtime node_modules via tracing. Explicitly copy only the small set of packages needed for entrypoint tooling: `prisma`, `@prisma/*`, `dotenv`, `tsx`.
 
 ---
+
+### Anti-Pattern 4: Hardcoding `DATABASE_URL` as a Dockerfile `ENV`
+
+**What people do:** `ENV DATABASE_URL="file:/data/app.db"` baked into the Dockerfile.
+
+**Why it's wrong:** The value is embedded in the image and cannot be overridden without rebuilding. Makes the image less portable if the DB path ever needs to change.
+
+**Do this instead:** Set `DATABASE_URL` in `docker-compose.yml` under `environment:`. The image has no `DATABASE_URL` baked in.
+
+---
+
+### Anti-Pattern 5: Building with `DATABASE_URL` pointing to a non-existent file
+
+**What people do:** Run `docker build` without setting `DATABASE_URL`, expecting it to work.
+
+**Why this can cause issues:** If any Next.js page is accidentally rendered as static at build time and it attempts a DB query, the build will fail. In Next.js 15/16, app router pages using `cookies()`, `headers()`, or dynamic data are automatically `force-dynamic`. Since Better Auth uses cookies/headers for session checks on every protected page, all app pages will be dynamic by default.
+
+**Do this instead:** No action needed for this codebase — the auth pattern ensures all app pages are dynamic. But set `NEXT_TELEMETRY_DISABLED=1` and `NODE_ENV=production` in the builder stage to avoid noise. If a build fails with a DB error, add `export const dynamic = "force-dynamic"` to the offending route.
+
+---
+
+### Anti-Pattern 6: Running `seed-admin.ts` with a sentinel file instead of DB check
+
+**What people do:** Create `/data/.seeded` after first seed run; check for file existence on every start.
+
+**Why it's wrong:** The sentinel file adds filesystem coupling and can get out of sync (e.g., if the DB is replaced manually). It's also unnecessary given `seed-admin.ts` already queries the DB.
+
+**Do this instead:** Call `seed-admin.ts` unconditionally. It queries `prisma.user.findFirst({ where: { role: "admin" } })` and exits early if an admin exists. One extra DB query per container start is negligible.
 
 ## Integration Points
 
+### External Services
+
+| Service | Integration Pattern | Docker Notes |
+|---------|---------------------|--------------|
+| Yahoo Finance | HTTP fetch from server components | No change; container egress works |
+| Finnhub API | HTTP fetch via FINNHUB_API_KEY env var | Pass via `docker-compose.yml` environment |
+
 ### Internal Boundaries
 
-| Boundary | Communication | Notes |
-|----------|---------------|-------|
-| `admin/users/page.tsx` (client) → `actions/admin.ts` (server) | Server action call | All admin operations via server actions, never direct Prisma in client |
-| `actions/admin.ts` → Better Auth `auth.api` | Direct method call | `headers: await headers()` required for session cookie forwarding on every call |
-| Better Auth `removeUser` → Prisma `User` table | SQL DELETE | Cascades to all related app data via `onDelete: Cascade` in schema |
-| Admin route → AppShell | None — separate layout | `/admin/...` uses its own minimal layout, not AppShell. No nav changes needed. |
+| Boundary | Communication | Docker Notes |
+|----------|---------------|--------------|
+| Next.js app ↔ SQLite | `src/lib/prisma.ts` via `DATABASE_URL` | Must point to `/data/app.db` (volume-mounted) |
+| `entrypoint.sh` ↔ migrations | `prisma migrate deploy` reads `prisma/migrations/` | Both migration files and Prisma CLI must be in runner image |
+| `entrypoint.sh` ↔ seed | `npx tsx scripts/seed-admin.ts` | `tsx` and scripts dir must be in runner image |
+| Better Auth ↔ SQLite | Same Prisma client, same `DATABASE_URL` | No change from app perspective |
+| Host ↔ container | Bind-mount `./data:/data` | Host's `./data/app.db` is the canonical database |
 
-### No External Service Changes
+### Environment Variables Required at Runtime
 
-v2.2 touches no external services. Yahoo Finance, Finnhub, and all existing integrations are unchanged.
+| Variable | Value in Docker | Source |
+|----------|-----------------|--------|
+| `DATABASE_URL` | `file:/data/app.db` | `docker-compose.yml` environment (hardcoded) |
+| `BETTER_AUTH_SECRET` | 32-char random string | Host `.env` file, interpolated by compose |
+| `BETTER_AUTH_URL` | `http://your-server:3000` | Host `.env` file |
+| `NEXT_PUBLIC_APP_URL` | `http://your-server:3000` | Host `.env` file |
+| `FINNHUB_API_KEY` | API key | Host `.env` file (optional) |
+| `NODE_ENV` | `production` | `docker-compose.yml` environment (hardcoded) |
 
----
+## Scaling Considerations
 
-## Confidence Assessment
+This app targets a small private server with a small trusted user group. Docker adds operational portability, not horizontal scaling.
 
-| Area | Confidence | Basis |
-|------|------------|-------|
-| Better Auth `auth.api.removeUser()` exists | HIGH | Confirmed in installed package `node_modules/better-auth/dist/plugins/admin/routes.mjs` — `"delete"` route present |
-| Better Auth `auth.api.setUserPassword()` exists | HIGH | Confirmed `"set-password"` route in same file |
-| Better Auth `auth.api.listUsers()` exists | HIGH | Confirmed `"list"` + `"users"` routes in same file; documented in official docs |
-| Prisma cascade on User delete | HIGH | Direct inspection of `prisma/schema.prisma` — all relations use `onDelete: Cascade` |
-| Admin plugin `headers` requirement | HIGH | Same pattern used in existing `adminCreateUser()` which works in production |
-| DCF bug root cause | MEDIUM | Pattern inferred from symptom; specific line not pinpointed — phase research will diagnose |
-| Watchlist name bug root cause | MEDIUM | Field mismatch inferred from symptom; exact field name needs code inspection during fix |
+| Scale | Architecture |
+|-------|--------------|
+| 1-10 users | Single container, SQLite bind-mount — this design is correct |
+| 10-50 users | SQLite WAL mode improves concurrent read performance. Enable with `PRAGMA journal_mode=WAL` via a migration. |
+| 50+ users | SQLite single-writer limit becomes real. Migrate to PostgreSQL: update `schema.prisma` datasource, replace `@prisma/adapter-better-sqlite3` with `@prisma/adapter-pg`, update compose to add postgres service. |
 
----
+### Scaling Priorities
+
+1. **First bottleneck:** SQLite write lock under concurrent transactions. WAL mode is a one-migration fix.
+2. **Second bottleneck:** Yahoo Finance rate limiting (existing issue, existing cache). No Docker-specific action needed.
 
 ## Sources
 
-- Direct codebase inspection: `src/lib/auth.ts` — `admin` plugin configured, `disableSignUp: true`
-- Direct codebase inspection: `src/lib/auth-client.ts` — `adminClient()` plugin registered
-- Direct codebase inspection: `src/lib/actions/admin.ts` — existing `adminCreateUser()` as pattern template
-- Direct codebase inspection: `src/app/admin/layout.tsx` — role guard pattern, redirect behavior
-- Direct codebase inspection: `src/app/admin/users/page.tsx` — current create-user UI
-- Direct codebase inspection: `prisma/schema.prisma` — `User` model with `role` field; all `onDelete: Cascade` relations verified
-- Direct inspection: `node_modules/better-auth/dist/plugins/admin/routes.mjs` — `"delete"`, `"set-password"`, `"list"`, `"create"` routes verified in installed package (better-auth@1.4.18)
-- Official Better Auth docs: https://better-auth.com/docs/plugins/admin — `listUsers`, `removeUser`, `setUserPassword` API methods
-- Direct codebase inspection: `src/app/globals.css` — CSS custom properties, dark mode configuration
-- Direct codebase inspection: `src/components/app-shell.tsx` — nav pattern, active state classes
-- Direct codebase inspection: `src/components/depot-card.tsx` — `tabular-nums` convention, color usage
-- `.planning/todos/pending/` — bug descriptions for DCF table, watchlist name, number fonts
+- [Next.js Deploying — Official Docs](https://nextjs.org/docs/app/getting-started/deploying) — current as of 2026-02-27 (HIGH confidence)
+- [Next.js with-docker example — Official reference](https://github.com/vercel/next.js/tree/canary/examples/with-docker) (HIGH confidence)
+- [Prisma with Docker — Official Guide](https://www.prisma.io/docs/guides/docker) (HIGH confidence)
+- [serverExternalPackages — Next.js docs](https://nextjs.org/docs/app/api-reference/config/next-config-js/serverExternalPackages) — confirms `better-sqlite3` and `@prisma/client` are auto-opted-out (HIGH confidence)
+- [Next.js + Prisma in Docker — blog.jonrshar.pe, Dec 2024](https://blog.jonrshar.pe/2024/Dec/24/nextjs-prisma-docker.html) — entrypoint pattern (MEDIUM confidence)
+- [Prisma Discussion #28759 — prisma.config.ts missing modules in runner stage](https://github.com/prisma/prisma/discussions/28759) — selective copy solution (MEDIUM confidence)
+- [Prisma Discussion #25754 — initialize Prisma after standalone build](https://github.com/prisma/prisma/discussions/25754) (MEDIUM confidence)
+- Direct codebase inspection: `prisma/schema.prisma`, `src/lib/prisma.ts`, `scripts/seed-admin.ts`, `prisma.config.ts`, `package.json`
 
 ---
 
-*Architecture research for: Depot Manager v2.2 Housekeeping & Admin*
-*Researched: 2026-03-06*
+*Architecture research for: Docker containerization — Next.js 16 + Prisma 7 + SQLite (v2.3)*
+*Researched: 2026-03-12*
