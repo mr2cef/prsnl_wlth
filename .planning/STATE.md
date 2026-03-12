@@ -5,9 +5,9 @@ milestone_name: Deploy & Containerize
 status: planning
 stopped_at: null
 last_updated: "2026-03-12"
-last_activity: 2026-03-12 — Milestone v2.3 started
+last_activity: 2026-03-12 — Roadmap created, ready to plan Phase 22
 progress:
-  total_phases: 0
+  total_phases: 2
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -21,20 +21,42 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-12)
 
 **Core value:** Value investors can see what their money is actually worth relative to what they paid, enriched with the KPIs (P/E, P/B, DCF) that reveal whether a stock is truly cheap.
-**Current focus:** Milestone v2.3 — Deploy & Containerize
+**Current focus:** Phase 22 — Docker Image & Build Infrastructure
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-03-12 — Milestone v2.3 started
+Phase: 22 of 23 (Docker Image & Build Infrastructure)
+Plan: — of — (not yet planned)
+Status: Ready to plan
+Last activity: 2026-03-12 — Roadmap created for v2.3
+
+Progress: [░░░░░░░░░░] 0%
+
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0 (this milestone)
+- Average duration: —
+- Total execution time: —
+
+**By Phase:**
+
+| Phase | Plans | Total | Avg/Plan |
+|-------|-------|-------|----------|
+| — | — | — | — |
 
 ## Accumulated Context
 
 ### Decisions
 
-(None yet)
+Key research findings that affect implementation:
+- Use `node:24-slim` (Debian) for all Dockerfile stages — Alpine's musl libc is incompatible with `better-sqlite3`
+- `NEXT_PUBLIC_APP_URL` bakes into the JS bundle at build time — must be passed as Docker build ARG, not runtime env
+- Move `prisma` from `devDependencies` to `dependencies` so `prisma migrate deploy` is available in runner stage
+- Use named Docker volume (not bind mount) for SQLite — Docker manages ownership, no UID mismatch
+- Existing `scripts/seed-admin.ts` can be called from entrypoint directly (already idempotent, uses `auth.api.createUser()`)
+- `BETTER_AUTH_URL` is currently hardcoded in `src/lib/auth.ts` — must be changed to read from `process.env.BETTER_AUTH_URL`
+- Three explicit COPY commands needed in runner stage: `.next/standalone`, `.next/static`, and `public/`
 
 ### Pending Todos
 
@@ -47,5 +69,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-12
-Stopped at: Defining requirements
+Stopped at: Roadmap created — next step is `/gsd:plan-phase 22`
 Resume file: None

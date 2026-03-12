@@ -54,25 +54,25 @@ Requirements for milestone v2.3 Deploy & Containerize. Each maps to roadmap phas
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| DOCK-01 | — | Pending |
-| DOCK-02 | — | Pending |
-| DOCK-03 | — | Pending |
-| DOCK-04 | — | Pending |
-| DEPL-01 | — | Pending |
-| DEPL-02 | — | Pending |
-| DEPL-03 | — | Pending |
-| DEPL-04 | — | Pending |
-| DOCS-01 | — | Pending |
-| DOCS-02 | — | Pending |
-| DOCS-03 | — | Pending |
-| DOCS-04 | — | Pending |
-| FIX-01 | — | Pending |
+| DOCK-01 | Phase 22 | Pending |
+| DOCK-02 | Phase 23 | Pending |
+| DOCK-03 | Phase 22 | Pending |
+| DOCK-04 | Phase 23 | Pending |
+| DEPL-01 | Phase 22 | Pending |
+| DEPL-02 | Phase 22 | Pending |
+| DEPL-03 | Phase 22 | Pending |
+| DEPL-04 | Phase 22 | Pending |
+| DOCS-01 | Phase 23 | Pending |
+| DOCS-02 | Phase 23 | Pending |
+| DOCS-03 | Phase 23 | Pending |
+| DOCS-04 | Phase 23 | Pending |
+| FIX-01 | Phase 23 | Pending |
 
 **Coverage:**
 - v2.3 requirements: 13 total
-- Mapped to phases: 0
-- Unmapped: 13 ⚠️
+- Mapped to phases: 13
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-12*
-*Last updated: 2026-03-12 after initial definition*
+*Last updated: 2026-03-12 after roadmap creation*

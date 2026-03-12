@@ -7,6 +7,7 @@
 - ✅ **v2.0 User Experience** — Phases 10–14 (shipped 2026-02-28)
 - ✅ **v2.1 Analytics & Polish** — Phases 15–18.1 (shipped 2026-03-06)
 - ✅ **v2.2 Housekeeping & Admin** — Phases 19–21 (shipped 2026-03-12)
+- 🚧 **v2.3 Deploy & Containerize** — Phases 22–23 (in progress)
 
 ## Phases
 
@@ -77,6 +78,47 @@ See archive: `.planning/milestones/v2.2-ROADMAP.md`
 
 </details>
 
+### 🚧 v2.3 Deploy & Containerize (In Progress)
+
+**Milestone Goal:** Make the app deployable with a single `docker compose up` command, with persistent data and clear documentation.
+
+- [ ] **Phase 22: Docker Image & Build Infrastructure** - Multi-stage Dockerfile, entrypoint script, admin seed, build config
+- [ ] **Phase 23: Compose Deployment, Docs & Bug Fix** - docker-compose.yml, named volume, env documentation, FX graph fix
+
+## Phase Details
+
+### Phase 22: Docker Image & Build Infrastructure
+**Goal**: A working Docker image can be built and started in isolation — migrations run, admin is seeded, and the app serves on port 3000
+**Depends on**: Phase 21
+**Requirements**: DOCK-01, DOCK-03, DEPL-01, DEPL-02, DEPL-03, DEPL-04
+**Success Criteria** (what must be TRUE):
+  1. Running `docker build .` produces an image that starts without errors using `node:24-slim` as the base
+  2. On container start, `prisma migrate deploy` runs automatically and exits without error on a fresh database
+  3. On first container start, a default admin user is created and can log in at `admin@depot.local`
+  4. Container start fails with a clear error message if migration or seed fails (non-zero exit)
+  5. The `.dockerignore` file excludes `node_modules`, `.next`, `dev.db`, and `.env` from the build context
+**Plans**: TBD
+
+Plans:
+- [ ] 22-01: TBD
+- [ ] 22-02: TBD
+
+### Phase 23: Compose Deployment, Docs & Bug Fix
+**Goal**: A complete `docker compose up -d` deployment that survives restarts with persistent data, and the FX conversion bug in the performance graph is fixed
+**Depends on**: Phase 22
+**Requirements**: DOCK-02, DOCK-04, DOCS-01, DOCS-02, DOCS-03, DOCS-04, FIX-01
+**Success Criteria** (what must be TRUE):
+  1. Running `docker compose up -d` on a fresh clone starts the app at port 3000 with no other commands required
+  2. After `docker compose down && docker compose up`, all user data (accounts, depots, transactions) is intact
+  3. README contains a Docker deployment section that takes a user from `git clone` to a running app
+  4. `.env.example` documents all Docker-relevant environment variables including build-time `NEXT_PUBLIC_APP_URL`
+  5. Performance graph shows FX-converted market values for multi-currency depots (matching the values displayed in holdings)
+**Plans**: TBD
+
+Plans:
+- [ ] 23-01: TBD
+- [ ] 23-02: TBD
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -86,3 +128,5 @@ See archive: `.planning/milestones/v2.2-ROADMAP.md`
 | 10–14 | v2.0 | 13/13 | Complete | 2026-02-28 |
 | 15–18.1 | v2.1 | 18/18 | Complete | 2026-03-06 |
 | 19–21 | v2.2 | 7/7 | Complete | 2026-03-12 |
+| 22. Docker Image & Build Infrastructure | v2.3 | 0/? | Not started | - |
+| 23. Compose Deployment, Docs & Bug Fix | v2.3 | 0/? | Not started | - |
