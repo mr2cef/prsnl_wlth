@@ -58,7 +58,12 @@ Value investors can see what their money is actually worth relative to what they
 
 ### Active
 
-(No active milestone — run `/gsd:new-milestone` to start next)
+#### v2.3 Deployment & Containerization
+- [ ] Docker container with multi-stage production build
+- [ ] docker-compose.yml for one-liner deployment
+- [ ] Persistent data via volume-mounted SQLite
+- [ ] Deployment documentation in README
+- [ ] Multi-currency FX conversion for market value in performance graph (TODO fix)
 
 ### Out of Scope
 
@@ -130,4 +135,16 @@ Value investors can see what their money is actually worth relative to what they
 | Conditional spread for null-safe Prisma upsert (v2.2) | Prisma treats key with undefined as present | ✓ Good — prevents overwriting stored values |
 
 ---
-*Last updated: 2026-03-12 after v2.2 Housekeeping & Admin milestone shipped*
+## Current Milestone: v2.3 Deploy & Containerize
+
+**Goal:** Make the app deployable with a single `docker compose up` command, with persistent data and clear documentation.
+
+**Target features:**
+- Dockerfile with multi-stage production build (Next.js standalone)
+- docker-compose.yml for one-liner deployment
+- Volume-mounted SQLite for data persistence
+- Deployment docs in README
+- Fix remaining TODO (FX conversion in performance graph)
+
+---
+*Last updated: 2026-03-12 after v2.3 milestone started*
