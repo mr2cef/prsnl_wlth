@@ -67,6 +67,7 @@ async function main() {
       name: "Admin",
       emailVerified: true,
       role: "admin",
+      mustChangePassword: true,
       createdAt: now,
       updatedAt: now,
     },
