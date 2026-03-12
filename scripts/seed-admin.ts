@@ -1,5 +1,7 @@
 // scripts/seed-admin.ts
-// Run once to create the first admin user
+// Seed a default admin user on first container start.
+// Skips entirely if any admin already exists.
+// Reads ADMIN_EMAIL and ADMIN_PASSWORD from env (defaults: admin@depot.local / admin1234).
 // Usage: npx tsx scripts/seed-admin.ts
 
 import { PrismaClient } from "../src/generated/prisma/client";
@@ -16,54 +18,38 @@ const adapter = new PrismaBetterSqlite3({
 
 const prisma = new PrismaClient({ adapter });
 
-async function main() {
-  console.log("Creating admin user...");
+async function hashPassword(password: string): Promise<string> {
+  const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+  const salt = bytesToHex(saltBytes);
+  const key = await scryptAsync(password.normalize("NFKC"), salt, {
+    N: 16384, r: 16, p: 1, dkLen: 64,
+    maxmem: 128 * 16384 * 16 * 2,
+  });
+  return `${salt}:${bytesToHex(key)}`;
+}
 
-  // Check if admin already exists
+async function main() {
+  // Check if any admin already exists — skip entirely
   const existing = await prisma.user.findFirst({
     where: { role: "admin" },
   });
 
   if (existing) {
-    if (!process.argv.includes("--reset")) {
-      console.log(`Admin user already exists: ${existing.email}`);
-      return;
-    }
-    // Reset password
-    const saltBytes = crypto.getRandomValues(new Uint8Array(16));
-    const salt = bytesToHex(saltBytes);
-    const key = await scryptAsync("admin1234".normalize("NFKC"), salt, {
-      N: 16384, r: 16, p: 1, dkLen: 64,
-      maxmem: 128 * 16384 * 16 * 2,
-    });
-    const hashedPassword = `${salt}:${bytesToHex(key)}`;
-    await prisma.account.updateMany({
-      where: { userId: existing.id, providerId: "credential" },
-      data: { password: hashedPassword, updatedAt: new Date() },
-    });
-    console.log(`Password reset for ${existing.email}`);
-    console.log("  New password: admin1234");
+    console.log(`Admin already exists: ${existing.email} — skipping seed.`);
     return;
   }
 
-  // Better Auth uses scrypt (same algo as better-auth/dist/crypto/password.mjs)
-  // Format: hexSalt:hexKey
-  const saltBytes = crypto.getRandomValues(new Uint8Array(16));
-  const salt = bytesToHex(saltBytes);
-  const key = await scryptAsync("admin1234".normalize("NFKC"), salt, {
-    N: 16384, r: 16, p: 1, dkLen: 64,
-    maxmem: 128 * 16384 * 16 * 2,
-  });
-  const hashedPassword = `${salt}:${bytesToHex(key)}`;
+  const email = process.env.ADMIN_EMAIL ?? "admin@depot.local";
+  const password = process.env.ADMIN_PASSWORD ?? "admin1234";
+  const hashedPassword = await hashPassword(password);
 
-  // Create user directly (Better Auth user table schema)
   const userId = crypto.randomUUID();
   const now = new Date();
 
   await prisma.user.create({
     data: {
       id: userId,
-      email: "admin@depot.local",
+      email,
       name: "Admin",
       emailVerified: true,
       role: "admin",
@@ -73,7 +59,6 @@ async function main() {
     },
   });
 
-  // Create account record (Better Auth requires this for email/password login)
   await prisma.account.create({
     data: {
       id: crypto.randomUUID(),
@@ -86,10 +71,12 @@ async function main() {
     },
   });
 
-  console.log("Admin user created:");
-  console.log("  Email: admin@depot.local");
-  console.log("  Password: admin1234");
-  console.log("  IMPORTANT: Change the password after first login.");
+  console.log(`Admin user created: ${email}`);
+  if (!process.env.ADMIN_PASSWORD) {
+    console.log("  Default password: admin1234");
+    console.log("  Set ADMIN_PASSWORD env var to use a custom password.");
+  }
+  console.log("  You will be prompted to change your password on first login.");
 }
 
 main()

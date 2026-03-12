@@ -88,14 +88,81 @@ There is no self-registration flow. All users are created by an admin. For a fre
 npx tsx scripts/seed-admin.ts
 ```
 
-This creates:
-- Email: `admin@depot.local`
-- Password: `admin1234`
+This creates an admin with:
+- Email: `ADMIN_EMAIL` env var (default: `admin@depot.local`)
+- Password: `ADMIN_PASSWORD` env var (default: `admin1234`)
 - Role: `admin`
 
-**Change the password immediately after your first login.** The seed script is idempotent — re-running it when an admin already exists does nothing (unless you pass `--reset` to reset the password back to `admin1234`).
+**Change the password immediately after your first login.** The seed script is idempotent — re-running it when an admin already exists does nothing.
+
+When using Docker, the seed runs automatically on container start. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` env vars to customize the initial credentials.
 
 Once the first admin exists, additional users are created from the Admin panel at `/admin/users`. Each new user receives an auto-generated temporary password, and is forced to change it on first login.
+
+## Docker Deployment
+
+### Quick start
+
+```bash
+git clone <repo-url>
+cd depot-cc
+docker build -t depot-manager .
+docker run -d --name depot \
+  -e DATABASE_URL="file:/app/data/depot.db" \
+  -e BETTER_AUTH_SECRET="$(openssl rand -base64 32)" \
+  -e BETTER_AUTH_URL="http://localhost:3000" \
+  -e ADMIN_PASSWORD="your-secure-password" \
+  -v depot_data:/app/data \
+  -p 3000:3000 \
+  depot-manager
+```
+
+Open [http://localhost:3000](http://localhost:3000) and log in with `admin@depot.local` and the password you set. You will be prompted to change it on first login.
+
+### What happens on container start
+
+1. **Migrations** — `prisma migrate deploy` applies any pending database migrations
+2. **Admin seed** — If no admin user exists, one is created using `ADMIN_EMAIL` and `ADMIN_PASSWORD` env vars (defaults: `admin@depot.local` / `admin1234`)
+3. **Server** — Next.js standalone server starts on port 3000
+
+On restart with an existing volume, migrations are skipped ("already applied") and the seed is skipped ("admin already exists"). Your data and passwords are preserved.
+
+### Environment variables
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `DATABASE_URL` | SQLite path inside container | `file:/app/data/depot.db` |
+| `BETTER_AUTH_SECRET` | Signs sessions (32+ chars) | — (required) |
+| `BETTER_AUTH_URL` | Auth redirect base URL | — (required) |
+| `ADMIN_EMAIL` | Initial admin email | `admin@depot.local` |
+| `ADMIN_PASSWORD` | Initial admin password | `admin1234` |
+
+Build-time only (pass with `--build-arg`):
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `NEXT_PUBLIC_APP_URL` | Client-visible base URL baked into JS bundle | `http://localhost:3000` |
+
+### Persistent data
+
+SQLite is stored in a Docker volume mounted at `/app/data`. As long as the volume exists, your data survives container rebuilds:
+
+```bash
+docker stop depot && docker rm depot
+docker build -t depot-manager .                    # rebuild with new code
+docker run -d --name depot ... -v depot_data:/app/data ...  # same volume
+```
+
+### Custom domain / reverse proxy
+
+If deploying behind a reverse proxy (nginx, Caddy, Traefik):
+
+```bash
+docker build --build-arg NEXT_PUBLIC_APP_URL=https://depot.example.com -t depot-manager .
+docker run -d --name depot \
+  -e BETTER_AUTH_URL="https://depot.example.com" \
+  ...
+```
 
 ## Development
 

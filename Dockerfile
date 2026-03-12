@@ -10,9 +10,6 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Compile seed script to CommonJS
-RUN npx tsc --allowJs --module commonjs --target ES2022 --moduleResolution node --esModuleInterop true --resolveJsonModule true --outDir scripts/dist --skipLibCheck true scripts/seed-admin.ts
-
 # NEXT_PUBLIC_APP_URL is baked into the JS bundle at build time
 ARG NEXT_PUBLIC_APP_URL=http://localhost:3000
 ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
@@ -31,6 +28,9 @@ ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
+# Install openssl (required by Prisma)
+RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+
 # Create non-root user
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 
@@ -44,34 +44,18 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 
-# Prisma 7 node_modules (selective copy — only what's needed for prisma migrate deploy)
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/prisma ./node_modules/prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@prisma ./node_modules/@prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/dotenv ./node_modules/dotenv
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/effect ./node_modules/effect
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/fast-check ./node_modules/fast-check
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/pure-rand ./node_modules/pure-rand
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/jiti ./node_modules/jiti
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/c12 ./node_modules/c12
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/pathe ./node_modules/pathe
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/valibot ./node_modules/valibot
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/confbox ./node_modules/confbox
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/ohash ./node_modules/ohash
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/chokidar ./node_modules/chokidar
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/picomatch ./node_modules/picomatch
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/destr ./node_modules/destr
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/defu ./node_modules/defu
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/zeptomatch ./node_modules/zeptomatch
+# Data directory for SQLite (volume mount target)
+RUN mkdir -p /app/data && chown nextjs:nodejs /app/data
 
-# Packages needed by seed-admin.js (uses @noble/hashes and @prisma/adapter-better-sqlite3)
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@noble ./node_modules/@noble
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/better-sqlite3 ./node_modules/better-sqlite3
+# Full node_modules for prisma migrate deploy + seed script
+# Prisma 7 has 50+ transitive deps — selective copy is unmaintainable
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
 
 # Generated Prisma client
 COPY --from=builder --chown=nextjs:nodejs /app/src/generated ./src/generated
 
-# Compiled seed script
-COPY --from=builder --chown=nextjs:nodejs /app/scripts/dist ./scripts/dist
+# Seed script (run via tsx)
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/seed-admin.ts ./scripts/seed-admin.ts
 
 # Entrypoint
 COPY --chown=nextjs:nodejs entrypoint.sh ./entrypoint.sh
