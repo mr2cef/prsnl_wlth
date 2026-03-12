@@ -2,7 +2,7 @@
 set -e
 
 echo "Running migrations..."
-npx prisma migrate deploy
+node node_modules/prisma/build/index.js migrate deploy
 
 echo "Seeding admin..."
 node scripts/dist/seed-admin.js

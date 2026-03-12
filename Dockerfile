@@ -17,6 +17,9 @@ RUN npx tsc --allowJs --module commonjs --target ES2022 --moduleResolution node 
 ARG NEXT_PUBLIC_APP_URL=http://localhost:3000
 ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
 ENV NODE_ENV=production
+# BETTER_AUTH_URL is needed at build time because next build imports auth.ts
+# which calls getTrustedOrigins(). The actual runtime value comes from docker run -e.
+ENV BETTER_AUTH_URL=http://localhost:3000
 
 RUN npm run build
 
@@ -58,6 +61,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/node_modules/chokidar ./node_modu
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/picomatch ./node_modules/picomatch
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/destr ./node_modules/destr
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/defu ./node_modules/defu
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/zeptomatch ./node_modules/zeptomatch
 
 # Packages needed by seed-admin.js (uses @noble/hashes and @prisma/adapter-better-sqlite3)
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@noble ./node_modules/@noble
