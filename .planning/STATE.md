@@ -63,11 +63,11 @@ Key research findings that affect implementation:
 
 ### Pending Todos
 
-None.
+8 pending todos (see `.planning/todos/pending/`)
 
 ### Blockers/Concerns
 
-None.
+8 pending todos (see `.planning/todos/pending/`)
 
 ## Session Continuity
 
