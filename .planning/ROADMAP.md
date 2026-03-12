@@ -82,7 +82,7 @@ See archive: `.planning/milestones/v2.2-ROADMAP.md`
 
 **Milestone Goal:** Make the app deployable with a single `docker compose up` command, with persistent data and clear documentation.
 
-- [ ] **Phase 22: Docker Image & Build Infrastructure** - Multi-stage Dockerfile, entrypoint script, admin seed, build config
+- [x] **Phase 22: Docker Image & Build Infrastructure** - Multi-stage Dockerfile, entrypoint script, admin seed, build config (completed 2026-03-12)
 - [ ] **Phase 23: Compose Deployment, Docs & Bug Fix** - docker-compose.yml, named volume, env documentation, FX graph fix
 
 ## Phase Details
@@ -97,7 +97,7 @@ See archive: `.planning/milestones/v2.2-ROADMAP.md`
   3. On first container start, a default admin user is created and can log in at `admin@depot.local`
   4. Container start fails with a clear error message if migration or seed fails (non-zero exit)
   5. The `.dockerignore` file excludes `node_modules`, `.next`, `dev.db`, and `.env` from the build context
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 
 Plans:
 - [ ] 22-01-PLAN.md — Codebase prep: standalone output, env-driven auth, seed fix, dependency moves, .dockerignore
@@ -128,5 +128,5 @@ Plans:
 | 10–14 | v2.0 | 13/13 | Complete | 2026-02-28 |
 | 15–18.1 | v2.1 | 18/18 | Complete | 2026-03-06 |
 | 19–21 | v2.2 | 7/7 | Complete | 2026-03-12 |
-| 22. Docker Image & Build Infrastructure | 1/2 | In Progress|  | - |
+| 22. Docker Image & Build Infrastructure | 2/2 | Complete   | 2026-03-12 | - |
 | 23. Compose Deployment, Docs & Bug Fix | v2.3 | 0/? | Not started | - |
