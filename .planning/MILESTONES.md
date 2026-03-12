@@ -1,5 +1,30 @@
 # Project Milestones: Depot Manager
 
+## v2.2 Housekeeping & Admin (Shipped: 2026-03-12)
+
+**Delivered:** Admin user management, bug fixes for production issues, and developer documentation — style guide and README rewrite.
+
+**Phases completed:** 19–21 (3 phases, 7 plans)
+
+**Key accomplishments:**
+- Admin user management: extensible admin shell with user list, create/delete dialogs, and password reset with auto-generated temp passwords
+- Forced password change flow: mustChangePassword field in Better Auth session, blocking modal on first login after admin reset
+- Bug fixes: watchlist name display (writePriceCache name propagation), DCF sensitivity table column accumulation (unified useMemo), tabular-nums consistency audit
+- STYLE-GUIDE.md (422 lines): full OKLch color palette, dark mode architecture, radius system, font setup, layout patterns, shadcn component inventory
+- README.md rewrite (125 lines): fresh-clone-to-running guide with env vars, seed-admin, migrate deploy, and 7 common pitfalls
+
+**Stats:**
+- ~46,063 lines of TypeScript
+- 3 phases, 7 plans, ~35 commits
+- 6 days (2026-03-06 → 2026-03-12)
+- 1 UAT gap closure plan (19-04: fixed AlertDialogAction + mustChangePassword session field)
+
+**Git range:** Phase 19 → Phase 21
+
+**What's next:** TBD (run `/gsd:new-milestone`)
+
+---
+
 ## v2.1 Analytics & Polish (Shipped: 2026-03-06)
 
 **Delivered:** Deeper analytical capabilities — total return with dividends, multicurrency FX conversion, stock analysis page with price chart and fundamentals, and performance graph overhaul with cash area and dynamic Y-axis.

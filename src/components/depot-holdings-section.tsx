@@ -114,7 +114,7 @@ export function DepotHoldingsSection({
         <div className="flex justify-end text-sm text-muted-foreground pt-1">
           <span>
             Total:{" "}
-            <span className="font-medium text-foreground">
+            <span className="font-medium text-foreground tabular-nums">
               {totalMarketValue} {depotCurrency}
             </span>
           </span>

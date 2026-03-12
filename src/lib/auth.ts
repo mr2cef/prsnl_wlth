@@ -12,6 +12,15 @@ export const auth = betterAuth({
     enabled: true,
     disableSignUp: true, // AUTH-04: admin creates users only; no public registration
   },
+  user: {
+    additionalFields: {
+      mustChangePassword: {
+        type: "boolean",
+        defaultValue: false,
+        input: false, // server-only field; not settable by user input
+      },
+    },
+  },
   plugins: [
     admin({
       defaultRole: "user",

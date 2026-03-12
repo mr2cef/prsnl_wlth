@@ -50,17 +50,15 @@ Value investors can see what their money is actually worth relative to what they
 - ✓ Multicurrency FX conversion via cached Yahoo FX pairs; unified dashboard totals — v2.1
 - ✓ Stock analysis page per ticker: 1Y price chart, 9-KPI fundamentals, DCF, company profile — v2.1
 - ✓ Dead code cleanup, DB migration docs, stale page deletion, component consolidation — v2.1
+- ✓ Admin page with extensible layout, user list, create/delete, password reset — v2.2
+- ✓ Forced password change flow with blocking modal on first login — v2.2
+- ✓ Watchlist name display fix, DCF sensitivity table stability, tabular-nums audit — v2.2
+- ✓ STYLE-GUIDE.md documenting visual design system (OKLch palette, dark mode, layout patterns) — v2.2
+- ✓ README.md rewritten as fresh-clone-to-running guide — v2.2
 
 ### Active
 
-## Current Milestone: v2.2 Housekeeping & Admin
-
-**Goal:** Close remaining todos, document styling conventions, and add user management admin page.
-
-**Target features:**
-- Resolve pending todos (DB migration docs, watchlist name bug, DCF table bug, number font unification)
-- Document app styling patterns and conventions
-- Admin page: create users, delete users, change passwords, reset passwords
+(No active milestone — run `/gsd:new-milestone` to start next)
 
 ### Out of Scope
 
@@ -82,7 +80,8 @@ Value investors can see what their money is actually worth relative to what they
 - **Shipped v1.1** (2026-02-27): KPIs, watchlist, hybrid caching, DCF calculator, performance graph, dividend calendar, UX polish
 - **Shipped v2.0** (2026-02-28): Navigation cleanup, transaction CRUD, sparklines, DCF sensitivity, portfolio dashboard, CSV import/export, bulk entry
 - **Shipped v2.1** (2026-03-06): Total return with dividends, number formatting, performance graph overhaul, FX conversion, stock analysis page, integration cleanup
-- ~44,800 LOC TypeScript/TSX | Next.js 16, Prisma, SQLite, Better Auth, shadcn/ui, Yahoo Finance v3, Recharts, papaparse
+- **Shipped v2.2** (2026-03-12): Admin user management, bug fixes, STYLE-GUIDE.md, README rewrite
+- ~46,063 LOC TypeScript/TSX | Next.js 16, Prisma, SQLite, Better Auth, shadcn/ui, Yahoo Finance v3, Recharts, papaparse
 - Self-hosted on a small private server; small trusted user group
 - "Depot" is the user's term for portfolio — use throughout
 
@@ -124,6 +123,11 @@ Value investors can see what their money is actually worth relative to what they
 | Stock analysis replaces /dcf route (v2.1) | /stocks/[ticker] extends DCF into full research page | ✓ Good — single destination for research |
 | Dynamic Y-axis on performance graph (v2.1) | Fixed 0 baseline flattened meaningful movements | ✓ Good — data range visible |
 | Cash area as gray stacked area (v2.1) | Shows idle cash over time beneath market value line | ✓ Good — clear visual separation |
+| Admin resets password only, never sets directly (v2.2) | Admin generates temp password; user sets their own | ✓ Good — security separation |
+| mustChangePassword via Better Auth additionalFields (v2.2) | Exposes custom field in session.user type without cast | ✓ Good — type-safe |
+| Button instead of AlertDialogAction for async confirms (v2.2) | Radix auto-closes dialog before async handler completes | ✓ Good — pattern now standard |
+| STYLE-GUIDE.md separate from CONVENTIONS.md (v2.2) | Design tokens vs code patterns — no overlap | ✓ Good — clear boundary |
+| Conditional spread for null-safe Prisma upsert (v2.2) | Prisma treats key with undefined as present | ✓ Good — prevents overwriting stored values |
 
 ---
-*Last updated: 2026-03-06 after v2.2 Housekeeping & Admin milestone started*
+*Last updated: 2026-03-12 after v2.2 Housekeeping & Admin milestone shipped*

@@ -9,22 +9,22 @@ Requirements for Housekeeping & Admin milestone. Each maps to roadmap phases.
 
 ### Admin
 
-- [ ] **ADMIN-01**: Admin page with extensible layout (users section first, room for future sections)
-- [ ] **ADMIN-02**: Admin can view a list of all registered users
-- [ ] **ADMIN-03**: Admin can create a new user (exists — verify/polish)
-- [ ] **ADMIN-04**: Admin can delete a user (with self-deletion guard)
-- [ ] **ADMIN-05**: Admin can reset a user's password (generates temporary password, never sets one directly)
+- [x] **ADMIN-01**: Admin page with extensible layout (users section first, room for future sections)
+- [x] **ADMIN-02**: Admin can view a list of all registered users
+- [x] **ADMIN-03**: Admin can create a new user (exists — verify/polish)
+- [x] **ADMIN-04**: Admin can delete a user (with self-deletion guard)
+- [x] **ADMIN-05**: Admin can reset a user's password (generates temporary password, never sets one directly)
 
 ### Bug Fixes
 
-- [ ] **FIX-01**: Watchlist name column displays correct stock name (API-level fix)
-- [ ] **FIX-02**: DCF sensitivity table doesn't accumulate extra columns on input change
-- [ ] **FIX-03**: `tabular-nums` applied consistently across all financial display components
+- [x] **FIX-01**: Watchlist name column displays correct stock name (API-level fix)
+- [x] **FIX-02**: DCF sensitivity table doesn't accumulate extra columns on input change
+- [x] **FIX-03**: `tabular-nums` applied consistently across all financial display components
 
 ### Documentation
 
-- [ ] **DOC-01**: Style guide in `.planning/STYLE-GUIDE.md` documenting Tailwind/CSS conventions, color palette, component patterns
-- [ ] **DOC-02**: Database migration/setup docs in `.planning/` for fresh clones
+- [x] **DOC-01**: Style guide in `.planning/STYLE-GUIDE.md` documenting Tailwind/CSS conventions, color palette, component patterns
+- [x] **DOC-02**: Database migration/setup docs in `.planning/` for fresh clones
 
 ## Future Requirements
 
@@ -55,16 +55,16 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| ADMIN-01 | Phase 19 | Pending |
-| ADMIN-02 | Phase 19 | Pending |
-| ADMIN-03 | Phase 19 | Pending |
-| ADMIN-04 | Phase 19 | Pending |
-| ADMIN-05 | Phase 19 | Pending |
-| FIX-01 | Phase 20 | Pending |
-| FIX-02 | Phase 20 | Pending |
-| FIX-03 | Phase 20 | Pending |
-| DOC-01 | Phase 21 | Pending |
-| DOC-02 | Phase 21 | Pending |
+| ADMIN-01 | Phase 19 | Complete |
+| ADMIN-02 | Phase 19 | Complete |
+| ADMIN-03 | Phase 19 | Complete |
+| ADMIN-04 | Phase 19 | Complete |
+| ADMIN-05 | Phase 19 | Complete |
+| FIX-01 | Phase 20 | Complete |
+| FIX-02 | Phase 20 | Complete |
+| FIX-03 | Phase 20 | Complete |
+| DOC-01 | Phase 21 | Complete |
+| DOC-02 | Phase 21 | Complete |
 
 **Coverage:**
 - v2.2 requirements: 10 total

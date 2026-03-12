@@ -52,10 +52,10 @@ export function WatchlistClient({ initialRows, initialAllTags, ownedTickers }: W
               currentPrice: String(data.quote!.price),
               currency: data.quote!.currency ?? r.currency,
               peRatio: data.fundamentals?.peRatio != null
-                ? data.fundamentals.peRatio.toFixed(2)
+                ? Number(data.fundamentals.peRatio).toFixed(2)
                 : null,
               dividendYield: data.fundamentals?.dividendYield != null
-                ? data.fundamentals.dividendYield.toFixed(6)
+                ? Number(data.fundamentals.dividendYield).toFixed(6)
                 : null,
             };
           }));

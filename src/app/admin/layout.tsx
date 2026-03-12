@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { AdminShell } from "@/components/admin-shell";
 
 export default async function AdminLayout({
   children,
@@ -17,13 +18,5 @@ export default async function AdminLayout({
     redirect("/dashboard");
   }
 
-  return (
-    <div className="p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground">Admin</h1>
-        <p className="text-muted-foreground text-sm mt-1">User management</p>
-      </div>
-      {children}
-    </div>
-  );
+  return <AdminShell>{children}</AdminShell>;
 }

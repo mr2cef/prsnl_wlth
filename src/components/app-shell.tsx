@@ -5,10 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
-import { LayoutDashboard, Briefcase, LogOut, Menu, Bookmark, CalendarDays, BarChart2 } from "lucide-react";
+import { LayoutDashboard, Briefcase, LogOut, Menu, Bookmark, CalendarDays, BarChart2, Shield, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { ChangePasswordDialog } from "@/components/change-password-dialog";
 
 
 const navItems = [
@@ -19,10 +20,17 @@ const navItems = [
   { href: "/stocks", label: "Stocks", icon: BarChart2 },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  isAdmin,
+}: {
+  children: React.ReactNode;
+  isAdmin?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   async function handleSignOut() {
     await authClient.signOut();
@@ -55,6 +63,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="p-2 border-t border-border">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground mb-1"
+            onClick={() => setChangePasswordOpen(true)}
+          >
+            <KeyRound className="h-4 w-4" />
+            Change Password
+          </Button>
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors mb-1"
+            >
+              <Shield className="h-4 w-4" />
+              Admin
+            </Link>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -114,6 +140,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               variant="ghost"
               size="sm"
               className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground min-h-[44px]"
+              onClick={() => { setMobileMenuOpen(false); setChangePasswordOpen(true); }}
+            >
+              <KeyRound className="h-4 w-4" />
+              Change Password
+            </Button>
+            {isAdmin && (
+              <Link
+                href="/admin"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 px-3 py-3 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors min-h-[44px]"
+              >
+                <Shield className="h-4 w-4" />
+                Admin
+              </Link>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground min-h-[44px]"
               onClick={() => { setMobileMenuOpen(false); handleSignOut(); }}
             >
               <LogOut className="h-4 w-4" />
@@ -123,6 +168,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </SheetContent>
       </Sheet>
 
+      <ChangePasswordDialog
+        open={changePasswordOpen}
+        onOpenChange={setChangePasswordOpen}
+      />
     </div>
   );
 }

@@ -164,6 +164,45 @@
 
 ---
 
+## Milestone: v2.2 — Housekeeping & Admin
+
+**Shipped:** 2026-03-12
+**Phases:** 3 | **Plans:** 7 | **Commits:** ~35
+
+### What Was Built
+- Admin user management: extensible shell with user list, create/delete dialogs, password reset with auto-generated temp passwords
+- Forced password change: mustChangePassword in Better Auth session, blocking modal on first login after admin reset
+- Bug fixes: watchlist name propagation in writePriceCache, DCF sensitivity useMemo unification, tabular-nums audit across all financial components
+- STYLE-GUIDE.md (422 lines): OKLch palette, dark mode architecture, radius system, font setup, layout patterns, shadcn inventory
+- README.md rewrite (125 lines): fresh-clone-to-running guide with env vars, seed-admin, and 7 common pitfalls
+
+### What Worked
+- **UAT gap closure pattern** — Phase 19 Plan 04 caught and fixed two real bugs (AlertDialogAction auto-close, mustChangePassword not in session) before milestone close
+- **Inline quick fix for audit tech debt** — delete dialog AlertDialogAction fix was done inline instead of creating a full gap closure phase, saving overhead for a 1-line change
+- **Parallel documentation execution** — Both Phase 21 plans (STYLE-GUIDE.md and README.md) ran in parallel Wave 1 since they had no dependencies
+
+### What Was Inefficient
+- **SUMMARY frontmatter `requirements_completed` not populated** — 7 of 10 requirements missing from SUMMARY frontmatter; caused "partial" status in 3-source cross-reference even though all were verified
+- **AlertDialogAction pattern repeated** — Same Radix auto-close bug in delete dialog that was already fixed in reset dialog (Plan 04); should have audited all AlertDialogAction usages when fixing the first one
+
+### Patterns Established
+- `Button` instead of `AlertDialogAction` for async confirm actions — Radix auto-closes AlertDialogAction before async handlers complete; now standard pattern
+- Better Auth `additionalFields` with `input: false` — exposes custom user fields in session.user type without form input
+- Conditional spread for null-safe Prisma upsert — `...(value != null && { key: value })` prevents overwriting stored values with undefined
+- STYLE-GUIDE.md vs CONVENTIONS.md boundary — design tokens and visual patterns in STYLE-GUIDE; code patterns and formatters in CONVENTIONS
+
+### Key Lessons
+1. **Audit all instances when fixing a pattern bug** — the AlertDialogAction issue was fixed in one dialog but missed in another; always grep for the pattern
+2. **Populate SUMMARY frontmatter consistently** — missing `requirements_completed` fields cause audit cross-reference noise even when everything is actually satisfied
+3. **Documentation phases are fast** — two documentation plans ran in parallel and completed in ~5 minutes; don't over-plan docs
+
+### Cost Observations
+- Model mix: balanced profile (sonnet executor, sonnet verifier, sonnet integration checker)
+- Sessions: ~4 conversations
+- Smallest milestone yet (3 phases, 7 plans) — focused scope led to clean execution
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -174,11 +213,13 @@
 | v1.1 Analytics | 7 | 17 | 3 | No (single-plan phases) |
 | v2.0 User Experience | 5 | 13 | 1 | No |
 | v2.1 Analytics & Polish | 5 | 18 | 6 | No |
+| v2.2 Housekeeping & Admin | 3 | 7 | 6 | Yes (Phase 21 Wave 1) |
 
 ### Recurring Patterns
 
 - Decimal phases used in every milestone so far — reliable pattern for urgent insertions
 - TDD for pure domain logic (computeHoldings, computeCashBalance) — zero regressions after wiring
-- Milestone audit → gap closure phase pattern is now standard (v1.1 Phase 9, v2.1 Phase 18.1)
+- Milestone audit → gap closure pattern is now standard (v1.1 Phase 9, v2.1 Phase 18.1, v2.2 inline fix)
 - Shared utility pattern: build once in first phase, consume across all subsequent phases (formatKpi in v1.1, format.ts in v2.1)
-- Cleanup phase at end of milestone catches integration issues and tech debt before archival
+- Cleanup/bug fix phase at end of milestone catches integration issues and tech debt before archival
+- AlertDialogAction → Button for async confirms — established as standard pattern in v2.2

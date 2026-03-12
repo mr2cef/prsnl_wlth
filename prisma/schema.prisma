@@ -16,11 +16,12 @@ model User {
   emailVerified Boolean
   image         String?
   role          String?   @default("user")
-  banned        Boolean?  @default(false)
-  banReason     String?
-  banExpires    DateTime?
-  createdAt     DateTime
-  updatedAt     DateTime
+  banned              Boolean?  @default(false)
+  banReason           String?
+  banExpires          DateTime?
+  mustChangePassword  Boolean   @default(false)
+  createdAt           DateTime
+  updatedAt           DateTime
 
   // Application relations
   depots           Depot[]

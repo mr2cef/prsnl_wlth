@@ -68,7 +68,7 @@ export function StockFundamentalsCard(props: StockFundamentalsCardProps) {
           {KPI_ITEMS.map(({ label, key }) => (
             <div key={key}>
               <p className="text-xs text-muted-foreground">{label}</p>
-              <p className="text-sm font-medium font-[tabular-nums]">
+              <p className="text-sm font-medium tabular-nums">
                 {formatKpiValue(key, props)}
               </p>
             </div>

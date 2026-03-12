@@ -219,7 +219,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading,
               <TableCell className="font-medium text-muted-foreground italic">CASH</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
-              <TableCell className={parseFloat(cashBalance) < 0 ? 'text-red-500' : ''}>
+              <TableCell className={`tabular-nums ${parseFloat(cashBalance) < 0 ? 'text-red-500' : ''}`}>
                 {formatCurrency(parseFloat(cashBalance), depotCurrency)}
               </TableCell>
               <TableCell className="hidden sm:table-cell text-muted-foreground">—</TableCell>

@@ -60,11 +60,17 @@ export async function writePriceCache(
   ticker: string,
   quote: StockQuote
 ): Promise<void> {
-  // Upsert parent Stock row to satisfy FK constraint
+  // Upsert parent Stock row to satisfy FK constraint.
+  // Write name/currency when available — omit the key entirely when null so Prisma
+  // does not overwrite a previously stored non-null value.
+  const stockFields = {
+    ...(quote.name != null ? { name: quote.name } : {}),
+    ...(quote.currency != null ? { currency: quote.currency } : {}),
+  };
   await prisma.stock.upsert({
     where: { ticker },
-    create: { ticker },
-    update: {},
+    create: { ticker, ...stockFields },
+    update: stockFields,
   });
 
   const today = new Date();

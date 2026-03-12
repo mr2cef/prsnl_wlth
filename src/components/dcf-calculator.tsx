@@ -207,14 +207,17 @@ export function DcfCalculator({
   const fcfUnavailable = apiDefaults.fcf == null && inputs.baseFcf == null;
   const sharesUnavailable = apiDefaults.sharesOutstanding == null;
 
-  // Sensitivity table: 5x5 grid of DCF results across discount rate × terminal growth rate
-  const sensitivityMatrix = useMemo(() => {
-    if (inputs.baseFcf == null || inputs.sharesOutstanding == null) return null;
+  // Sensitivity table: 5×5 grid of DCF results across discount rate × terminal growth rate.
+  // Axes and matrix are unified in a single useMemo to guarantee they are always in sync.
+  const sensitivityData = useMemo(() => {
+    if (inputs.baseFcf == null || inputs.sharesOutstanding == null) {
+      return { matrix: null, discountRates: [] as number[], growthRates: [] as number[] };
+    }
 
     const discountRates = generateAxis(inputs.discountRate, SENSITIVITY_STEPS, SENSITIVITY_STEP_SIZE);
     const growthRates = generateAxis(inputs.terminalGrowthRate, SENSITIVITY_STEPS, SENSITIVITY_STEP_SIZE);
 
-    return growthRates.map((g) =>
+    const matrix = growthRates.map((g) =>
       discountRates.map((d) => {
         const result = computeDcf({
           baseFcf: inputs.baseFcf!,
@@ -243,6 +246,8 @@ export function DcfCalculator({
         };
       })
     );
+
+    return { matrix, discountRates, growthRates };
   }, [
     inputs.baseFcf,
     inputs.sharesOutstanding,
@@ -255,8 +260,9 @@ export function DcfCalculator({
     currentPrice,
   ]);
 
-  const sensitivityDiscountRates = generateAxis(inputs.discountRate, SENSITIVITY_STEPS, SENSITIVITY_STEP_SIZE);
-  const sensitivityGrowthRates = generateAxis(inputs.terminalGrowthRate, SENSITIVITY_STEPS, SENSITIVITY_STEP_SIZE);
+  const sensitivityMatrix = sensitivityData.matrix;
+  const sensitivityDiscountRates = sensitivityData.discountRates;
+  const sensitivityGrowthRates = sensitivityData.growthRates;
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
@@ -506,8 +512,8 @@ export function DcfCalculator({
                       <th className="border p-1.5 text-left text-muted-foreground font-normal bg-muted/30">
                         g \ r
                       </th>
-                      {sensitivityDiscountRates.map((d) => (
-                        <th key={d} className="border p-1.5 text-center text-muted-foreground font-normal bg-muted/30 tabular-nums">
+                      {sensitivityDiscountRates.map((d, i) => (
+                        <th key={i} className="border p-1.5 text-center text-muted-foreground font-normal bg-muted/30 tabular-nums">
                           {(d * 100).toFixed(0)}%
                         </th>
                       ))}
@@ -515,7 +521,7 @@ export function DcfCalculator({
                   </thead>
                   <tbody>
                     {sensitivityGrowthRates.map((g, gi) => (
-                      <tr key={g}>
+                      <tr key={gi}>
                         <td className="border p-1.5 text-center text-muted-foreground bg-muted/30 tabular-nums">
                           {(g * 100).toFixed(0)}%
                         </td>

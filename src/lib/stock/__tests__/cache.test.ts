@@ -160,7 +160,7 @@ describe('writePriceCache', () => {
     marketState: 'REGULAR',
   };
 
-  it('upserts Stock row first to satisfy FK constraint', async () => {
+  it('upserts Stock row with name and currency from quote', async () => {
     mockPrisma.stock.upsert.mockResolvedValue({ ticker: 'AAPL' });
     mockPrisma.priceCache.upsert.mockResolvedValue({});
 
@@ -169,10 +169,22 @@ describe('writePriceCache', () => {
     expect(mockPrisma.stock.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { ticker: 'AAPL' },
-        create: { ticker: 'AAPL' },
-        update: {},
+        create: expect.objectContaining({ ticker: 'AAPL', name: 'Apple Inc.', currency: 'USD' }),
+        update: expect.objectContaining({ name: 'Apple Inc.', currency: 'USD' }),
       })
     );
+  });
+
+  it('does not overwrite existing name when quote.name is null', async () => {
+    const quoteNoName: StockQuote = { ...quote, name: null };
+    mockPrisma.stock.upsert.mockResolvedValue({ ticker: 'AAPL' });
+    mockPrisma.priceCache.upsert.mockResolvedValue({});
+
+    await writePriceCache('AAPL', quoteNoName);
+
+    const call = mockPrisma.stock.upsert.mock.calls[0][0];
+    expect(call.create).not.toHaveProperty('name');
+    expect(call.update).not.toHaveProperty('name');
   });
 
   it('maps quote.price to close field', async () => {
@@ -267,8 +279,8 @@ describe('writeFundamentalsCache', () => {
     expect(mockPrisma.stock.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { ticker: 'AAPL' },
-        create: { ticker: 'AAPL' },
-        update: {},
+        create: expect.objectContaining({ ticker: 'AAPL' }),
+        update: expect.objectContaining({}),
       })
     );
   });
