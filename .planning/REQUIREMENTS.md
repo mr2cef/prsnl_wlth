@@ -11,7 +11,7 @@ Requirements for milestone v2.3 Deploy & Containerize. Each maps to roadmap phas
 
 - [ ] **DOCK-01**: App builds as a multi-stage Docker image with `output: "standalone"` (~150-200 MB)
 - [ ] **DOCK-02**: `docker-compose.yml` starts the app with a single `docker compose up` command
-- [ ] **DOCK-03**: `.dockerignore` excludes node_modules, .next, dev.db, .env from build context
+- [x] **DOCK-03**: `.dockerignore` excludes node_modules, .next, dev.db, .env from build context
 - [ ] **DOCK-04**: SQLite database persists across container restarts via named Docker volume
 
 ### Deployment Automation
@@ -19,7 +19,7 @@ Requirements for milestone v2.3 Deploy & Containerize. Each maps to roadmap phas
 - [ ] **DEPL-01**: Entrypoint script runs `prisma migrate deploy` on every container start (idempotent)
 - [ ] **DEPL-02**: Entrypoint script runs admin seed on first start (creates default admin user)
 - [ ] **DEPL-03**: Entrypoint script exits with clear error if migration or seed fails
-- [ ] **DEPL-04**: `BETTER_AUTH_URL` reads from environment (not hardcoded) for non-localhost deployments
+- [x] **DEPL-04**: `BETTER_AUTH_URL` reads from environment (not hardcoded) for non-localhost deployments
 
 ### Documentation
 
@@ -56,12 +56,12 @@ Requirements for milestone v2.3 Deploy & Containerize. Each maps to roadmap phas
 |-------------|-------|--------|
 | DOCK-01 | Phase 22 | Pending |
 | DOCK-02 | Phase 23 | Pending |
-| DOCK-03 | Phase 22 | Pending |
+| DOCK-03 | Phase 22 | Complete |
 | DOCK-04 | Phase 23 | Pending |
 | DEPL-01 | Phase 22 | Pending |
 | DEPL-02 | Phase 22 | Pending |
 | DEPL-03 | Phase 22 | Pending |
-| DEPL-04 | Phase 22 | Pending |
+| DEPL-04 | Phase 22 | Complete |
 | DOCS-01 | Phase 23 | Pending |
 | DOCS-02 | Phase 23 | Pending |
 | DOCS-03 | Phase 23 | Pending |

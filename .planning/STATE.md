@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v2.3
 milestone_name: Deploy & Containerize
 status: planning
-stopped_at: Phase 22 context gathered
-last_updated: "2026-03-12T20:52:19.295Z"
+stopped_at: Completed 22-01-PLAN.md
+last_updated: "2026-03-12T21:13:06.336Z"
 last_activity: 2026-03-12 — Roadmap created for v2.3
 progress:
   total_phases: 2
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 2
+  completed_plans: 1
   percent: 0
 ---
 
@@ -44,6 +44,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | — | — | — | — |
+| Phase 22 P01 | 2 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -57,6 +58,8 @@ Key research findings that affect implementation:
 - Existing `scripts/seed-admin.ts` can be called from entrypoint directly (already idempotent, uses `auth.api.createUser()`)
 - `BETTER_AUTH_URL` is currently hardcoded in `src/lib/auth.ts` — must be changed to read from `process.env.BETTER_AUTH_URL`
 - Three explicit COPY commands needed in runner stage: `.next/standalone`, `.next/static`, and `public/`
+- [Phase 22]: getTrustedOrigins() throws at module load if BETTER_AUTH_URL missing in production — fail-fast prevents silent misconfiguration
+- [Phase 22]: prisma and dotenv moved to dependencies so prisma migrate deploy works in runner stage without devDependencies
 
 ### Pending Todos
 
@@ -68,6 +71,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-12T20:52:19.292Z
-Stopped at: Phase 22 context gathered
-Resume file: .planning/phases/22-docker-image-build-infrastructure/22-CONTEXT.md
+Last session: 2026-03-12T21:13:06.332Z
+Stopped at: Completed 22-01-PLAN.md
+Resume file: None
