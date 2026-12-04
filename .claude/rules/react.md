@@ -23,7 +23,7 @@ Wie die App aussieht, zeigt `docs/design/reference.html`. Tokens und Bausteine: 
 - Jede Finanzzahl (Betrag, Prozent, Kennzahl, Stückzahl) bekommt die Klasse `tabular-nums`. `font-[tabular-nums]` wirkt nicht.
 - Formatieren nur mit `formatCurrency()`, `formatNumber()`, `formatPercent()` aus `src/lib/format.ts` sowie `formatKpi()` und `formatYield()` aus `src/lib/format-kpi.ts`.
 - Fehlende Werte als „N/A“, nie als 0 oder leer.
-- Gewinn `text-gain`, Verlust `text-loss`, neutral/unbekannt `text-muted-foreground`. Grün und Rot nur für P&L, immer mit Vorzeichen.
+- Gewinn `text-gain`, Verlust `text-loss`, neutral/unbekannt `text-muted-foreground`. Grün und Rot nur für P&L (immer mit Vorzeichen) und für Erfolgs-/Fehlermeldungen (`FormSuccess`, `FormError`, `destructive`). Transaktionstypen, Rollen und Status-Tags bleiben neutral.
 
 ## Farben
 

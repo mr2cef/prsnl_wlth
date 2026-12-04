@@ -24,17 +24,20 @@ export function Money({
   colored,
   compact,
   signed = colored,
+  precise,
   className,
 }: ValueProps & {
   /** Null when unknown: the plain number without a symbol. */
   currency: string | null;
   compact?: boolean;
   signed?: boolean;
+  /** Up to 8 decimals as stored, for prices of single transactions. */
+  precise?: boolean;
 }) {
   const n = toNumber(value);
   return (
     <span className={cn("tabular-nums", colored && gainLossClass(n), className)}>
-      {formatAmount(n, currency, { compact, signed })}
+      {formatAmount(n, currency, { compact, signed, precise })}
     </span>
   );
 }

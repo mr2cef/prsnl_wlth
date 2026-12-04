@@ -3,17 +3,15 @@ import { cn } from "@/lib/utils";
 
 const TONES = {
   neutral: "border-border-strong text-muted-foreground",
-  gain: "border-gain/40 text-gain",
-  loss: "border-loss/40 text-loss",
   warn: "border-warn/40 text-warn",
-  brand: "border-brand/50 text-brand",
+  error: "border-destructive/40 text-destructive",
 };
 
-export type TagTone = keyof typeof TONES;
+type TagTone = keyof typeof TONES;
 
 /**
- * Small outlined label (transaction type, visibility, status). Color only where the
- * tone itself carries meaning; everything else stays neutral.
+ * Small outlined label (transaction type, visibility, status). Neutral by default;
+ * color only for a problem with the data (warn, error), never for gain or loss.
  */
 export function Tag({
   tone = "neutral",

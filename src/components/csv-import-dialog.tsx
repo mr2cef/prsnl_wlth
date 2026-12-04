@@ -218,7 +218,7 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
                       <TableCell>
                         {row.errors.length > 0 ? (
                           <div>
-                            <Tag tone="loss">Invalid</Tag>
+                            <Tag tone="error">Invalid</Tag>
                             <p className="mt-0.5 text-xs text-destructive">
                               {row.errors.join("; ")}
                             </p>

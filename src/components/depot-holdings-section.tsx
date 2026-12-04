@@ -87,7 +87,7 @@ export function DepotHoldingsSection({
         hasForeignCurrencies={hasForeignCurrencies}
         totalMarketValue={totalMarketValue}
       />
-      {!hasPriceData && holdings.length > 0 && (
+      {!hasPriceData && holdings.length > 0 && totalMarketValue !== null && (
         <p className="text-xs text-muted-foreground">
           Stock prices are unavailable; the total contains cash only.
         </p>

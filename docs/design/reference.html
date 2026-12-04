@@ -637,18 +637,6 @@
         border: 1px solid var(--border-strong);
         color: var(--fg-muted);
       }
-      .badge.buy {
-        color: var(--gain);
-        border-color: color-mix(in oklch, var(--gain) 35%, transparent);
-      }
-      .badge.sell {
-        color: var(--loss);
-        border-color: color-mix(in oklch, var(--loss) 35%, transparent);
-      }
-      .badge.div {
-        color: var(--accent);
-        border-color: color-mix(in oklch, var(--accent) 40%, transparent);
-      }
       .dot {
         width: 6px;
         height: 6px;
@@ -1344,7 +1332,7 @@
             <tbody>
               <tr>
                 <td class="num muted">02 Dec 2026</td>
-                <td><span class="badge buy">BUY</span></td>
+                <td><span class="badge">BUY</span></td>
                 <td class="mono">ATS.VI</td>
                 <td class="right num">100</td>
                 <td class="right num">24.10 €</td>
@@ -1356,7 +1344,7 @@
               </tr>
               <tr>
                 <td class="num muted">15 Nov 2026</td>
-                <td><span class="badge div">DIVIDEND</span></td>
+                <td><span class="badge">DIVIDEND</span></td>
                 <td class="mono">BAS.DE</td>
                 <td class="right faint">—</td>
                 <td class="right num">204.00 €</td>
@@ -1368,7 +1356,7 @@
               </tr>
               <tr>
                 <td class="num muted">03 Oct 2026</td>
-                <td><span class="badge sell">SELL</span></td>
+                <td><span class="badge">SELL</span></td>
                 <td class="mono">AAPL</td>
                 <td class="right num">5</td>
                 <td class="right num">226.50 $</td>
@@ -1659,12 +1647,12 @@
           <code>Tag · DepotVisibility</code>
         </div>
         <p class="lead">
-          Outlined, 20 px, small caps-ish weight. Color only where the type itself means money in or
-          out of a position.
+          Outlined, 20 px, small caps-ish weight. Neutral: transaction types, roles and visibility
+          are labels, not gain or loss. Color only for a problem with the data (duplicate, invalid).
         </p>
         <div class="row">
-          <span class="badge buy">BUY</span><span class="badge sell">SELL</span
-          ><span class="badge div">DIVIDEND</span><span class="badge">CASH IN</span
+          <span class="badge">BUY</span><span class="badge">SELL</span
+          ><span class="badge">DIVIDEND</span><span class="badge">CASH IN</span
           ><span class="badge">CASH OUT</span>
           <span style="width: 16px"></span>
           <span class="badge">Private</span><span class="badge">Public</span

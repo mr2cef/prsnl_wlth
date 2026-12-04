@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { AddTransactionDialog } from "@/components/add-transaction-dialog";
 import { EmptyState } from "@/components/empty-state";
-import { Tag, type TagTone } from "@/components/tag";
+import { Tag } from "@/components/tag";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -94,11 +94,8 @@ const NUM = "text-right tabular-nums";
 /** A field that does not apply to this type; "N/A" is for values that should exist. */
 const NOT_APPLICABLE = "\u2014";
 
-/** Color only where the type moves money into or out of a position. */
-const TYPE_TONE: Record<string, TagTone> = { BUY: "gain", SELL: "loss", DIVIDEND: "brand" };
-
 function TypeBadge({ type }: { type: string }) {
-  return <Tag tone={TYPE_TONE[type]}>{type.replace("_", " ")}</Tag>;
+  return <Tag>{type.replace("_", " ")}</Tag>;
 }
 
 function truncate(text: string, maxLength: number): string {
@@ -169,10 +166,10 @@ export function TransactionHistory({
                     {row.quantity ? formatQuantity(row.quantity) : NOT_APPLICABLE}
                   </TableCell>
                   <TableCell className={NUM}>
-                    <Money value={row.price} currency={row.currency} />
+                    <Money value={row.price} currency={row.currency} precise />
                   </TableCell>
                   <TableCell className={NUM}>
-                    <Money value={row.fees} currency={row.currency} />
+                    <Money value={row.fees} currency={row.currency} precise />
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     {row.notes ? truncate(row.notes, 50) : NOT_APPLICABLE}

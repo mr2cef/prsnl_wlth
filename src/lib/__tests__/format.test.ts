@@ -77,6 +77,11 @@ describe("formatCurrency", () => {
     expect(formatCurrency(1500000, "EUR", { compact: true })).toBe(`1.5M${NBSP}€`);
   });
 
+  it("keeps the stored precision when precise", () => {
+    expect(formatCurrency(0.0042, "USD", { precise: true })).toBe(`0.0042${NBSP}$`);
+    expect(formatCurrency(12.5, "EUR", { precise: true })).toBe(`12.50${NBSP}€`);
+  });
+
   it("adds a plus sign to gains when signed", () => {
     expect(formatCurrency(12.5, "EUR", { signed: true })).toBe(`+12.50${NBSP}€`);
     expect(formatCurrency(-12.5, "EUR", { signed: true })).toBe(`-12.50${NBSP}€`);
@@ -164,7 +169,9 @@ describe("priceChange", () => {
 describe("formatQuantity", () => {
   it("strips trailing zeros", () => expect(formatQuantity("12.500000")).toBe("12.5"));
   it("drops a bare decimal point", () => expect(formatQuantity("10.000")).toBe("10"));
-  it("keeps integers", () => expect(formatQuantity("100")).toBe("100"));
+  it("adds thousands separators", () => expect(formatQuantity(12500)).toBe("12,500"));
+  it("hides float noise", () => expect(formatQuantity(0.1 + 0.2)).toBe("0.3"));
+  it("never uses exponent notation", () => expect(formatQuantity(1e-7)).toBe("0.0000001"));
 });
 
 describe("values that round to zero", () => {
@@ -180,6 +187,11 @@ describe("values that round to zero", () => {
 });
 
 describe("formatCompact for large figures", () => {
+  it("moves up a unit when rounding reaches 1000", () => {
+    expect(formatCompact(999_960_000)).toBe("1.0B");
+    expect(formatCompact(999_960)).toBe("1.0M");
+    expect(formatCompact(999_940_000)).toBe("999.9M");
+  });
   it("uses B and T", () => {
     expect(formatCompact(478_834_000_000)).toBe("478.8B");
     expect(formatCompact(5_040_487_500_000)).toBe("5.0T");
@@ -190,5 +202,8 @@ describe("formatDate", () => {
   it("formats Date and ISO string alike", () => {
     expect(formatDate(new Date(2026, 11, 4))).toBe("04 Dec 2026");
     expect(formatDate("2026-03-01T12:00:00Z")).toBe("01 Mar 2026");
+  });
+  it("reads a date-only string as local date, not UTC", () => {
+    expect(formatDate("2026-03-01")).toBe("01 Mar 2026");
   });
 });

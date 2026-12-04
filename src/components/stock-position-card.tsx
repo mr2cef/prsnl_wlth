@@ -32,9 +32,7 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
             <p className="mb-1 text-xs text-muted-foreground">Quantity</p>
-            <p className="text-sm font-medium tabular-nums">
-              {formatQuantity(String(pos.quantity))}
-            </p>
+            <p className="text-sm font-medium tabular-nums">{formatQuantity(pos.quantity)}</p>
           </div>
           <div>
             <p className="mb-1 text-xs text-muted-foreground">Avg cost</p>
@@ -72,7 +70,7 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
       <p className="mb-3 text-sm text-muted-foreground">
         Total quantity:{" "}
         <span className="font-medium text-foreground tabular-nums">
-          {formatQuantity(String(totalQuantity))}
+          {formatQuantity(totalQuantity)}
         </span>{" "}
         shares across {positions.length} depots
       </p>
@@ -85,7 +83,7 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div>
                 <p className="mb-0.5 text-xs text-muted-foreground">Qty</p>
-                <p className="text-sm tabular-nums">{formatQuantity(String(pos.quantity))}</p>
+                <p className="text-sm tabular-nums">{formatQuantity(pos.quantity)}</p>
               </div>
               <div>
                 <p className="mb-0.5 text-xs text-muted-foreground">Avg cost</p>

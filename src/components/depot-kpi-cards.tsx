@@ -32,7 +32,7 @@ export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
     (new Date(last.date).getTime() - new Date(first.date).getTime()) / (1000 * 60 * 60 * 24);
   const years = daysBetween / 365.25;
   const cagr =
-    years >= 1 && totalInvested > 0
+    daysBetween >= 365 && totalInvested > 0
       ? (Math.pow(totalValue / totalInvested, 1 / years) - 1) * 100
       : null;
 

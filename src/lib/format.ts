@@ -7,7 +7,7 @@
  * - Missing or non-finite values read "N/A".
  */
 
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 
 const COMPACT_THRESHOLD = 10_000;
 const MILLION = 1_000_000;
@@ -36,12 +36,16 @@ function isMissing(value: number | null | undefined): value is null | undefined 
   return value == null || !isFinite(value);
 }
 
-/** 1,234.56; "N/A" when missing. */
-export function formatNumber(value: number | null | undefined, decimals = 2): string {
+/** 1,234.56; "N/A" when missing. Up to `maxDecimals` digits where the value has them. */
+export function formatNumber(
+  value: number | null | undefined,
+  decimals = 2,
+  maxDecimals = decimals,
+): string {
   if (isMissing(value)) return "N/A";
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
+    maximumFractionDigits: maxDecimals,
     // -0.001 reads "0.00", not "-0.00"
     signDisplay: "negative",
   }).format(value);
@@ -57,9 +61,12 @@ const COMPACT_UNITS = [
 /** Like formatNumber below 10,000; above it 12.5k, 1.2M, 478.8B or 5.0T. */
 export function formatCompact(value: number | null | undefined, decimals = 2): string {
   if (isMissing(value)) return "N/A";
-  const unit = COMPACT_UNITS.find((u) => Math.abs(value) >= u.min);
-  if (!unit) return formatNumber(value, decimals);
-  return (value / (unit.divisor ?? unit.min)).toFixed(1) + unit.suffix;
+  let i = COMPACT_UNITS.findIndex((u) => Math.abs(value) >= u.min);
+  if (i < 0) return formatNumber(value, decimals);
+  const scaled = (u: (typeof COMPACT_UNITS)[number]) => (value / (u.divisor ?? u.min)).toFixed(1);
+  // 999,960,000 rounds to "1000.0M"; show "1.0B" instead
+  if (i > 0 && Math.abs(Number(scaled(COMPACT_UNITS[i]))) >= 1000) i -= 1;
+  return scaled(COMPACT_UNITS[i]) + COMPACT_UNITS[i].suffix;
 }
 
 /** "+" before a formatted gain; nothing when it rounds to zero. */
@@ -70,6 +77,8 @@ function withSign(formatted: string, value: number, signed: boolean): string {
 interface CurrencyOptions {
   /** 12.5k € instead of 12,487.30 €. */
   compact?: boolean;
+  /** Keep up to 8 decimals instead of rounding to 2: prices as entered, e.g. 0.0042. */
+  precise?: boolean;
   /** "+" before gains, for P&L. */
   signed?: boolean;
 }
@@ -78,11 +87,15 @@ interface CurrencyOptions {
 export function formatCurrency(
   value: number | null | undefined,
   currency: string,
-  { compact = false, signed = false }: CurrencyOptions = {},
+  options: CurrencyOptions = {},
 ): string {
   if (isMissing(value)) return "N/A";
-  const num = compact ? formatCompact(value) : formatNumber(value);
-  return `${withSign(num, value, signed)}\u00a0${getCurrencySymbol(currency)}`;
+  return `${formatPlain(value, options)}\u00a0${getCurrencySymbol(currency)}`;
+}
+
+function formatPlain(value: number, { compact, precise, signed = false }: CurrencyOptions): string {
+  const num = compact ? formatCompact(value) : formatNumber(value, 2, precise ? 8 : 2);
+  return withSign(num, value, signed);
 }
 
 /** A percentage (already ×100) with sign: +12.35%, -5.10%, 0.00%; "N/A" when missing. */
@@ -95,12 +108,17 @@ export function formatPercent(value: number | null | undefined, decimals = 2): s
 
 /** One date format everywhere: "04 Dec 2026". Accepts Date or ISO string. */
 export function formatDate(date: Date | string): string {
-  return format(typeof date === "string" ? new Date(date) : date, "dd MMM yyyy");
+  // parseISO reads "2026-03-01" as local midnight; new Date() would read UTC and show
+  // the previous day west of Greenwich.
+  return format(typeof date === "string" ? parseISO(date) : date, "dd MMM yyyy");
 }
 
-/** A Decimal string as quantity without trailing zeros: "12.500000" → "12.5". */
-export function formatQuantity(value: string): string {
-  return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
+/**
+ * A quantity without trailing zeros and float noise: "12.500000" → "12.5",
+ * 0.1 + 0.2 → "0.3", 12500 → "12,500". Up to 8 decimals (fractional shares, crypto).
+ */
+export function formatQuantity(value: string | number): string {
+  return formatNumber(Number(value), 0, 8);
 }
 
 /** Text color for a gain, loss or unknown/zero value (muted). */
@@ -117,8 +135,7 @@ export function formatAmount(
 ): string {
   if (currency) return formatCurrency(value, currency, options);
   if (isMissing(value)) return "N/A";
-  const num = options.compact ? formatCompact(value) : formatNumber(value);
-  return withSign(num, value, options.signed ?? false);
+  return formatPlain(value, options);
 }
 
 /** Change between two prices, e.g. "+1.20$ (+0.85%)"; null without a usable start price. */

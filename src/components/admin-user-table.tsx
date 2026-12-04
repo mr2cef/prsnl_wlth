@@ -81,7 +81,7 @@ export function AdminUserTable({ users, currentUserId }: AdminUserTableProps) {
               </TableCell>
               <TableCell className="text-muted-foreground">{user.email}</TableCell>
               <TableCell>
-                <Tag tone={user.role === "admin" ? "brand" : "neutral"}>{user.role ?? "user"}</Tag>
+                <Tag>{user.role ?? "user"}</Tag>
               </TableCell>
               <TableCell className="text-muted-foreground">{formatDate(user.createdAt)}</TableCell>
               <TableCell className="text-muted-foreground">{user.depotCount}</TableCell>

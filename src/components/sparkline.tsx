@@ -16,7 +16,7 @@ export function Sparkline({
   height?: number;
   colored?: boolean;
 }) {
-  if (values.length < 2) return null;
+  if (values.length < 2) return <span className="text-xs text-muted-foreground">N/A</span>;
 
   const rising = values[values.length - 1] >= values[0];
   const stroke = !colored ? "var(--muted-foreground)" : rising ? "var(--gain)" : "var(--loss)";

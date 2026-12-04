@@ -32,7 +32,7 @@ export function DcfResultColumn({
 }) {
   const { margin } = valuation;
   const color = gainLossClass(margin?.marginDollar);
-  const direction = (margin?.marginDollar ?? 0) >= 0 ? "upside" : "downside";
+  const upside = (margin?.marginDollar ?? 0) >= 0;
 
   return (
     <div className="space-y-3 text-sm">
@@ -50,8 +50,8 @@ export function DcfResultColumn({
           <Metric label="Margin of safety" className={color}>
             <Money value={margin.marginDollar} currency={currency} />
           </Metric>
-          <Metric label={direction} className={cn("font-semibold", color)}>
-            {formatNumber(Math.abs(margin.marginPct), 1)}% {direction}
+          <Metric label={upside ? "Upside" : "Downside"} className={cn("font-semibold", color)}>
+            {formatNumber(Math.abs(margin.marginPct), 1)}% {upside ? "upside" : "downside"}
           </Metric>
         </>
       )}
