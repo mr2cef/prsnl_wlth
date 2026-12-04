@@ -17,6 +17,14 @@ Regeln mit einem Issue-Verweis beschreiben den **Zielzustand** von v0.2.0. Neuer
 - **ESLint** prüft unter anderem Import-Reihenfolge, `import type`, `eqeqeq`, `no-console` und `no-explicit-any`. Ausnahmen per `eslint-disable` nur mit Begründung im selben Kommentar.
 - Reine Formatierungs-Commits kommen in `.git-blame-ignore-revs`.
 
+## Kein doppelter Code
+
+1. Vor neuem Code in `src/lib/` und `src/components/` nach einer passenden Funktion, einem Wrapper oder einer Komponente suchen. Gibt es etwas Ähnliches, wird es erweitert und nicht daneben neu geschrieben.
+2. Taucht ein Muster zum zweiten Mal auf, werden beide Stellen zu einem gemeinsamen Helper, Wrapper, Schema oder einer Komponente zusammengeführt.
+3. Abstrahiert wird nur, was dasselbe bedeutet. Was nur zufällig ähnlich aussieht, bleibt getrennt. Eine Abstraktion muss den Code einfacher machen, nicht nur kürzer.
+
+Die Liste der vorhandenen Bausteine steht in `CLAUDE.md` unter „Konventionen“. Wer einen neuen gemeinsamen Baustein anlegt, trägt ihn dort ein.
+
 ## Schichten: Wo gehört welcher Code hin?
 
 ```
@@ -33,7 +41,7 @@ src/
 1. **Seiten und Routen enthalten keine Geschäftslogik.** Sie holen Session und Daten über `lib/`-Funktionen, rufen eine Berechnung auf und rendern bzw. antworten. Was über das Zusammenstecken hinausgeht, gehört nach `lib/`.
 2. **Berechnungen sind reine Funktionen ohne I/O** (keine Prisma- oder Netzwerkaufrufe) und haben Unit-Tests. Beispiele: `holdings.ts`, `dcf.ts`, `fx.ts`.
 3. **Datenzugriff** (Prisma) liegt in `lib/`-Funktionen und nicht verstreut in Komponenten.
-4. Was mindestens zweimal gebraucht wird, wird eine gemeinsame Funktion oder Komponente. Kopieren mit Anpassen ist kein Muster.
+4. Gemeinsam genutzter Code liegt in `lib/` bzw. `components/`, siehe Grundprinzip oben.
 
 ## API-Routen ([#17](https://github.com/mr2cef/prsnl_wlth/issues/17))
 
@@ -44,7 +52,9 @@ src/
 
 ## Zugriffsrechte ([#8](https://github.com/mr2cef/prsnl_wlth/issues/8))
 
-- Ob ein User ein Depot lesen oder schreiben darf, prüft **ausschließlich** der zentrale Helper (`getDepotForUser(id, userId, "read" | "write")`). Keine eigenen `OR: [{ ownerId }, { isPublic }, { shares }]`-Abfragen.
+- Ob ein User ein Depot lesen, schreiben oder verwalten darf, prüft **ausschließlich** `src/lib/depot-access.ts`: `findDepotForUser(id, userId, "read" | "write" | "owner")` für ein Depot, `depotAccessWhere(userId, level)` für Listen und verschachtelte Filter. Keine eigenen `OR: [{ ownerId }, { isPublic }, { shares }]`-Abfragen.
+- Ausnahme: Der einfache Filter „nur meine eigenen Depots“ (`ownerId: user.id`) darf direkt stehen.
+- Kein Zugriff ergibt immer 404, nie 403, damit die Existenz privater Depots nicht verraten wird.
 
 ## Client-Datenzugriff ([#18](https://github.com/mr2cef/prsnl_wlth/issues/18))
 

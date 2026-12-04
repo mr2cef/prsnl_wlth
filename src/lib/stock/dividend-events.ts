@@ -1,9 +1,7 @@
-import YahooFinance from "yahoo-finance2";
-
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
-const yf = new YahooFinance();
+import { yahoo as yf } from "./yahoo-client";
 
 /**
  * Fetches calendarEvents + summaryDetail for a ticker and upserts

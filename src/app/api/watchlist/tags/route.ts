@@ -1,8 +1,10 @@
-import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { auth } from "@/lib/auth";
+import { conflict, isUniqueViolation } from "@/lib/api/errors";
+import { apiRoute } from "@/lib/api/handler";
 import { prisma } from "@/lib/prisma";
+
+const TAG_SELECT = { id: true, name: true, color: true } as const;
 
 const CreateTagSchema = z.object({
   name: z
@@ -10,75 +12,20 @@ const CreateTagSchema = z.object({
     .min(1)
     .max(50)
     .transform((s) => s.trim()),
-  color: z.string().optional().nullable(),
+  color: z.string().nullish(),
 });
 
-export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
+export const GET = apiRoute({}, async ({ user }) =>
+  prisma.tag.findMany({ where: { userId: user.id }, orderBy: { name: "asc" }, select: TAG_SELECT }),
+);
 
-  const tags = await prisma.tag.findMany({
-    where: { userId: session.user.id },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, color: true },
-  });
-
-  return new Response(JSON.stringify(tags), {
-    status: 200,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-export async function POST(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
-  const body = await request.json().catch(() => null);
-  if (!body) {
-    return new Response(JSON.stringify({ error: "Invalid JSON" }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
-  const result = CreateTagSchema.safeParse(body);
-  if (!result.success) {
-    return new Response(
-      JSON.stringify({ error: "Validation failed", details: result.error.flatten() }),
-      { status: 400, headers: { "Content-Type": "application/json" } },
-    );
-  }
-
-  try {
-    const tag = await prisma.tag.create({
-      data: { name: result.data.name, color: result.data.color ?? null, userId: session.user.id },
-    });
-    return new Response(JSON.stringify({ id: tag.id, name: tag.name, color: tag.color }), {
-      status: 201,
-      headers: { "Content-Type": "application/json" },
-    });
-  } catch (error: unknown) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      (error as { code: string }).code === "P2002"
-    ) {
-      return new Response(JSON.stringify({ error: "Tag already exists" }), {
-        status: 409,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-    throw error;
-  }
-}
+export const POST = apiRoute({ body: CreateTagSchema, status: 201 }, async ({ user, body }) =>
+  prisma.tag
+    .create({
+      data: { name: body.name, color: body.color ?? null, userId: user.id },
+      select: TAG_SELECT,
+    })
+    .catch((error: unknown) => {
+      throw isUniqueViolation(error) ? conflict("Tag already exists") : error;
+    }),
+);
