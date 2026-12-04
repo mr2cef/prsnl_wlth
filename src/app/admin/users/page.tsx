@@ -1,8 +1,9 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { headers } from "next/headers";
+
 import { AdminUserTable } from "@/components/admin-user-table";
 import { Badge } from "@/components/ui/badge";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 export default async function AdminUsersPage() {
   const session = await auth.api.getSession({ headers: await headers() });

@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+
+import { PriceSparkline } from "@/components/price-sparkline";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -9,10 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatKpi } from "@/lib/format-kpi";
 import { formatNumber, formatCurrency, formatPercent } from "@/lib/format";
-import { Skeleton } from "@/components/ui/skeleton";
-import { PriceSparkline } from "@/components/price-sparkline";
+import { formatKpi } from "@/lib/format-kpi";
 
 export interface HoldingRow {
   ticker: string;

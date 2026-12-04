@@ -1,7 +1,8 @@
+import { type NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 
 const CreateDepotSchema = z.object({
   name: z.string().min(1, "Name is required").max(100, "Name too long"),

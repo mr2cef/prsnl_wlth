@@ -1,11 +1,12 @@
 import { describe, it, expect } from "vitest";
+
 import {
   computeDcf,
   computeMarginOfSafety,
   isDcfError,
   DCF_DEFAULTS,
-  DcfResult,
-  DcfError,
+  type DcfResult,
+  type DcfError,
 } from "@/lib/dcf";
 
 describe("computeDcf", () => {

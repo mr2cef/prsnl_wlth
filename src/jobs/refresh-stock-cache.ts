@@ -1,7 +1,8 @@
 import { Cron } from "croner";
+
 import { prisma } from "@/lib/prisma";
-import { getCachedQuote, getCachedFundamentals } from "@/lib/stock/service";
 import { fetchAndUpsertCalendarEvents } from "@/lib/stock/dividend-events";
+import { getCachedQuote, getCachedFundamentals } from "@/lib/stock/service";
 
 let jobStarted = false; // Guard against double-registration in dev HMR
 

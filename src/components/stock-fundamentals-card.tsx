@@ -1,6 +1,7 @@
-import { formatKpi } from "@/lib/format-kpi";
-import { formatNumber, formatPercent } from "@/lib/format";
 import { formatDistanceToNow } from "date-fns";
+
+import { formatNumber, formatPercent } from "@/lib/format";
+import { formatKpi } from "@/lib/format-kpi";
 
 interface StockFundamentalsCardProps {
   peRatio: number | null;

@@ -1,11 +1,12 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
+import { PlusIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { PlusIcon } from "lucide-react";
 
+import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,9 +24,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { TickerSearchInput, StockSearchResult } from "@/components/ticker-search-input";
-import { exchangeToCurrency } from "@/lib/stock/exchange-currency";
 import {
   Select,
   SelectContent,
@@ -33,6 +31,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { exchangeToCurrency } from "@/lib/stock/exchange-currency";
 
 // Zod v4 + @hookform/resolvers v5: avoid .default() on schema fields to prevent
 // "string | undefined" vs "string" mismatch between the Resolver generic and the

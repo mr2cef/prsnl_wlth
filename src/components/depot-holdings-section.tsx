@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { HoldingsTable, type HoldingRow } from "@/components/holdings-table";
+import { useEffect, useRef, useState } from "react";
+
 import { AddTransactionDialog } from "@/components/add-transaction-dialog";
+import { HoldingsTable, type HoldingRow } from "@/components/holdings-table";
 
 interface DepotHoldingsSectionProps {
   holdings: HoldingRow[];

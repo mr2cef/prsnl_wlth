@@ -1,6 +1,7 @@
-import { auth } from "@/lib/auth";
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import YahooFinance from "yahoo-finance2";
+
+import { auth } from "@/lib/auth";
 
 // Instantiate once — the v3 API is instance-based (matches yahoo-provider.ts pattern)
 const yf = new YahooFinance();

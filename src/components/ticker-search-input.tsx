@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+
 import { Input } from "@/components/ui/input";
 
 export interface StockSearchResult {

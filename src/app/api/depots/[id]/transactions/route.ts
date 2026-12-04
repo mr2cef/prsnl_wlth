@@ -1,8 +1,9 @@
+import { type NextRequest, after } from "next/server";
+import { z } from "zod";
+
+import { Prisma } from "@/generated/prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { NextRequest, after } from "next/server";
-import { z } from "zod";
-import { Prisma } from "@/generated/prisma/client";
 import { readLatestPrice } from "@/lib/stock/cache";
 import { warmTickerCache } from "@/lib/stock/service";
 

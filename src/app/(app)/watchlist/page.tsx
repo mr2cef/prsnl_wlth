@@ -1,11 +1,12 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { getCachedQuoteSWR } from "@/lib/stock/service";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { type WatchlistRow } from "@/components/watchlist-table";
+
 import { WatchlistClient } from "@/components/watchlist-client";
+import { type WatchlistRow } from "@/components/watchlist-table";
+import { auth } from "@/lib/auth";
 import { computeHoldings } from "@/lib/holdings";
+import { prisma } from "@/lib/prisma";
+import { getCachedQuoteSWR } from "@/lib/stock/service";
 
 export default async function WatchlistPage() {
   const session = await auth.api.getSession({ headers: await headers() });

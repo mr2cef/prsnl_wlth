@@ -1,6 +1,11 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useState } from "react";
+
+import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -8,10 +13,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Plus } from "lucide-react";
-import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
 import type { WatchlistRow } from "@/components/watchlist-table";
 
 interface AddToWatchlistDialogProps {

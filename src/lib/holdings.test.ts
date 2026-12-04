@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
+
 import { Prisma } from "@/generated/prisma/client";
-import { computeHoldings, computeCashBalance, TxnInput } from "./holdings";
+
+import { computeHoldings, computeCashBalance, type TxnInput } from "./holdings";
 
 // Helper to build TxnInput concisely
 function txn(

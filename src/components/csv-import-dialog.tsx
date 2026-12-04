@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useRef } from "react";
-import Papa from "papaparse";
 import { UploadIcon, AlertCircleIcon, CheckCircle2Icon, XCircleIcon } from "lucide-react";
+import Papa from "papaparse";
+import { useState, useRef } from "react";
+
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,7 +21,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 
 // Row as parsed from CSV (all string values from papaparse)
 interface CsvRow {

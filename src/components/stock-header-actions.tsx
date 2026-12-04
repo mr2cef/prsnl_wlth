@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { Eye, ShoppingCart } from "lucide-react";
+import { useState } from "react";
+
+import { AddTransactionDialog } from "@/components/add-transaction-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AddTransactionDialog } from "@/components/add-transaction-dialog";
 
 interface StockHeaderActionsProps {
   ticker: string;

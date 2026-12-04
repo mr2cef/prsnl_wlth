@@ -6,8 +6,8 @@
  * No FK to Stock — FX pairs are currency-level, not stock-level.
  */
 
-import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
 
 const FX_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours — same as PriceCache
 

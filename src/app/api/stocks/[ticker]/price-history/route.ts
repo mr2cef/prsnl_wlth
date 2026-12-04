@@ -1,7 +1,8 @@
+import { type NextRequest, NextResponse } from "next/server";
+import YahooFinance from "yahoo-finance2";
+
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { NextRequest, NextResponse } from "next/server";
-import YahooFinance from "yahoo-finance2";
 
 const yf = new YahooFinance();
 

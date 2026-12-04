@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+
 import { formatKpi } from "@/lib/format-kpi";
 
 describe("formatKpi", () => {

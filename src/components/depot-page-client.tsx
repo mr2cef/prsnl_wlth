@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { DepotPerformanceSection } from "@/components/depot-performance-section";
-import { DepotHoldingsSection } from "@/components/depot-holdings-section";
-import { TransactionHistory, type TransactionRow } from "@/components/transaction-history";
+import { useState, useCallback } from "react";
+
 import { BulkTransactionForm } from "@/components/bulk-transaction-form";
 import { CsvImportDialog } from "@/components/csv-import-dialog";
+import { DepotHoldingsSection } from "@/components/depot-holdings-section";
+import { DepotPerformanceSection } from "@/components/depot-performance-section";
 import type { HoldingRow } from "@/components/holdings-table";
+import { TransactionHistory, type TransactionRow } from "@/components/transaction-history";
 
 interface DepotPageClientProps {
   depotId: string;

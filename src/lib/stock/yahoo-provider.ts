@@ -1,4 +1,5 @@
 import YahooFinance from "yahoo-finance2";
+
 import type { StockFundamentals, StockProvider, StockQuote } from "./provider";
 
 // Instantiate once — the v3 API is instance-based

@@ -1,5 +1,6 @@
 "use client";
 
+import { format, parseISO, subMonths, subYears } from "date-fns";
 import { useState, useEffect } from "react";
 import {
   ComposedChart,
@@ -9,12 +10,12 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
-  TooltipProps,
+  type TooltipProps,
 } from "recharts";
-import { format, parseISO, subMonths, subYears } from "date-fns";
-import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
-import { Skeleton } from "@/components/ui/skeleton";
+
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 
 interface StockPriceChartProps {
   ticker: string;

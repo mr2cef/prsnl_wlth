@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { TrendingUp } from "lucide-react";
 import { subMonths, subYears, format } from "date-fns";
-import { DepotPerformanceChart } from "@/components/depot-performance-chart";
+import { TrendingUp } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+
 import { DepotKpiCards } from "@/components/depot-kpi-cards";
+import { DepotPerformanceChart } from "@/components/depot-performance-chart";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { ChartPoint } from "@/lib/performance";
 
 interface DepotPerformanceSectionProps {

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { WatchlistTable, type WatchlistRow } from "@/components/watchlist-table";
+
 import { AddToWatchlistDialog } from "@/components/add-to-watchlist-dialog";
+import { WatchlistTable, type WatchlistRow } from "@/components/watchlist-table";
 
 interface WatchlistClientProps {
   initialRows: WatchlistRow[];

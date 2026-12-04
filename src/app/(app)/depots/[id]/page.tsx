@@ -1,18 +1,19 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Settings, Globe, Lock } from "lucide-react";
-import { computeHoldings, computeCashBalance } from "@/lib/holdings";
-import { getCachedQuoteSWR } from "@/lib/stock/service";
-import { getCachedFxRate } from "@/lib/stock/fx-service";
-import { getOldestFxTimestamp } from "@/lib/stock/fx-cache";
-import { convertAmount } from "@/lib/fx";
-import { Prisma } from "@/generated/prisma/client";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+
 import { DepotPageClient } from "@/components/depot-page-client";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Prisma } from "@/generated/prisma/client";
+import { auth } from "@/lib/auth";
+import { convertAmount } from "@/lib/fx";
+import { computeHoldings, computeCashBalance } from "@/lib/holdings";
+import { prisma } from "@/lib/prisma";
+import { getOldestFxTimestamp } from "@/lib/stock/fx-cache";
+import { getCachedFxRate } from "@/lib/stock/fx-service";
+import { getCachedQuoteSWR } from "@/lib/stock/service";
 
 export default async function DepotPage({
   params,

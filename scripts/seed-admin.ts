@@ -2,11 +2,12 @@
 // Run once to create the first admin user
 // Usage: npx tsx scripts/seed-admin.ts
 
-import { PrismaClient } from "../src/generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { scryptAsync } from "@noble/hashes/scrypt.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import * as dotenv from "dotenv";
+
+import { PrismaClient } from "../src/generated/prisma/client";
 
 dotenv.config();
 

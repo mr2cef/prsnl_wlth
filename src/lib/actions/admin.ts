@@ -1,10 +1,12 @@
 "use server";
 
 import { randomBytes } from "crypto";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { headers } from "next/headers";
-import { revalidatePath } from "next/cache";
 
 export async function adminCreateUser(
   formData: FormData,

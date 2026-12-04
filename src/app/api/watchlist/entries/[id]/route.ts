@@ -1,6 +1,7 @@
+import { type NextRequest } from "next/server";
+
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { NextRequest } from "next/server";
 
 type RouteParams = { params: Promise<{ id: string }> };
 

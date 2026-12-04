@@ -1,6 +1,7 @@
 import YahooFinance from "yahoo-finance2";
-import { prisma } from "@/lib/prisma";
+
 import { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
 
 const yf = new YahooFinance();
 

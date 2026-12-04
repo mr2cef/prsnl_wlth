@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+
+import { PasswordStrengthBar } from "@/components/password-strength-bar";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -9,10 +12,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PasswordStrengthBar } from "@/components/password-strength-bar";
 import { authClient } from "@/lib/auth-client";
 
 interface ChangePasswordDialogProps {

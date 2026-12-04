@@ -1,6 +1,7 @@
 "use client";
 
 import { LineChart, Line, ResponsiveContainer } from "recharts";
+
 import type { ChartPoint } from "@/lib/performance";
 
 interface MarketValueSparklineProps {

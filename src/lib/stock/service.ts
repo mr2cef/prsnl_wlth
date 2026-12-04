@@ -10,6 +10,7 @@
  */
 
 import { after } from "next/server";
+
 import {
   isPriceStale,
   isFundamentalsStale,
@@ -18,9 +19,9 @@ import {
   writePriceCache,
   writeFundamentalsCache,
 } from "./cache";
-import { yahooProvider } from "./yahoo-provider";
 import { finnhubProvider } from "./finnhub-provider";
 import type { StockFundamentals, StockQuote } from "./provider";
+import { yahooProvider } from "./yahoo-provider";
 
 // Maps a PriceCache DB row to StockQuote. PriceCache stores price as `close`
 // (date-series schema); StockQuote exposes it as `price`.

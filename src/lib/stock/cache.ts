@@ -10,6 +10,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
+
 import type { StockFundamentals, StockQuote } from "./provider";
 
 // ─── TTL constants ────────────────────────────────────────────────────────────

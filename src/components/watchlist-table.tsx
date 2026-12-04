@@ -1,7 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { X, Tag, Plus } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+
+import { PriceSparkline } from "@/components/price-sparkline";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -10,19 +22,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { X, Tag, Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { formatKpi } from "@/lib/format-kpi";
 import { TAG_COLORS, getTagColor } from "@/lib/tag-colors";
-import { Skeleton } from "@/components/ui/skeleton";
-import { PriceSparkline } from "@/components/price-sparkline";
 
 export interface WatchlistRow {
   id: string;

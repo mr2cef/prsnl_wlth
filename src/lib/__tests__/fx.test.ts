@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+
 import { convertAmount } from "@/lib/fx";
 
 describe("convertAmount", () => {

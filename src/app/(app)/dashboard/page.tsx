@@ -1,21 +1,22 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Plus } from "lucide-react";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { redirect } from "next/navigation";
+
 import { DepotCard } from "@/components/depot-card";
-import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
-import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
 import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
 import type { AllocationEntry } from "@/components/portfolio-allocation-chart";
-import { computePerformanceTimeline } from "@/lib/performance";
-import { computeHoldings, computeCashBalance } from "@/lib/holdings";
-import { getCachedQuoteSWR } from "@/lib/stock/service";
-import { getCachedFxRate } from "@/lib/stock/fx-service";
+import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
+import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { auth } from "@/lib/auth";
 import { convertAmount } from "@/lib/fx";
-import { Plus } from "lucide-react";
+import { computeHoldings, computeCashBalance } from "@/lib/holdings";
+import { computePerformanceTimeline } from "@/lib/performance";
+import { prisma } from "@/lib/prisma";
+import { getCachedFxRate } from "@/lib/stock/fx-service";
+import { getCachedQuoteSWR } from "@/lib/stock/service";
 
 export default async function DashboardPage() {
   const session = await auth.api.getSession({ headers: await headers() });

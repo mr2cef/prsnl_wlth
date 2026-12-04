@@ -1,6 +1,9 @@
 "use client";
 
+import { Copy, Check } from "lucide-react";
 import { useState, useRef } from "react";
+
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -9,11 +12,9 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminCreateUser } from "@/lib/actions/admin";
-import { Copy, Check } from "lucide-react";
 
 interface AdminCreateUserDialogProps {
   open: boolean;

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+
 import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
 
 interface TickerSearchNavProps {

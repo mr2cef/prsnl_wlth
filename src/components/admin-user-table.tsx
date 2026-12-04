@@ -1,14 +1,11 @@
 "use client";
 
+import { MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+
+import { AdminCreateUserDialog } from "@/components/admin-create-user-dialog";
+import { AdminDeleteUserDialog } from "@/components/admin-delete-user-dialog";
+import { AdminResetPasswordDialog } from "@/components/admin-reset-password-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,10 +15,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Plus } from "lucide-react";
-import { AdminCreateUserDialog } from "@/components/admin-create-user-dialog";
-import { AdminDeleteUserDialog } from "@/components/admin-delete-user-dialog";
-import { AdminResetPasswordDialog } from "@/components/admin-reset-password-dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export type EnrichedUser = {
   id: string;

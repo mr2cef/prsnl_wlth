@@ -1,6 +1,8 @@
 "use client";
 
+import { Copy, Check } from "lucide-react";
 import { useState } from "react";
+
 import {
   AlertDialog,
   AlertDialogContent,
@@ -14,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminResetUserPassword } from "@/lib/actions/admin";
-import { Copy, Check } from "lucide-react";
 
 interface AdminResetPasswordDialogProps {
   user: { id: string; name: string } | null;

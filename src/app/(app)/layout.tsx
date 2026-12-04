@@ -1,7 +1,8 @@
-import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+
 import { AppShell } from "@/components/app-shell";
 import { ForcedPasswordChangeModal } from "@/components/forced-password-change-modal";
+import { auth } from "@/lib/auth";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await auth.api.getSession({ headers: await headers() });

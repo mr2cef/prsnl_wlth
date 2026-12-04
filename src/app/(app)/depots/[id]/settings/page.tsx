@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+
+import { DepotShareManager } from "@/components/depot-share-manager";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { DepotShareManager } from "@/components/depot-share-manager";
+import { Textarea } from "@/components/ui/textarea";
 
 interface DepotSettings {
   id: string;

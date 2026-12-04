@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useRef, useCallback, useMemo } from "react";
+
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
 import {
   computeDcf,
   computeMarginOfSafety,
@@ -14,6 +14,8 @@ import {
   type DcfInputs,
   type DcfResult,
 } from "@/lib/dcf";
+import { formatCurrency, formatNumber } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 interface DcfCalculatorProps {
   ticker: string;
@@ -57,8 +59,6 @@ function buildInitialInputs(
     stage2Years: savedOverride?.stage2Years ?? DCF_DEFAULTS.stage2Years,
   };
 }
-
-import { formatCurrency, formatNumber } from "@/lib/format";
 
 /** Format currency with null-safety — falls back to plain number if no currency */
 const fmtCcy = (value: number, currency: string | null, decimals = 2): string =>

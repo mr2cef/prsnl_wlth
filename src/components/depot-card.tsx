@@ -1,11 +1,12 @@
-import Link from "next/link";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Globe, Lock, Users } from "lucide-react";
+import Link from "next/link";
+
 import { MarketValueSparkline } from "@/components/market-value-sparkline";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { formatCurrency, formatPercent } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import type { ChartPoint } from "@/lib/performance";
+import { cn } from "@/lib/utils";
 
 interface DepotCardProps {
   id: string;

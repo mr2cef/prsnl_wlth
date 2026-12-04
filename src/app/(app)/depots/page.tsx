@@ -1,11 +1,12 @@
+import { Plus } from "lucide-react";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { DepotCard } from "@/components/depot-card";
+import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { DepotCard } from "@/components/depot-card";
-import { Plus } from "lucide-react";
 
 export default async function DepotsPage() {
   const session = await auth.api.getSession({ headers: await headers() });

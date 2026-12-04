@@ -1,5 +1,6 @@
 "use client";
 
+import { format, parseISO } from "date-fns";
 import { useMemo } from "react";
 import {
   ComposedChart,
@@ -11,7 +12,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { format, parseISO } from "date-fns";
+
 import { formatNumber } from "@/lib/format";
 import type { ChartPoint } from "@/lib/performance";
 

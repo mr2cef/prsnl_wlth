@@ -1,17 +1,18 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+
 import { DcfCalculator } from "@/components/dcf-calculator";
-import { StockPriceChart } from "@/components/stock-price-chart";
-import { StockFundamentalsCard } from "@/components/stock-fundamentals-card";
-import { Badge } from "@/components/ui/badge";
-import { TickerSearchNav } from "@/components/ticker-search-nav";
 import { ExpandableText } from "@/components/expandable-text";
+import { StockFundamentalsCard } from "@/components/stock-fundamentals-card";
+import { StockHeaderActions } from "@/components/stock-header-actions";
+import { StockPositionCard, type DepotPosition } from "@/components/stock-position-card";
+import { StockPriceChart } from "@/components/stock-price-chart";
+import { TickerSearchNav } from "@/components/ticker-search-nav";
+import { Badge } from "@/components/ui/badge";
+import { auth } from "@/lib/auth";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 import { computeHoldings } from "@/lib/holdings";
-import { StockPositionCard, type DepotPosition } from "@/components/stock-position-card";
-import { StockHeaderActions } from "@/components/stock-header-actions";
+import { prisma } from "@/lib/prisma";
 
 export default async function StockPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker } = await params;

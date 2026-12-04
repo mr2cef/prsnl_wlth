@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Decimal } from "@prisma/client/runtime/client";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock all dependencies before importing the module under test
 vi.mock("@/lib/stock/cache", () => ({
@@ -25,7 +25,6 @@ vi.mock("@/lib/stock/finnhub-provider", () => ({
   },
 }));
 
-import { getCachedQuote, getCachedFundamentals } from "@/lib/stock/service";
 import {
   isPriceStale,
   isFundamentalsStale,
@@ -34,9 +33,10 @@ import {
   writePriceCache,
   writeFundamentalsCache,
 } from "@/lib/stock/cache";
-import { yahooProvider } from "@/lib/stock/yahoo-provider";
 import { finnhubProvider } from "@/lib/stock/finnhub-provider";
 import type { StockQuote, StockFundamentals } from "@/lib/stock/provider";
+import { getCachedQuote, getCachedFundamentals } from "@/lib/stock/service";
+import { yahooProvider } from "@/lib/stock/yahoo-provider";
 
 const mockCache = {
   isPriceStale: isPriceStale as ReturnType<typeof vi.fn>,

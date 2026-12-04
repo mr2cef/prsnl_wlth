@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { computeHoldings } from "../holdings";
+
 import { Prisma } from "@/generated/prisma/client";
+
+import { computeHoldings } from "../holdings";
 
 function buildTxn(
   ticker: string,

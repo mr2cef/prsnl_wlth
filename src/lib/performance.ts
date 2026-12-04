@@ -1,7 +1,8 @@
+import { eachDayOfInterval, format } from "date-fns";
+import YahooFinance from "yahoo-finance2";
+
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import YahooFinance from "yahoo-finance2";
-import { eachDayOfInterval, format } from "date-fns";
 
 const yf = new YahooFinance();
 

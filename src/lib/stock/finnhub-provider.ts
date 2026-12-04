@@ -1,4 +1,5 @@
 import { DefaultApi } from "finnhub";
+
 import type { StockFundamentals, StockProvider, StockQuote } from "./provider";
 
 const apiKey = process.env.FINNHUB_API_KEY ?? "";

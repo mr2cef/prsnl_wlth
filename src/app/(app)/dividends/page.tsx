@@ -1,11 +1,12 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { Prisma } from "@/generated/prisma/client";
-import { computeHoldings } from "@/lib/holdings";
+import { subDays, addDays } from "date-fns";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { subDays, addDays } from "date-fns";
+
 import { DividendCalendarTable, type DividendRow } from "@/components/dividend-calendar-table";
+import { Prisma } from "@/generated/prisma/client";
+import { auth } from "@/lib/auth";
+import { computeHoldings } from "@/lib/holdings";
+import { prisma } from "@/lib/prisma";
 
 export default async function DividendsPage() {
   const session = await auth.api.getSession({ headers: await headers() });

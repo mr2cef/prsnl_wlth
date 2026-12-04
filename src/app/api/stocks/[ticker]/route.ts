@@ -1,6 +1,7 @@
+import { type NextRequest, NextResponse } from "next/server";
+
 import { auth } from "@/lib/auth";
 import { getCachedQuote, getCachedFundamentals } from "@/lib/stock/service";
-import { NextRequest, NextResponse } from "next/server";
 
 type RouteParams = { params: Promise<{ ticker: string }> };
 
