@@ -1,11 +1,11 @@
 "use client";
 
-import { X, Tag, Plus } from "lucide-react";
+import { X, Tag as TagIcon, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { PriceSparkline } from "@/components/price-sparkline";
-import { Badge } from "@/components/ui/badge";
+import { Sparkline } from "@/components/sparkline";
+import { Tag } from "@/components/tag";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -22,9 +22,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Money } from "@/components/value";
 import { api, toastError } from "@/lib/api-client";
 import { formatKpi, formatYield } from "@/lib/format-kpi";
 import { TAG_COLORS, getTagColor } from "@/lib/tag-colors";
+import { cn } from "@/lib/utils";
 
 export interface WatchlistRow {
   id: string;
@@ -36,7 +38,7 @@ export interface WatchlistRow {
   peRatio: string | null; // toFixed(2) or null
   dividendYield: string | null; // toFixed(6) or null — display layer x100 for %
   kpisLoading?: boolean; // true while POST cache warm is in progress for this row
-  sparklineData: Array<{ close: number }>; // empty array = no history; renders — in PriceSparkline
+  sparklineData: Array<{ close: number }>; // empty array = no history
 }
 
 interface WatchlistTableProps {
@@ -51,15 +53,18 @@ interface WatchlistTableProps {
   onTagCreated: (tag: { id: string; name: string; color: string | null }) => void;
 }
 
-function TagBadge({ tag }: { tag: { name: string; color: string | null } }) {
-  const c = getTagColor(tag.color);
+function TagDot({ color }: { color: string | null }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${c.bg} ${c.text}`}
-    >
-      <span className={`inline-block h-1.5 w-1.5 rounded-full ${c.dot}`} />
+    <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${getTagColor(color).dot}`} />
+  );
+}
+
+function TagBadge({ tag }: { tag: { name: string; color: string | null } }) {
+  return (
+    <Tag>
+      <TagDot color={tag.color} />
       {tag.name}
-    </span>
+    </Tag>
   );
 }
 
@@ -135,7 +140,7 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
     <DropdownMenu open={open} onOpenChange={handleOpenChange}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className="ml-1 h-6 w-6 flex-shrink-0 p-0">
-          <Tag className="h-3 w-3" />
+          <TagIcon className="h-3 w-3" />
           <span className="sr-only">Edit tags</span>
         </Button>
       </DropdownMenuTrigger>
@@ -168,7 +173,7 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
                 <span className={`flex-1 ${selectedIds.has(tag.id) ? "font-medium" : ""}`}>
                   {tag.name}
                 </span>
-                <span className={`inline-block h-2 w-2 rounded-full ${c.dot} opacity-60`} />
+                <TagDot color={tag.color} />
               </button>
             );
           })}
@@ -254,36 +259,27 @@ export function WatchlistTable({
       ? rows
       : rows.filter((r) => [...selectedTagIds].every((tid) => r.tags.some((t) => t.id === tid)));
 
-  if (rows.length === 0) {
-    return (
-      <div className="py-12 text-center">
-        <p className="text-muted-foreground">
-          Your watchlist is empty. Add a stock to get started.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
       {allTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium text-muted-foreground">Filter:</span>
           {allTags.map((tag) => {
-            const c = getTagColor(tag.color);
             const active = selectedTagIds.has(tag.id);
             return (
               <button
                 key={tag.id}
                 type="button"
                 onClick={() => toggleFilter(tag.id)}
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all ${
+                aria-pressed={active}
+                className={cn(
+                  "inline-flex h-6 items-center gap-1.5 rounded-sm border px-2 text-xs font-medium transition-colors",
                   active
-                    ? `${c.bg} ${c.text} border-transparent shadow-sm`
-                    : "border-border bg-background text-muted-foreground hover:border-foreground/30"
-                }`}
+                    ? "border-foreground/40 bg-secondary text-foreground"
+                    : "border-border text-muted-foreground hover:text-foreground",
+                )}
               >
-                <span className={`inline-block h-1.5 w-1.5 rounded-full ${c.dot}`} />
+                <TagDot color={tag.color} />
                 {tag.name}
               </button>
             );
@@ -300,7 +296,7 @@ export function WatchlistTable({
         </div>
       )}
 
-      <div className="rounded-md border">
+      <div>
         <Table>
           <TableHeader>
             <TableRow>
@@ -308,9 +304,11 @@ export function WatchlistTable({
               <TableHead>Name</TableHead>
               <TableHead>Tags</TableHead>
               <TableHead className="text-right">Price</TableHead>
-              <TableHead className="hidden w-24 sm:table-cell">Trend</TableHead>
+              <TableHead className="hidden w-24 sm:table-cell">
+                <span className="sr-only">30-day trend</span>
+              </TableHead>
               <TableHead className="text-right">P/E</TableHead>
-              <TableHead className="text-right">Div Yield</TableHead>
+              <TableHead className="text-right">Div yield</TableHead>
               <TableHead className="w-10" />
             </TableRow>
           </TableHeader>
@@ -331,15 +329,11 @@ export function WatchlistTable({
                       <div className="flex items-center gap-1.5">
                         <Link
                           href={`/stocks/${row.ticker}`}
-                          className="font-bold hover:text-primary hover:underline"
+                          className="font-mono text-[13px] font-medium hover:underline"
                         >
                           {row.ticker}
                         </Link>
-                        {ownedTickers.includes(row.ticker) && (
-                          <Badge variant="secondary" className="text-xs">
-                            In Depot
-                          </Badge>
-                        )}
+                        {ownedTickers.includes(row.ticker) && <Tag>In depot</Tag>}
                       </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{row.name ?? "—"}</TableCell>
@@ -360,17 +354,15 @@ export function WatchlistTable({
                         />
                       </div>
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground tabular-nums">
+                    <TableCell className="text-right tabular-nums">
                       {row.kpisLoading && row.currentPrice === null ? (
                         <Skeleton className="ml-auto h-4 w-12" />
-                      ) : row.currentPrice ? (
-                        `${row.currentPrice} ${row.currency ?? ""}`.trim()
                       ) : (
-                        "—"
+                        <Money value={row.currentPrice} currency={row.currency} />
                       )}
                     </TableCell>
                     <TableCell className="hidden w-24 p-1 sm:table-cell">
-                      <PriceSparkline data={row.sparklineData} />
+                      <Sparkline values={row.sparklineData.map((p) => p.close)} colored />
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground tabular-nums">
                       {row.kpisLoading && row.peRatio === null ? (

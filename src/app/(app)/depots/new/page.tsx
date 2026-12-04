@@ -43,7 +43,7 @@ export default function NewDepotPage() {
     <div className="p-4 md:p-6">
       <Card className="max-w-lg">
         <CardHeader>
-          <CardTitle>New Depot</CardTitle>
+          <CardTitle>New depot</CardTitle>
           <CardDescription>Create a new portfolio depot.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -72,7 +72,7 @@ export default function NewDepotPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="currency">Base Currency</Label>
+              <Label htmlFor="currency">Base currency</Label>
               <Input
                 id="currency"
                 name="currency"
@@ -99,7 +99,7 @@ export default function NewDepotPage() {
             </div>
             <div className="flex gap-3">
               <Button type="submit" disabled={isLoading}>
-                {isLoading ? "Creating..." : "Create Depot"}
+                {isLoading ? "Creating..." : "Create depot"}
               </Button>
               <Button
                 type="button"

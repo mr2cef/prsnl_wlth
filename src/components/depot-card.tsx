@@ -1,12 +1,10 @@
 import { Globe, Lock, Users } from "lucide-react";
 import Link from "next/link";
 
-import { MarketValueSparkline } from "@/components/market-value-sparkline";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Sparkline } from "@/components/sparkline";
+import { Tag } from "@/components/tag";
 import { Money, Percent } from "@/components/value";
 import type { ChartPoint } from "@/lib/performance";
-import { cn } from "@/lib/utils";
 
 interface DepotCardProps {
   id: string;
@@ -18,12 +16,29 @@ interface DepotCardProps {
   isOwner: boolean;
   isShared?: boolean;
   transactionCount?: number;
-  // New optional props for portfolio dashboard:
-  marketValue?: number | null; // null = no data (empty depot)
-  pnlPct?: number | null; // null = no data (empty depot)
-  sparklineData?: ChartPoint[]; // empty array or undefined = hide sparkline
+  /** Dashboard only; null = no data (empty depot). */
+  marketValue?: number | null;
+  pnlPct?: number | null;
+  /** Dashboard only; empty or missing hides the sparkline. */
+  sparklineData?: ChartPoint[];
 }
 
+/** Public, shared with the viewer, or private. */
+export function DepotVisibility({ isPublic, isShared }: { isPublic: boolean; isShared: boolean }) {
+  const [Icon, label] = isPublic
+    ? [Globe, "Public"]
+    : isShared
+      ? [Users, "Shared"]
+      : [Lock, "Private"];
+  return (
+    <Tag className="shrink-0">
+      <Icon className="h-3 w-3" aria-hidden />
+      {label}
+    </Tag>
+  );
+}
+
+/** The only card in the app: one depot you can open. */
 export function DepotCard({
   id,
   name,
@@ -38,70 +53,35 @@ export function DepotCard({
   pnlPct,
   sparklineData,
 }: DepotCardProps) {
+  const showValue = marketValue !== undefined || pnlPct !== undefined;
   return (
-    <Link href={`/depots/${id}`} className="block">
-      <Card
-        className={cn(
-          "h-full cursor-pointer transition-colors hover:bg-accent/30",
-          !isOwner && isPublic && "border-l-4 border-l-blue-500/50",
-          !isOwner && isShared && "border-l-4 border-l-amber-500/50",
-        )}
-      >
-        <CardHeader className="pb-2">
-          <div className="flex items-start justify-between gap-2">
-            <CardTitle className="text-base leading-snug">{name}</CardTitle>
-            <Badge
-              variant={isPublic ? "outline" : "secondary"}
-              className="flex shrink-0 items-center gap-1 text-xs"
-            >
-              {isPublic ? (
-                <>
-                  <Globe className="h-3 w-3" /> Public
-                </>
-              ) : isShared ? (
-                <>
-                  <Users className="h-3 w-3" /> Shared
-                </>
-              ) : (
-                <>
-                  <Lock className="h-3 w-3" /> Private
-                </>
-              )}
-            </Badge>
-          </div>
-          {!isOwner && ownerName && <p className="text-xs text-muted-foreground">by {ownerName}</p>}
-        </CardHeader>
-        <CardContent>
-          {description && (
-            <CardDescription className="mb-2 line-clamp-2">{description}</CardDescription>
-          )}
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span>{currency}</span>
-            <span>
-              {transactionCount} transaction{transactionCount !== 1 ? "s" : ""}
-            </span>
-          </div>
+    <Link
+      href={`/depots/${id}`}
+      className="flex h-full flex-col gap-2 rounded-lg border bg-card px-4 py-3.5 transition-colors outline-none hover:border-border-strong focus-visible:border-ring"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="truncate leading-snug font-semibold">{name}</h3>
+          <p className="text-xs text-muted-foreground">
+            {!isOwner && ownerName ? `by ${ownerName} · ` : ""}
+            {currency} · {transactionCount} transaction{transactionCount !== 1 ? "s" : ""}
+          </p>
+        </div>
+        <DepotVisibility isPublic={isPublic} isShared={isShared} />
+      </div>
 
-          {/* Market value and P&L% — only when props provided (dashboard context) */}
-          {(marketValue !== undefined || pnlPct !== undefined) && (
-            <div className="mt-2 flex items-center gap-3 text-xs">
-              <Money
-                value={marketValue}
-                currency={currency}
-                className="font-medium text-foreground"
-              />
-              <Percent value={pnlPct} colored className="font-medium" />
-            </div>
-          )}
+      {description && <p className="line-clamp-2 text-sm text-muted-foreground">{description}</p>}
 
-          {/* Market value sparkline — full width at bottom of card */}
-          {sparklineData && sparklineData.length > 0 && (
-            <div className="-mx-1 mt-2">
-              <MarketValueSparkline data={sparklineData} />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {showValue && (
+        <div className="mt-auto flex items-baseline justify-between gap-3 pt-1">
+          <Money value={marketValue} currency={currency} compact className="text-xl font-medium" />
+          <Percent value={pnlPct} colored className="text-sm" />
+        </div>
+      )}
+
+      {sparklineData && sparklineData.length > 0 && (
+        <Sparkline values={sparklineData.map((p) => p.totalDepotValue)} height={36} />
+      )}
     </Link>
   );
 }

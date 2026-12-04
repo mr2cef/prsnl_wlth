@@ -1,14 +1,16 @@
 "use client";
 
 import { subMonths, subYears, format } from "date-fns";
-import { TrendingUp } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 
-import { DepotKpiCards } from "@/components/depot-kpi-cards";
+import { CHART_COLORS, ChartLegend, ChartPanel } from "@/components/chart-theme";
+import { DEPOT_KPI_COLUMNS, DEPOT_KPI_LABELS, DepotKpiCards } from "@/components/depot-kpi-cards";
 import { DepotPerformanceChart } from "@/components/depot-performance-chart";
+import { EmptyState } from "@/components/empty-state";
+import { KpiGridSkeleton } from "@/components/kpi-card";
 import { SectionHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { SegmentedControl } from "@/components/segmented-control";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api-client";
 import type { ChartPoint } from "@/lib/performance";
@@ -23,6 +25,7 @@ interface DepotPerformanceSectionProps {
 type TimePreset = "1M" | "3M" | "6M" | "1Y" | "All" | "Custom";
 
 const TIME_PRESETS: Exclude<TimePreset, "Custom">[] = ["1M", "3M", "6M", "1Y", "All"];
+const RANGE_OPTIONS: TimePreset[] = [...TIME_PRESETS, "Custom"];
 
 function getPresetDate(preset: Exclude<TimePreset, "Custom">): Date | null {
   const now = new Date();
@@ -115,17 +118,10 @@ export function DepotPerformanceSection({
     return (
       <div className="space-y-2">
         <SectionHeader title="Performance" />
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <TrendingUp className="mb-3 h-10 w-10 text-muted-foreground" />
-            <p className="font-medium text-muted-foreground">
-              History starts accumulating from today
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Add transactions to see your performance over time
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          title="No performance yet"
+          description="Add transactions to see how the depot develops over time."
+        />
       </div>
     );
   }
@@ -135,21 +131,10 @@ export function DepotPerformanceSection({
     return (
       <div className="space-y-2">
         <SectionHeader title="Performance" />
-        <div className="grid grid-cols-2 gap-3 md:flex md:gap-3">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Card key={i} className="py-3">
-              <CardContent className="px-4 py-0">
-                <Skeleton className="mb-1 h-3 w-16" />
-                <Skeleton className="h-5 w-24" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-        <Card>
-          <CardContent className="py-6">
-            <Skeleton className="h-[350px] w-full" />
-          </CardContent>
-        </Card>
+        <KpiGridSkeleton labels={DEPOT_KPI_LABELS} className={DEPOT_KPI_COLUMNS} />
+        <ChartPanel>
+          <Skeleton className="h-[350px] w-full" />
+        </ChartPanel>
       </div>
     );
   }
@@ -159,82 +144,68 @@ export function DepotPerformanceSection({
     return (
       <div className="space-y-2">
         <SectionHeader title="Performance" />
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <TrendingUp className="mb-3 h-10 w-10 text-muted-foreground" />
-            <p className="font-medium text-muted-foreground">
-              Price history unavailable for your holdings
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Historical price data could not be loaded
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          title="Price history unavailable"
+          description="Historical prices for your holdings could not be loaded."
+        />
       </div>
     );
   }
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-lg font-semibold text-foreground">Performance</h2>
-        <div className="flex flex-wrap items-center gap-1">
-          {TIME_PRESETS.map((preset) => (
-            <Button
-              key={preset}
-              variant={activePreset === preset ? "default" : "outline"}
-              size="sm"
-              className="h-7 px-2.5 text-xs"
-              onClick={() => applyPreset(preset)}
-            >
-              {preset}
-            </Button>
-          ))}
+      <SectionHeader
+        title="Performance"
+        actions={
           <div className="relative">
-            <Button
-              variant={activePreset === "Custom" ? "default" : "outline"}
-              size="sm"
-              className="h-7 px-2.5 text-xs"
-              onClick={() => setShowCustom((prev) => !prev)}
-            >
-              Custom
-            </Button>
+            <SegmentedControl
+              label="Time range"
+              options={RANGE_OPTIONS}
+              value={activePreset}
+              onChange={(preset) =>
+                preset === "Custom" ? setShowCustom((prev) => !prev) : applyPreset(preset)
+              }
+            />
             {showCustom && (
-              <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-1.5 rounded-md border bg-background px-2 py-1.5 shadow-md">
-                <input
+              <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-1.5 rounded-md border bg-popover px-2 py-1.5 shadow-md">
+                <Input
                   type="date"
                   value={customFrom}
                   onChange={(e) => {
                     setCustomFrom(e.target.value);
                     applyCustomRange(e.target.value, customTo);
                   }}
-                  className="h-7 rounded border bg-background px-1.5 text-xs text-foreground"
+                  className="h-7 w-36 px-1.5 text-xs tabular-nums"
                   aria-label="From date"
                 />
                 <span className="text-xs text-muted-foreground">–</span>
-                <input
+                <Input
                   type="date"
                   value={customTo}
                   onChange={(e) => {
                     setCustomTo(e.target.value);
                     applyCustomRange(customFrom, e.target.value);
                   }}
-                  className="h-7 rounded border bg-background px-1.5 text-xs text-foreground"
+                  className="h-7 w-36 px-1.5 text-xs tabular-nums"
                   aria-label="To date"
                 />
               </div>
             )}
           </div>
-        </div>
-      </div>
+        }
+      />
 
       <DepotKpiCards data={visibleData} currency={depotCurrency} />
 
-      <Card>
-        <CardContent className="pt-4 pb-2">
-          <DepotPerformanceChart data={visibleData} />
-        </CardContent>
-      </Card>
+      <ChartPanel>
+        <ChartLegend
+          items={[
+            { label: "Market value", color: CHART_COLORS.value },
+            { label: "Invested", color: CHART_COLORS.invested, dashed: true },
+          ]}
+        />
+        <DepotPerformanceChart data={visibleData} />
+      </ChartPanel>
     </div>
   );
 }

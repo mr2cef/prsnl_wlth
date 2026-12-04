@@ -1,8 +1,8 @@
 import { formatDistanceToNow } from "date-fns";
 
 import { SectionHeader } from "@/components/page-header";
-import { formatNumber, formatPercent } from "@/lib/format";
-import { formatKpi } from "@/lib/format-kpi";
+import { formatCompact } from "@/lib/format";
+import { formatKpi, formatYield } from "@/lib/format-kpi";
 
 interface StockFundamentalsCardProps {
   peRatio: number | null;
@@ -22,11 +22,11 @@ const KPI_ITEMS = [
   { label: "P/B", key: "pbRatio" as const },
   { label: "D/E", key: "debtEquity" as const },
   { label: "EV/EBITDA", key: "evEbitda" as const },
-  { label: "Div. Yield", key: "dividendYield" as const },
+  { label: "Div. yield", key: "dividendYield" as const },
   { label: "EPS", key: "eps" as const },
   { label: "Revenue", key: "revenue" as const },
   { label: "FCF", key: "freeCashFlow" as const },
-  { label: "Market Cap", key: "marketCap" as const },
+  { label: "Market cap", key: "marketCap" as const },
 ];
 
 function formatKpiValue(
@@ -36,18 +36,15 @@ function formatKpiValue(
   const value = props[key];
 
   if (key === "dividendYield") {
-    if (value == null) return "—";
-    return formatPercent(value * 100);
+    return formatYield(value);
   }
 
   if (key === "revenue" || key === "freeCashFlow" || key === "marketCap") {
-    if (value == null) return "—";
-    return formatNumber(value);
+    return formatCompact(value);
   }
 
   // Ratio values: peRatio, pbRatio, debtEquity, evEbitda, eps
-  if (value == null) return "—";
-  return formatKpi(value.toFixed(2));
+  return formatKpi(value == null ? null : value.toFixed(2));
 }
 
 export function StockFundamentalsCard(props: StockFundamentalsCardProps) {

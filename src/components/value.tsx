@@ -1,4 +1,4 @@
-import { formatCurrency, formatPercent, gainLossClass } from "@/lib/format";
+import { formatAmount, formatPercent, gainLossClass } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Amount = number | string | null | undefined;
@@ -17,12 +17,24 @@ interface ValueProps {
   className?: string;
 }
 
-/** An amount with currency suffix; N/A when missing. */
-export function Money({ value, currency, colored, className }: ValueProps & { currency: string }) {
+/** An amount with currency suffix; N/A when missing. `colored` also adds the sign. */
+export function Money({
+  value,
+  currency,
+  colored,
+  compact,
+  signed = colored,
+  className,
+}: ValueProps & {
+  /** Null when unknown: the plain number without a symbol. */
+  currency: string | null;
+  compact?: boolean;
+  signed?: boolean;
+}) {
   const n = toNumber(value);
   return (
     <span className={cn("tabular-nums", colored && gainLossClass(n), className)}>
-      {n == null ? "N/A" : formatCurrency(n, currency)}
+      {formatAmount(n, currency, { compact, signed })}
     </span>
   );
 }

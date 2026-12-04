@@ -37,21 +37,21 @@ const SAVED_VISIBLE_MS = 2000;
 
 /** amount: absolute, may be empty · percent: stored as a fraction, edited in % · years: 1–20 */
 const FIELDS: { name: keyof DcfDraft; label: string; kind: "amount" | "percent" | "years" }[] = [
-  { name: "baseFcf", label: "Base Free Cash Flow", kind: "amount" },
-  { name: "sharesOutstanding", label: "Shares Outstanding", kind: "amount" },
-  { name: "growthRate1", label: "Stage 1 Growth Rate (%)", kind: "percent" },
-  { name: "growthRate2", label: "Stage 2 Growth Rate (%)", kind: "percent" },
-  { name: "terminalGrowthRate", label: "Terminal Growth Rate (%)", kind: "percent" },
-  { name: "discountRate", label: "Discount Rate (%)", kind: "percent" },
-  { name: "stage1Years", label: "Stage 1 Years", kind: "years" },
-  { name: "stage2Years", label: "Stage 2 Years", kind: "years" },
+  { name: "baseFcf", label: "Base free cash flow", kind: "amount" },
+  { name: "sharesOutstanding", label: "Shares outstanding", kind: "amount" },
+  { name: "growthRate1", label: "Stage 1 growth rate (%)", kind: "percent" },
+  { name: "growthRate2", label: "Stage 2 growth rate (%)", kind: "percent" },
+  { name: "terminalGrowthRate", label: "Terminal growth rate (%)", kind: "percent" },
+  { name: "discountRate", label: "Discount rate (%)", kind: "percent" },
+  { name: "stage1Years", label: "Stage 1 years", kind: "years" },
+  { name: "stage2Years", label: "Stage 2 years", kind: "years" },
 ];
 
 const SAVE_STATUS: Record<SaveStatus, { text: string; className: string }> = {
   idle: { text: "", className: "opacity-0" },
   saving: { text: "Saving...", className: "text-muted-foreground" },
-  saved: { text: "Saved", className: "text-green-500" },
-  error: { text: "Error saving", className: "text-red-500" },
+  saved: { text: "Saved", className: "text-muted-foreground" },
+  error: { text: "Error saving", className: "text-destructive" },
 };
 
 const DCF_ERRORS: Record<string, string> = {
@@ -128,7 +128,7 @@ export function DcfCalculator({
       <Card className="flex-1">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle>{ticker} DCF Calculator</CardTitle>
+            <CardTitle>{ticker} DCF inputs</CardTitle>
             <span className={cn("text-xs transition-opacity", SAVE_STATUS[saveStatus].className)}>
               {SAVE_STATUS[saveStatus].text}
             </span>
@@ -143,7 +143,7 @@ export function DcfCalculator({
               onChange={(value) => handleChange(field.name, value)}
             />
           ))}
-          <Button variant="destructive" size="sm" onClick={handleReset} className="mt-2 w-full">
+          <Button variant="outline" size="sm" onClick={handleReset} className="mt-2 w-full">
             Reset to API data
           </Button>
         </CardContent>
@@ -151,12 +151,12 @@ export function DcfCalculator({
 
       <Card className="flex-1">
         <CardHeader>
-          <CardTitle>Valuation Results</CardTitle>
+          <CardTitle>Valuation results</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <FormWarning message={fcfUnavailable && "Data unavailable — enter FCF manually"} />
+          <FormWarning message={fcfUnavailable && "FCF unavailable: enter it manually"} />
           <FormWarning
-            message={sharesUnavailable && "Shares outstanding unavailable — enter manually"}
+            message={sharesUnavailable && "Shares outstanding unavailable: enter them manually"}
           />
           <FormError message={userError && (DCF_ERRORS[userError] ?? userError)} />
           <FormWarning
@@ -169,7 +169,7 @@ export function DcfCalculator({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">API Defaults</h3>
+              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">API defaults</h3>
               {apiValuation ? (
                 <DcfResultColumn
                   valuation={apiValuation}
@@ -181,7 +181,7 @@ export function DcfCalculator({
               )}
             </div>
             <div>
-              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">Your Inputs</h3>
+              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">Your inputs</h3>
               {!hasUserEdited ? (
                 <p className="text-sm text-muted-foreground/50">No overrides yet</p>
               ) : userValuation && !isDcfError(userValuation) ? (
@@ -240,7 +240,7 @@ function DcfField({
           else onChange(percent ? Number(raw) / 100 : Number(raw));
         }}
         placeholder={kind === "amount" ? "Enter manually..." : undefined}
-        className={cn(value == null && "border-yellow-500 ring-1 ring-yellow-500/50")}
+        className={cn(value == null && "border-warn")}
       />
     </div>
   );

@@ -1,16 +1,13 @@
 /**
- * Shared number formatting utilities for the entire app.
+ * Number formatting for the whole app (en-US: comma for thousands, period for decimals).
  *
- * Rules (from CONTEXT.md decisions):
- * - Locale: en-US (comma = thousands, period = decimal)
- * - Compact threshold: 10,000 — numbers at or above use k/M suffixes
- * - Compact: 1 decimal place (12.5k, 1.2M)
- * - Currency as suffix: 12.5k€, 1,234.56$
- * - Currency always shown when formatCurrency is used
- *
- * Used by: Every component that displays financial numbers.
- * Replaces: Per-component formatCurrency/formatPercent, raw toFixed() calls, formatKpi.
+ * - Full precision by default. Compact form (12.5k) only where space is tight and
+ *   exactness does not matter: depot cards, chart axes, fundamentals like market cap.
+ * - Currency as a symbol after the amount, separated by a no-break space: 1,234.56 €.
+ * - Missing or non-finite values read "N/A".
  */
+
+import { format } from "date-fns";
 
 const COMPACT_THRESHOLD = 10_000;
 const MILLION = 1_000_000;
@@ -35,80 +32,93 @@ function getCurrencySymbol(code: string): string {
   }
 }
 
-/**
- * Format a number for display with en-US locale.
- *
- * - Below 10k: full precision with thousand separators (1,234.56)
- * - 10k–999k: compact k notation with 1 decimal (12.5k)
- * - 1M+: compact M notation with 1 decimal (1.2M)
- *
- * @param value - The number to format
- * @param decimals - Decimal places for non-compact display (default: 2)
- * @returns Formatted string, or 'N/A' for non-finite values
- */
+function isMissing(value: number | null | undefined): value is null | undefined {
+  return value == null || !isFinite(value);
+}
+
+/** 1,234.56; "N/A" when missing. */
 export function formatNumber(value: number | null | undefined, decimals = 2): string {
-  if (value == null || !isFinite(value)) return "N/A";
-
-  const abs = Math.abs(value);
-
-  if (abs >= MILLION) {
-    return (value / MILLION).toFixed(1) + "M";
-  }
-
-  if (abs >= COMPACT_THRESHOLD) {
-    return (value / 1_000).toFixed(1) + "k";
-  }
-
+  if (isMissing(value)) return "N/A";
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
+    // -0.001 reads "0.00", not "-0.00"
+    signDisplay: "negative",
   }).format(value);
 }
 
-/**
- * Format a number with currency symbol as suffix.
- *
- * Examples: 12.5k€, 1,234.56$, 1.2M£
- *
- * @param value - The number to format
- * @param currency - ISO 4217 currency code (EUR, USD, GBP, etc.)
- * @param decimals - Decimal places for non-compact display (default: 2)
- * @returns Formatted string with currency suffix, or 'N/A'
- */
+const COMPACT_UNITS = [
+  { min: 1e12, suffix: "T" },
+  { min: 1e9, suffix: "B" },
+  { min: MILLION, suffix: "M" },
+  { min: COMPACT_THRESHOLD, divisor: 1_000, suffix: "k" },
+];
+
+/** Like formatNumber below 10,000; above it 12.5k, 1.2M, 478.8B or 5.0T. */
+export function formatCompact(value: number | null | undefined, decimals = 2): string {
+  if (isMissing(value)) return "N/A";
+  const unit = COMPACT_UNITS.find((u) => Math.abs(value) >= u.min);
+  if (!unit) return formatNumber(value, decimals);
+  return (value / (unit.divisor ?? unit.min)).toFixed(1) + unit.suffix;
+}
+
+/** "+" before a formatted gain; nothing when it rounds to zero. */
+function withSign(formatted: string, value: number, signed: boolean): string {
+  return signed && value > 0 && /[1-9]/.test(formatted) ? `+${formatted}` : formatted;
+}
+
+interface CurrencyOptions {
+  /** 12.5k € instead of 12,487.30 €. */
+  compact?: boolean;
+  /** "+" before gains, for P&L. */
+  signed?: boolean;
+}
+
+/** 1,234.56 € or, with options, +12.5k €; "N/A" when missing. */
 export function formatCurrency(
   value: number | null | undefined,
   currency: string,
-  decimals = 2,
+  { compact = false, signed = false }: CurrencyOptions = {},
 ): string {
-  const num = formatNumber(value, decimals);
-  if (num === "N/A") return "N/A";
-  return num + getCurrencySymbol(currency);
+  if (isMissing(value)) return "N/A";
+  const num = compact ? formatCompact(value) : formatNumber(value);
+  return `${withSign(num, value, signed)}\u00a0${getCurrencySymbol(currency)}`;
 }
 
-/**
- * Format a percentage value with sign prefix.
- *
- * Examples: +12.35%, -5.10%, +0.00%
- *
- * @param value - The percentage value (already multiplied by 100)
- * @param decimals - Decimal places (default: 2)
- * @returns Formatted string with sign and %, or 'N/A'
- */
+/** A percentage (already ×100) with sign: +12.35%, -5.10%, 0.00%; "N/A" when missing. */
 export function formatPercent(value: number | null | undefined, decimals = 2): string {
-  if (value == null || !isFinite(value)) return "N/A";
-  const sign = value >= 0 ? "+" : "";
-  return `${sign}${value.toFixed(decimals)}%`;
+  if (isMissing(value)) return "N/A";
+  // Round first so -0.001 reads "0.00%", not "-0.00%"
+  const rounded = Number(value.toFixed(decimals)) + 0;
+  return `${withSign(rounded.toFixed(decimals), rounded, true)}%`;
 }
 
-/** Text color for a gain (green), loss (red) or unknown/zero value (muted). */
+/** One date format everywhere: "04 Dec 2026". Accepts Date or ISO string. */
+export function formatDate(date: Date | string): string {
+  return format(typeof date === "string" ? new Date(date) : date, "dd MMM yyyy");
+}
+
+/** A Decimal string as quantity without trailing zeros: "12.500000" → "12.5". */
+export function formatQuantity(value: string): string {
+  return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
+}
+
+/** Text color for a gain, loss or unknown/zero value (muted). */
 export function gainLossClass(value: number | null | undefined): string {
   if (value == null || !isFinite(value) || value === 0) return "text-muted-foreground";
-  return value > 0 ? "text-green-500" : "text-red-500";
+  return value > 0 ? "text-gain" : "text-loss";
 }
 
 /** formatCurrency when the currency is known, else the plain number. */
-export function formatAmount(value: number, currency: string | null): string {
-  return currency ? formatCurrency(value, currency) : formatNumber(value);
+export function formatAmount(
+  value: number | null | undefined,
+  currency: string | null,
+  options: CurrencyOptions = {},
+): string {
+  if (currency) return formatCurrency(value, currency, options);
+  if (isMissing(value)) return "N/A";
+  const num = options.compact ? formatCompact(value) : formatNumber(value);
+  return withSign(num, value, options.signed ?? false);
 }
 
 /** Change between two prices, e.g. "+1.20$ (+0.85%)"; null without a usable start price. */
@@ -119,9 +129,8 @@ export function priceChange(
 ): { label: string; diff: number } | null {
   if (from == null || to == null || from === 0) return null;
   const diff = to - from;
-  const sign = diff >= 0 ? "+" : "";
   return {
-    label: `${sign}${formatAmount(diff, currency)} (${formatPercent((diff / from) * 100)})`,
+    label: `${formatAmount(diff, currency, { signed: true })} (${formatPercent((diff / from) * 100)})`,
     diff,
   };
 }

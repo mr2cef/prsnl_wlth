@@ -18,7 +18,7 @@ Ein Stop-Hook führt `npm run check` aus, wenn Code geändert wurde. Ein PostToo
 
 ## Regeln
 
-Coding-Regeln stehen in `.claude/rules/` und werden passend zum bearbeiteten Pfad geladen: `code.md` (alles in `src/`), `server.md` (Seiten, Routen, Actions), `react.md` (Komponenten und UI). Design-Tokens: `docs/STYLE-GUIDE.md`.
+Coding-Regeln stehen in `.claude/rules/` und werden passend zum bearbeiteten Pfad geladen: `code.md` (alles in `src/`), `server.md` (Seiten, Routen, Actions), `react.md` (Komponenten und UI). Design: `docs/design/reference.html` (Referenz), `docs/STYLE-GUIDE.md` (Tokens, Bausteine).
 
 Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier eintragen:
 
@@ -34,8 +34,8 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Transaktionsformular: `TransactionFormSchema`, `transactionFields()`, `emptyTransactionForm()`, `toTransactionPayload()`, `withThousandSeparators()` (`src/lib/transaction-form.ts`), Typ-Auswahl `TransactionTypeSelect`
 - CSV-Import: `previewCsvRows()`, `importablePayloads()` (`src/lib/csv-import.ts`)
 - DCF: `buildDcfDraft()`, `toDcfInputs()`, `valueWithDcf()`, `computeSensitivity()` (`src/lib/dcf.ts`)
-- UI: `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`, `Money`, `Percent`, `FormError`/`FormSuccess`/`FormWarning`, `gainLossClass()`, `formatAmount()`, `priceChange()` (`src/lib/format.ts`), `formatYield()` (`src/lib/format-kpi.ts`) (Übersicht in `docs/STYLE-GUIDE.md`)
-- Zahlen anzeigen: `src/lib/format.ts`, `formatKpi()` (`src/lib/format-kpi.ts`)
+- UI: `SidebarShell`, `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`/`KpiGridSkeleton`, `Money`, `Percent`, `Tag`, `DepotVisibility`, `SegmentedControl`, `Sparkline`, `EmptyState`, `FormError`/`FormSuccess`/`FormWarning`, Charts über `chart-theme.tsx` (`AXIS_PROPS`, `GRID_PROPS`, `TOOLTIP_STYLE`, `CHART_COLORS`, `ChartPanel`, `ChartLegend`). Übersicht und Aussehen: `docs/STYLE-GUIDE.md`, `docs/design/reference.html`
+- Zahlen anzeigen: `formatNumber()`, `formatCompact()`, `formatCurrency(v, cur, { compact, signed })`, `formatAmount()`, `formatPercent()`, `formatQuantity()`, `formatDate()`, `gainLossClass()`, `priceChange()` (`src/lib/format.ts`), `formatKpi()`, `formatYield()` (`src/lib/format-kpi.ts`)
 
 ## Architekturentscheidungen
 

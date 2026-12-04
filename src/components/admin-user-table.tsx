@@ -6,7 +6,8 @@ import { useState } from "react";
 import { AdminCreateUserDialog } from "@/components/admin-create-user-dialog";
 import { AdminDeleteUserDialog } from "@/components/admin-delete-user-dialog";
 import { AdminResetPasswordDialog } from "@/components/admin-reset-password-dialog";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/page-header";
+import { Tag } from "@/components/tag";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDate } from "@/lib/format";
 
 export type EnrichedUser = {
   id: string;
@@ -46,12 +48,16 @@ export function AdminUserTable({ users, currentUserId }: AdminUserTableProps) {
 
   return (
     <>
-      <div className="mb-4 flex items-center justify-end">
-        <Button onClick={() => setCreateDialogOpen(true)} size="sm">
-          <Plus className="mr-2 h-4 w-4" />
-          Create User
-        </Button>
-      </div>
+      <PageHeader
+        title="Users"
+        description={`${users.length} account${users.length !== 1 ? "s" : ""}`}
+        actions={
+          <Button onClick={() => setCreateDialogOpen(true)} size="sm">
+            <Plus className="h-4 w-4" />
+            Create user
+          </Button>
+        }
+      />
       <Table>
         <TableHeader>
           <TableRow>
@@ -60,7 +66,7 @@ export function AdminUserTable({ users, currentUserId }: AdminUserTableProps) {
             <TableHead>Role</TableHead>
             <TableHead>Created</TableHead>
             <TableHead>Depots</TableHead>
-            <TableHead>Last Active</TableHead>
+            <TableHead>Last active</TableHead>
             <TableHead className="w-[50px]"></TableHead>
           </TableRow>
         </TableHeader>
@@ -70,25 +76,17 @@ export function AdminUserTable({ users, currentUserId }: AdminUserTableProps) {
               <TableCell className="font-medium">
                 <span className="flex items-center gap-2">
                   {user.name}
-                  {user.id === currentUserId && (
-                    <Badge variant="secondary" className="text-xs">
-                      You
-                    </Badge>
-                  )}
+                  {user.id === currentUserId && <Tag>You</Tag>}
                 </span>
               </TableCell>
               <TableCell className="text-muted-foreground">{user.email}</TableCell>
               <TableCell>
-                <Badge variant={user.role === "admin" ? "default" : "secondary"}>
-                  {user.role ?? "user"}
-                </Badge>
+                <Tag tone={user.role === "admin" ? "brand" : "neutral"}>{user.role ?? "user"}</Tag>
               </TableCell>
-              <TableCell className="text-muted-foreground">
-                {new Date(user.createdAt).toLocaleDateString("de-DE")}
-              </TableCell>
+              <TableCell className="text-muted-foreground">{formatDate(user.createdAt)}</TableCell>
               <TableCell className="text-muted-foreground">{user.depotCount}</TableCell>
               <TableCell className="text-muted-foreground">
-                {user.lastActive ? new Date(user.lastActive).toLocaleDateString("de-DE") : "Never"}
+                {user.lastActive ? formatDate(user.lastActive) : "Never"}
               </TableCell>
               <TableCell>
                 <DropdownMenu>

@@ -80,7 +80,7 @@ export function AdminResetPasswordDialog({ user, onClose }: AdminResetPasswordDi
                 Cancel
               </AlertDialogCancel>
               <Button onClick={handleReset} disabled={isLoading}>
-                {isLoading ? "Resetting..." : "Reset Password"}
+                {isLoading ? "Resetting..." : "Reset password"}
               </Button>
             </AlertDialogFooter>
           </>
@@ -94,7 +94,7 @@ export function AdminResetPasswordDialog({ user, onClose }: AdminResetPasswordDi
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="flex flex-col gap-2">
-              <Label>Temporary Password</Label>
+              <Label>Temporary password</Label>
               <div className="flex gap-2">
                 <Input
                   value={tempPassword}
@@ -109,11 +109,7 @@ export function AdminResetPasswordDialog({ user, onClose }: AdminResetPasswordDi
                   onClick={handleCopy}
                   title="Copy to clipboard"
                 >
-                  {copied ? (
-                    <Check className="h-4 w-4 text-green-600" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
+                  {copied ? <Check className="h-4 w-4 text-gain" /> : <Copy className="h-4 w-4" />}
                 </Button>
               </div>
             </div>

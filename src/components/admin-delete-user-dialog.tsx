@@ -122,7 +122,7 @@ export function AdminDeleteUserDialog({ user, onClose }: AdminDeleteUserDialogPr
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
           <Button onClick={handleDelete} disabled={!canDelete} variant="destructive">
-            {isDeleting ? "Deleting..." : "Delete User"}
+            {isDeleting ? "Deleting..." : "Delete user"}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

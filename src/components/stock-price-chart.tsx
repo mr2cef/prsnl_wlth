@@ -4,8 +4,9 @@ import { format, parseISO, subMonths, subYears } from "date-fns";
 import { useState, useEffect } from "react";
 import {
   ComposedChart,
-  Area,
   Bar,
+  CartesianGrid,
+  Line,
   XAxis,
   YAxis,
   Tooltip,
@@ -13,10 +14,11 @@ import {
   type TooltipProps,
 } from "recharts";
 
-import { Button } from "@/components/ui/button";
+import { AXIS_PROPS, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/components/chart-theme";
+import { SegmentedControl } from "@/components/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, toastError } from "@/lib/api-client";
-import { formatAmount, formatNumber, gainLossClass, priceChange } from "@/lib/format";
+import { formatAmount, formatCompact, gainLossClass, priceChange, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface StockPriceChartProps {
@@ -81,7 +83,7 @@ function StockTooltip({ active, payload, label, currency }: StockTooltipProps) {
 
   let formattedDate = label;
   try {
-    formattedDate = format(parseISO(label as string), "MMM dd, yyyy");
+    formattedDate = formatDate(label as string);
   } catch {
     // keep original
   }
@@ -91,7 +93,7 @@ function StockTooltip({ active, payload, label, currency }: StockTooltipProps) {
       <p className="mb-1 text-xs text-muted-foreground">{formattedDate}</p>
       {price != null && <p className="text-sm font-medium">{formatAmount(price, currency)}</p>}
       {volume != null && (
-        <p className="mt-0.5 text-xs text-muted-foreground">Vol: {formatNumber(volume, 0)}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">Vol: {formatCompact(volume, 0)}</p>
       )}
     </div>
   );
@@ -156,20 +158,14 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
         )}
 
         {/* Range selectors */}
-        <div className="flex flex-wrap gap-1">
-          {RANGES.map((range) => (
-            <Button
-              key={range}
-              variant={activeRange === range ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 px-2 text-xs"
-              onClick={() => handleRangeChange(range)}
-              disabled={isLoading}
-            >
-              {range}
-            </Button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Time range"
+          options={RANGES}
+          value={activeRange}
+          onChange={handleRangeChange}
+          disabled={isLoading}
+          className="sm:ml-auto"
+        />
       </div>
 
       {/* Chart area */}
@@ -178,12 +174,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
       ) : (
         <ResponsiveContainer width="100%" height={400}>
           <ComposedChart data={chartData} margin={{ top: 4, right: 8, left: 8, bottom: 4 }}>
-            <defs>
-              <linearGradient id="priceGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
+            <CartesianGrid {...GRID_PROPS} />
             <XAxis
               dataKey="date"
               tickFormatter={(d: string) => {
@@ -193,38 +184,30 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
                   return d;
                 }
               }}
-              tick={{ fontSize: 11 }}
+              {...AXIS_PROPS}
               minTickGap={40}
-              axisLine={false}
-              tickLine={false}
             />
             <YAxis
               yAxisId="price"
               domain={["auto", "auto"]}
-              tickFormatter={(v: number) => formatNumber(v, 0)}
-              tick={{ fontSize: 11 }}
+              tickFormatter={(v: number) => formatCompact(v, 0)}
+              {...AXIS_PROPS}
               width={60}
-              axisLine={false}
-              tickLine={false}
             />
             <YAxis yAxisId="volume" hide={true} />
-            <Tooltip
-              content={<StockTooltip currency={currency} />}
-              cursor={{ stroke: "hsl(var(--border))", strokeWidth: 1 }}
-            />
+            <Tooltip content={<StockTooltip currency={currency} />} cursor={TOOLTIP_STYLE.cursor} />
             <Bar
               yAxisId="volume"
               dataKey="volume"
-              fill="hsl(var(--muted-foreground))"
-              fillOpacity={0.2}
+              fill="var(--muted-foreground)"
+              fillOpacity={0.15}
               isAnimationActive={false}
             />
-            <Area
+            <Line
               yAxisId="price"
               dataKey="close"
-              stroke="var(--chart-1)"
-              strokeWidth={2}
-              fill="url(#priceGradient)"
+              stroke={CHART_COLORS.value}
+              strokeWidth={1.5}
               dot={false}
               connectNulls={true}
               isAnimationActive={false}

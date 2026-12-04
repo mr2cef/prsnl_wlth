@@ -5,8 +5,8 @@ import { StockFundamentalsCard } from "@/components/stock-fundamentals-card";
 import { StockHeaderActions } from "@/components/stock-header-actions";
 import { StockPositionCard, type DepotPosition } from "@/components/stock-position-card";
 import { StockPriceChart } from "@/components/stock-price-chart";
+import { Tag } from "@/components/tag";
 import { TickerSearchNav } from "@/components/ticker-search-nav";
-import { Badge } from "@/components/ui/badge";
 import { formatCurrency, gainLossClass, priceChange } from "@/lib/format";
 import { computeHoldings } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
@@ -193,14 +193,14 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="text-2xl font-bold">{upper}</h1>
+            <h1 className="font-mono text-[22px] leading-tight font-semibold">{upper}</h1>
             {stockRow?.name && (
               <span className="text-base text-muted-foreground">{stockRow.name}</span>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {currentPrice != null && currency && (
-              <span className="text-xl font-semibold tabular-nums">
+              <span className="text-xl font-medium tabular-nums">
                 {formatCurrency(currentPrice, currency)}
               </span>
             )}
@@ -242,8 +242,8 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
           <div className="space-y-3 rounded-lg border border-border p-4">
             {(stockRow?.sector || stockRow?.industry) && (
               <div className="flex flex-wrap gap-2">
-                {stockRow?.sector && <Badge variant="secondary">{stockRow.sector}</Badge>}
-                {stockRow?.industry && <Badge variant="secondary">{stockRow.industry}</Badge>}
+                {stockRow?.sector && <Tag>{stockRow.sector}</Tag>}
+                {stockRow?.industry && <Tag>{stockRow.industry}</Tag>}
               </div>
             )}
             {description && (
@@ -262,7 +262,7 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
 
       {/* DCF CALCULATOR SECTION */}
       <div>
-        <SectionHeader title="DCF Valuation" className="mb-3" />
+        <SectionHeader title="DCF valuation" className="mb-3" />
         <DcfCalculator
           ticker={upper}
           apiDefaults={apiDefaults}

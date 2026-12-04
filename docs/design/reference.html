@@ -294,7 +294,7 @@
       }
       .shell {
         display: grid;
-        grid-template-columns: 188px 1fr;
+        grid-template-columns: 224px 1fr;
         min-height: 300px;
       }
       .side {
@@ -1053,8 +1053,9 @@
         </div>
         <p class="lead">
           Currency as symbol after the amount, thousands with commas, two decimals. Compact form
-          (12.5k €) only in KPIs and cards, never in tables. Gains get “+”, losses “−”, zero and
-          unknown are neutral.
+          (12.5k €) only in depot cards, chart axes and company figures like market cap; never in
+          tables or KPIs. Gains get “+”, losses “-”; values that round to zero and unknown values
+          are neutral.
         </p>
         <div class="table-wrap">
           <table>
@@ -1083,7 +1084,7 @@
               </tr>
               <tr>
                 <td>Loss</td>
-                <td class="right num loss">−312.75 €</td>
+                <td class="right num loss">-312.75 €</td>
                 <td class="muted">sign + red</td>
               </tr>
               <tr>
@@ -1123,7 +1124,7 @@
           <code>&lt;PageHeader&gt; · &lt;SectionHeader&gt; · &lt;GroupLabel&gt;</code>
         </div>
         <p class="lead">
-          Sidebar 188 px, content padding 24 px (16 px mobile), 20 px between sections. Page actions
+          Sidebar 224 px, content padding 24 px (16 px mobile), 20 px between sections. Page actions
           sit right of the title; section actions right of the section title. The active nav item
           gets the accent bar, nothing else is colored.
         </p>
@@ -1187,28 +1188,24 @@
         </div>
         <p class="lead">
           One bordered strip, cells divided by hairlines — not one card per number. Label above,
-          value below, optional context line. Color only on gain/loss values.
+          value below. Color only on gain/loss values, which also carry a sign.
         </p>
         <div class="kpis">
           <div class="kpi">
             <div class="label">Market value</div>
             <div class="value num">48,212.40 €</div>
-            <div class="sub muted">incl. 1,920.00 € cash</div>
           </div>
           <div class="kpi">
             <div class="label">Invested</div>
             <div class="value num">41,500.00 €</div>
-            <div class="sub muted">since Mar 2021</div>
           </div>
           <div class="kpi">
             <div class="label">Gain / loss</div>
             <div class="value num gain">+6,712.40 €</div>
-            <div class="sub gain num">+16.17%</div>
           </div>
           <div class="kpi">
             <div class="label">CAGR</div>
             <div class="value num neutral">N/A</div>
-            <div class="sub muted">needs one year of data</div>
           </div>
         </div>
       </section>
@@ -1268,8 +1265,8 @@
                 <td class="right num">52.40 €</td>
                 <td class="right num">44.12 €</td>
                 <td class="right num">2,647.20 €</td>
-                <td class="right num loss">−496.80 €</td>
-                <td class="right num loss">−15.80%</td>
+                <td class="right num loss">-496.80 €</td>
+                <td class="right num loss">-15.80%</td>
                 <td class="right num muted">N/A</td>
                 <td class="right num muted">5.10%</td>
               </tr>
@@ -1425,7 +1422,7 @@
           <a class="card" href="#cards"
             ><h3>Dividends <span class="badge">Public</span></h3>
             <div class="figures">
-              <b class="num">12.9k €</b><span class="num loss">−2.04%</span>
+              <b class="num">12.9k €</b><span class="num loss">-2.04%</span>
             </div>
             <svg data-spark="down" viewBox="0 0 100 36" preserveAspectRatio="none"></svg
           ></a>
@@ -1444,8 +1441,9 @@
           <code>Recharts · --chart-*</code>
         </div>
         <p class="lead">
-          Market value in the accent, invested capital as a dashed foreground line, cash as a faint
-          area. The value axis starts at 0, so the distance between the lines is honest. Horizontal
+          Market value in the accent, invested capital as a dashed muted line that steps at each
+          deposit. The value axis fits the data (a line chart needs no zero baseline); cash shows in
+          the tooltip, not as an area, because it would sit below the visible range. Horizontal
           gridlines only, axis labels in faint text, no chart border inside the panel, no legend
           boxes. Range selector right-aligned above the chart.
         </p>
@@ -1453,17 +1451,13 @@
           <div class="section-header" style="margin-bottom: 10px">
             <div class="legend">
               <span><i style="background: var(--accent)"></i>Market value</span
-              ><span><i style="border-top: 2px dashed var(--fg-muted); height: 0"></i>Invested</span
               ><span
-                ><i
-                  style="background: color-mix(in oklch, var(--fg) 12%, transparent); height: 8px"
-                ></i
-                >Cash</span
+                ><i style="border-top: 2px dashed var(--fg-muted); height: 0"></i>Invested</span
               >
             </div>
             <div class="seg">
-              <button>1M</button><button>6M</button><button class="on">1Y</button><button>5Y</button
-              ><button>Max</button>
+              <button>1M</button><button>3M</button><button>6M</button><button class="on">1Y</button
+              ><button>All</button>
             </div>
           </div>
           <svg
@@ -1482,9 +1476,9 @@
           <code>Button · Input · TextField</code>
         </div>
         <p class="lead">
-          Controls are 32 px high (28 px small). One primary button per view — solid foreground, not
-          the accent. Destructive actions are outlined red until confirmed. Labels above fields,
-          errors below in red, number inputs right-aligned.
+          Controls are 36 px high (32 px small, 28 px in segmented controls). One primary button per
+          view — solid foreground, not the accent. Destructive actions are outlined red until
+          confirmed. Labels above fields, errors below in red, number inputs right-aligned.
         </p>
         <div class="grid-2">
           <div class="stack">
@@ -1662,7 +1656,7 @@
       <section id="badges">
         <div class="sec-head">
           <h2>Badges</h2>
-          <code>Badge · TypeBadge</code>
+          <code>Tag · DepotVisibility</code>
         </div>
         <p class="lead">
           Outlined, 20 px, small caps-ish weight. Color only where the type itself means money in or
@@ -1773,22 +1767,21 @@
           PAD = 12,
           N = 52;
         const invested = Array.from({ length: N }, (_, i) => 36000 + Math.floor(i / 8) * 1100);
-        const cash = Array.from({ length: N }, (_, i) => 1200 + 700 * Math.sin(i / 5) ** 2);
         const value = series(N, 36500, 230, 900, 0.4);
-        const min = 0,
-          max = Math.max(...value) * 1.08;
+        const lo = Math.min(...value, ...invested),
+          hi = Math.max(...value, ...invested),
+          min = lo - (hi - lo) * 0.1,
+          max = hi + (hi - lo) * 0.05;
         const y = (v) => PAD + (1 - (v - min) / (max - min)) * (H - 2 * PAD);
         const grid = [0, 0.25, 0.5, 0.75, 1]
           .map((f) => {
             const v = min + f * (max - min),
               yy = y(v).toFixed(1);
-            return `<line x1="0" x2="${W}" y1="${yy}" y2="${yy}"/><text class="axis" x="4" y="${yy - 4}">${Math.round(v / 1000)}k</text>`;
+            return `<line x1="0" x2="${W}" y1="${yy}" y2="${yy}"/><text class="axis" x="4" y="${yy - 4}">${(v / 1000).toFixed(1)}k</text>`;
           })
           .join("");
-        const cashArea = `${path(cash, W, H, PAD, min, max)} L${W},${H - PAD} L0,${H - PAD} Z`;
         document.getElementById("chart").innerHTML = `
     <g class="grid">${grid}</g>
-    <path d="${cashArea}" fill="color-mix(in oklch, var(--fg) 9%, transparent)"/>
     <path d="${path(invested, W, H, PAD, min, max)}" fill="none" stroke="var(--fg-muted)" stroke-width="1.4" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
     <path d="${path(value, W, H, PAD, min, max)}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
       })();

@@ -142,15 +142,15 @@ export function AddTransactionDialog({
       {/* Only show trigger button in add mode */}
       {!isEdit && (
         <DialogTrigger asChild>
-          <Button variant="outline" size="sm">
-            <PlusIcon className="mr-2 h-4 w-4" />
-            Add Transaction
+          <Button size="sm">
+            <PlusIcon className="h-4 w-4" />
+            Add transaction
           </Button>
         </DialogTrigger>
       )}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit Transaction" : "Add Transaction"}</DialogTitle>
+          <DialogTitle>{isEdit ? "Edit transaction" : "Add transaction"}</DialogTitle>
         </DialogHeader>
 
         <FormSuccess message={quickAddSuccess && "Transaction added! Add another or close."} />
@@ -254,8 +254,8 @@ export function AddTransactionDialog({
                   ? "Saving..."
                   : "Adding..."
                 : isEdit
-                  ? "Save Changes"
-                  : "Add Transaction"}
+                  ? "Save changes"
+                  : "Add transaction"}
             </Button>
           </form>
         </Form>

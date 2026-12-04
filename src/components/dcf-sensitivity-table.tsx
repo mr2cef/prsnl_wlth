@@ -1,4 +1,4 @@
-import { DcfAmount } from "@/components/dcf-result-column";
+import { Money } from "@/components/value";
 import type { SensitivityTable } from "@/lib/dcf";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ export function DcfSensitivityTable({
   return (
     <div className="mt-6">
       <h3 className="mb-3 text-sm font-semibold text-muted-foreground">
-        Sensitivity: Intrinsic Value per Share
+        Sensitivity: intrinsic value per share
       </h3>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-xs">
@@ -48,10 +48,7 @@ export function DcfSensitivityTable({
                       key={di}
                       className={cn(
                         "border p-1.5 text-center tabular-nums",
-                        cell &&
-                          (undervalued
-                            ? "border-green-800/40 bg-green-950/40"
-                            : "border-red-800/40 bg-red-950/40"),
+                        cell && (undervalued ? "bg-gain/10" : "bg-loss/10"),
                         isClose(table.discountRates[di], discountRate) &&
                           isClose(g, terminalGrowthRate) &&
                           "ring-1 ring-foreground/30 ring-inset",
@@ -60,7 +57,7 @@ export function DcfSensitivityTable({
                       {cell ? (
                         <>
                           <div className="font-medium">
-                            <DcfAmount value={cell.intrinsicValuePerShare} currency={currency} />
+                            <Money value={cell.intrinsicValuePerShare} currency={currency} />
                           </div>
                           <div className="mt-0.5 text-[10px] text-muted-foreground">
                             {cell.margin ? formatPercent(cell.margin.marginPct, 0) : "N/A"}

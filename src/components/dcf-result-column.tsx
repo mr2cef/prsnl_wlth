@@ -1,11 +1,7 @@
+import { Money } from "@/components/value";
 import type { DcfValuation } from "@/lib/dcf";
-import { formatAmount, formatNumber, formatPercent, gainLossClass } from "@/lib/format";
+import { formatNumber, formatPercent, gainLossClass } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-/** An amount in the stock's currency, or a plain number when the currency is unknown. */
-export function DcfAmount({ value, currency }: { value: number; currency: string | null }) {
-  return <>{formatAmount(value, currency)}</>;
-}
 
 function Metric({
   label,
@@ -36,23 +32,23 @@ export function DcfResultColumn({
 }) {
   const { margin } = valuation;
   const color = gainLossClass(margin?.marginDollar);
-  const direction = (margin?.marginDollar ?? 0) >= 0 ? "Upside" : "Downside";
+  const direction = (margin?.marginDollar ?? 0) >= 0 ? "upside" : "downside";
 
   return (
     <div className="space-y-3 text-sm">
-      <Metric label="Intrinsic Value / Share" className="text-lg font-semibold">
-        <DcfAmount value={valuation.intrinsicValuePerShare} currency={currency} />
+      <Metric label="Intrinsic value / share" className="text-lg font-semibold">
+        <Money value={valuation.intrinsicValuePerShare} currency={currency} />
       </Metric>
-      <Metric label="Current Market Price">
-        {currentPrice != null ? <DcfAmount value={currentPrice} currency={currency} /> : "N/A"}
+      <Metric label="Market price">
+        <Money value={currentPrice} currency={currency} />
       </Metric>
       {margin && (
         <>
-          <Metric label="Margin of Safety (%)" className={color}>
+          <Metric label="Margin of safety (%)" className={color}>
             {formatPercent(margin.marginPct, 1)}
           </Metric>
-          <Metric label="Margin of Safety (amount)" className={color}>
-            <DcfAmount value={margin.marginDollar} currency={currency} />
+          <Metric label="Margin of safety" className={color}>
+            <Money value={margin.marginDollar} currency={currency} />
           </Metric>
           <Metric label={direction} className={cn("font-semibold", color)}>
             {formatNumber(Math.abs(margin.marginPct), 1)}% {direction}

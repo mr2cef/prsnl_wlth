@@ -2,13 +2,13 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 
 import { DepotCard } from "@/components/depot-card";
+import { EmptyState } from "@/components/empty-state";
 import { GroupLabel, PageHeader } from "@/components/page-header";
 import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
 import type { AllocationEntry } from "@/components/portfolio-allocation-chart";
 import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
 import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Prisma } from "@/generated/prisma/client";
 import { loadDepotValuation } from "@/lib/depot-valuation";
 import { computePerformanceTimeline } from "@/lib/performance";
@@ -82,7 +82,7 @@ export default async function DashboardPage() {
       {/* Portfolio Summary — only shown when user has depots */}
       {currencyGroups.length > 0 && (
         <section>
-          <GroupLabel className="mb-3">Depot Summary</GroupLabel>
+          <GroupLabel className="mb-3">Depot summary</GroupLabel>
           <div className="space-y-6">
             {currencyGroups.map(({ summary, allocation, incomplete }) => (
               <div key={summary.currency}>
@@ -106,10 +106,10 @@ export default async function DashboardPage() {
 
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <GroupLabel>My Depots</GroupLabel>
+          <GroupLabel>My depots</GroupLabel>
           <Button asChild size="sm" variant="outline">
             <Link href="/depots/new">
-              <Plus className="mr-1 h-3 w-3" />
+              <Plus className="h-3 w-3" />
               New
             </Link>
           </Button>
@@ -135,14 +135,15 @@ export default async function DashboardPage() {
             ))}
           </div>
         ) : (
-          <Card>
-            <CardContent className="py-8 text-center">
-              <p className="mb-4 text-muted-foreground">No depots yet. Create your first one.</p>
-              <Button asChild>
-                <Link href="/depots/new">Create Depot</Link>
+          <EmptyState
+            title="No depots yet"
+            description="A depot holds the transactions of one account or strategy."
+            action={
+              <Button asChild size="sm">
+                <Link href="/depots/new">Create depot</Link>
               </Button>
-            </CardContent>
-          </Card>
+            }
+          />
         )}
       </section>
     </div>
