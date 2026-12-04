@@ -2,10 +2,9 @@ import { z } from "zod";
 
 import { notFound } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
-import { findDepotForUser } from "@/lib/depot-access";
+import { UpdateShareSchema } from "@/lib/api/schemas";
+import { findDepotForUser, SHARE_INCLUDE } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
-
-import { SHARE_INCLUDE } from "../share-include";
 
 const Params = z.object({ id: z.string(), userId: z.string() });
 
@@ -18,7 +17,7 @@ async function requireShare(ownerId: string, depotId: string, userId: string) {
 }
 
 export const PATCH = apiRoute(
-  { params: Params, body: z.object({ accessLevel: z.enum(["read", "write"]) }) },
+  { params: Params, body: UpdateShareSchema },
   async ({ user, params, body }) => {
     const where = await requireShare(user.id, params.id, params.userId);
     return prisma.depotShare.update({ where, data: body, include: SHARE_INCLUDE });

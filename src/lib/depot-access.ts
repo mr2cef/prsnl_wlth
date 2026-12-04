@@ -35,3 +35,6 @@ export function findDepotForUser<T extends Omit<Prisma.DepotFindFirstArgs, "wher
     where: { id: depotId, ...depotAccessWhere(userId, access) },
   }) as Promise<Prisma.DepotGetPayload<T> | null>;
 }
+
+/** Shares are always returned with the user they are shared with. */
+export const SHARE_INCLUDE = { user: { select: { id: true, name: true, email: true } } } as const;

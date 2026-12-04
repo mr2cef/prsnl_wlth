@@ -19,3 +19,45 @@ export const DateRangeQuery = z.object({
 /** Search queries shorter than this return no results. */
 export const MIN_SEARCH_LENGTH = 2;
 export const SearchQuery = z.object({ q: z.string().trim().default("") });
+
+// ─── Request bodies (shared with src/lib/api-client.ts) ───────────────────────
+
+export const CreateDepotSchema = z.object({
+  name: z.string().min(1, "Name is required").max(100, "Name too long"),
+  description: z.string().max(500).optional(),
+  currency: z.string().length(3).default("EUR"),
+  isPublic: z.boolean().default(false),
+});
+
+export const UpdateDepotSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  description: z.string().max(500).nullable().optional(),
+  isPublic: z.boolean().optional(),
+  currency: z.string().length(3).optional(),
+});
+
+const AccessLevel = z.enum(["read", "write"]);
+export const AddShareSchema = z.object({
+  userId: z.string().min(1),
+  accessLevel: AccessLevel.default("read"),
+});
+export const UpdateShareSchema = z.object({ accessLevel: AccessLevel });
+
+const rate = (min: number, max: number) => z.number().min(min).max(max).nullable().optional();
+const years = z.number().int().min(1).max(20).nullable().optional();
+export const DcfOverrideSchema = z.object({
+  baseFcf: z.number().nullable().optional(),
+  growthRate1: rate(-1, 10),
+  growthRate2: rate(-1, 10),
+  terminalGrowthRate: rate(-1, 1),
+  discountRate: rate(0.001, 2),
+  stage1Years: years,
+  stage2Years: years,
+});
+
+export const AddWatchlistEntrySchema = z.object({ ticker: TickerSchema });
+export const SetEntryTagsSchema = z.object({ tagIds: z.array(z.string()) });
+export const CreateTagSchema = z.object({
+  name: z.string().trim().min(1).max(50),
+  color: z.string().nullish(),
+});

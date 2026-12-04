@@ -1,15 +1,7 @@
-import { z } from "zod";
-
 import { apiRoute } from "@/lib/api/handler";
+import { CreateDepotSchema } from "@/lib/api/schemas";
 import { depotAccessWhere } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
-
-const CreateDepotSchema = z.object({
-  name: z.string().min(1, "Name is required").max(100, "Name too long"),
-  description: z.string().max(500).optional(),
-  currency: z.string().length(3).default("EUR"),
-  isPublic: z.boolean().default(false),
-});
 
 export const GET = apiRoute({}, async ({ user }) =>
   prisma.depot.findMany({

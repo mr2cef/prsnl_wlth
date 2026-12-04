@@ -1,17 +1,9 @@
-import { z } from "zod";
-
 import { badRequest, notFound } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
+import { AddShareSchema } from "@/lib/api/schemas";
 import { IdParams } from "@/lib/api/schemas";
-import { findDepotForUser } from "@/lib/depot-access";
+import { findDepotForUser, SHARE_INCLUDE } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
-
-import { SHARE_INCLUDE } from "./share-include";
-
-const AddShareSchema = z.object({
-  userId: z.string().min(1),
-  accessLevel: z.enum(["read", "write"]).default("read"),
-});
 
 export const GET = apiRoute({ params: IdParams }, async ({ user, params }) => {
   if (!(await findDepotForUser(params.id, user.id, "owner"))) throw notFound();
