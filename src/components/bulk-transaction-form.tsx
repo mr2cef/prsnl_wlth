@@ -223,21 +223,26 @@ function BulkCell({
   error?: string;
   format?: "number" | "uppercase";
 } & React.ComponentProps<typeof Input>) {
-  const { register, setValue } = useFormContext<BulkFormValues>();
+  const { register, setValue, formState } = useFormContext<BulkFormValues>();
+  const field = register(name);
+  // After a failed submit, revalidate as the user corrects values
+  const set = (value: string) => setValue(name, value, { shouldValidate: formState.isSubmitted });
   const reformat = (value: string, editing: boolean) => {
-    if (format === "uppercase" && !editing) setValue(name, value.toUpperCase());
-    if (format === "number")
-      setValue(name, editing ? stripFormatting(value) : withThousandSeparators(value));
+    if (format === "uppercase" && !editing) set(value.toUpperCase());
+    if (format === "number") set(editing ? stripFormatting(value) : withThousandSeparators(value));
   };
   return (
     <div>
       <Input
-        {...register(name)}
+        {...field}
         {...(format === "number" && { type: "text", inputMode: "decimal" as const })}
         {...input}
         className={cn("h-8 text-xs", error && "border-destructive", className)}
         onFocus={(e) => reformat(e.target.value, true)}
-        onBlur={(e) => reformat(e.target.value, false)}
+        onBlur={(e) => {
+          reformat(e.target.value, false);
+          void field.onBlur(e);
+        }}
       />
       {error && <p className="mt-0.5 text-[10px] text-destructive">{error}</p>}
     </div>

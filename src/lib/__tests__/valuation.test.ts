@@ -41,7 +41,7 @@ describe("valueDepot", () => {
     expect(v.stockValue.toString()).toBe("600");
     expect(v.cash.toString()).toBe("520");
     expect(v.totalValue.toString()).toBe("1120");
-    expect(v.pnl.toString()).toBe("120");
+    expect(v.pnl?.toString()).toBe("120");
     expect(v.pnlPct?.toString()).toBe("12");
     const [sap] = v.holdings;
     expect(sap.pnl?.toString()).toBe("120"); // (60 - 50) * 10 + 20 dividends
@@ -75,12 +75,28 @@ describe("valueDepot", () => {
     expect(v.stockValue.toString()).toBe("60");
     expect(v.missingFxRates).toBe(true);
     expect(v.missingPrices).toBe(false);
+    // Its cost is invested but its value unknown, so a P&L would be a false loss
+    expect(v.pnl).toBeNull();
+    expect(v.pnlPct).toBeNull();
+  });
+
+  it("leaves foreign cash flows without FX rate out instead of adding them unconverted", () => {
+    const v = valueDepot(
+      [cash("CASH_IN", 1000), { ...cash("CASH_IN", 500), currency: "USD" }],
+      quotes({}),
+      rates({ USD: null }),
+      "EUR",
+    );
+    expect(v.cash.toString()).toBe("1000");
+    expect(v.invested.toString()).toBe("1000");
+    expect(v.missingFxRates).toBe(true);
   });
 
   it("flags holdings without a quote", () => {
     const v = valueDepot([trade("BUY", "XYZ", 1, 10)], quotes({ XYZ: null }), rates(), "EUR");
     expect(v.missingPrices).toBe(true);
     expect(v.holdings[0].pnl).toBeNull();
+    expect(v.pnl).toBeNull();
     expect(toHoldingDto(v.holdings[0])).toMatchObject({ currency: "N/A", currentPrice: null });
   });
 
@@ -93,7 +109,7 @@ describe("valueDepot", () => {
     );
     expect(v.cash.toString()).toBe("20");
     expect(v.totalValue.toString()).toBe("570");
-    expect(v.pnl.toString()).toBe("70");
+    expect(v.pnl?.toString()).toBe("70");
   });
 
   it("shows no gain when purchases exceed deposits and prices are unchanged", () => {
@@ -104,7 +120,7 @@ describe("valueDepot", () => {
       "EUR",
     );
     expect(v.cash.toString()).toBe("-1000");
-    expect(v.pnl.toString()).toBe("0");
+    expect(v.pnl?.toString()).toBe("0");
   });
 
   it("converts foreign trades at the current rate until trade-day rates are stored", () => {
@@ -116,7 +132,7 @@ describe("valueDepot", () => {
     );
     expect(v.invested.toString()).toBe("900");
     expect(v.totalValue.toString()).toBe("900");
-    expect(v.pnl.toString()).toBe("0");
+    expect(v.pnl?.toString()).toBe("0");
   });
 
   it("returns no percentage for a depot without invested capital", () => {

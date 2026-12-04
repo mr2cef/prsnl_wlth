@@ -52,19 +52,19 @@ export default async function DashboardPage() {
   const currencyGroups = [...byCurrency].map(([currency, group]) => {
     const value = group.reduce((sum, d) => sum.plus(d.valuation.totalValue), ZERO);
     const invested = group.reduce((sum, d) => sum.plus(d.valuation.invested), ZERO);
-    const pnl = value.minus(invested);
+    const incomplete = group.some((d) => d.valuation.pnl == null);
+    const pnl = incomplete ? null : value.minus(invested);
     const summary: CurrencyGroupSummary = {
       currency,
       totalMarketValue: value.toNumber(),
       totalInvested: invested.toNumber(),
-      pnl: pnl.toNumber(),
-      pnlPct: invested.gt(0) ? pnl.dividedBy(invested).times(100).toNumber() : 0,
+      pnl: pnl?.toNumber() ?? null,
+      pnlPct: pnl && invested.gt(0) ? pnl.dividedBy(invested).times(100).toNumber() : null,
     };
     const allocation: AllocationEntry[] = group.map((d) => ({
       name: d.depot.name,
       value: d.valuation.totalValue.toNumber(),
     }));
-    const incomplete = group.some((d) => d.valuation.missingPrices || d.valuation.missingFxRates);
     return { summary, allocation, incomplete };
   });
 

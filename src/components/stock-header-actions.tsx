@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { api } from "@/lib/api-client";
+import { api, toastError } from "@/lib/api-client";
 
 interface StockHeaderActionsProps {
   ticker: string;
@@ -49,8 +49,9 @@ export function StockHeaderActions({
       } else {
         setWatchlistId((await api.watchlist.add(ticker)).id);
       }
-    } catch {
+    } catch (err) {
       // The button keeps its state, so the user can try again
+      toastError(err, "Could not update the watchlist");
     } finally {
       setWatchlistLoading(false);
     }

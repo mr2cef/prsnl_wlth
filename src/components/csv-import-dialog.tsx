@@ -3,6 +3,7 @@
 import { UploadIcon, AlertCircleIcon, CheckCircle2Icon, XCircleIcon } from "lucide-react";
 import Papa from "papaparse";
 import { useState, useRef } from "react";
+import { toast } from "sonner";
 
 import { FormError } from "@/components/form-message";
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +62,10 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
 
     // Fetch existing transactions for duplicate detection
     // Without them the import still works, just without duplicate detection
-    const existing = await api.transactions.list(depotId).catch(() => []);
+    const existing = await api.transactions.list(depotId).catch(() => {
+      toast.warning("Could not load existing transactions; duplicates will not be detected.");
+      return [];
+    });
 
     Papa.parse<Record<string, string>>(file, {
       header: true,

@@ -22,10 +22,17 @@ export const SearchQuery = z.object({ q: z.string().trim().default("") });
 
 // ─── Request bodies (shared with src/lib/api-client.ts) ───────────────────────
 
+/** ISO 4217 code, stored uppercase: FX lookups compare it with Yahoo's "USD", "EUR". */
+export const CurrencySchema = z
+  .string()
+  .trim()
+  .length(3)
+  .transform((s) => s.toUpperCase());
+
 export const CreateDepotSchema = z.object({
   name: z.string().min(1, "Name is required").max(100, "Name too long"),
   description: z.string().max(500).optional(),
-  currency: z.string().length(3).default("EUR"),
+  currency: CurrencySchema.default("EUR"),
   isPublic: z.boolean().default(false),
 });
 
@@ -33,7 +40,7 @@ export const UpdateDepotSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   description: z.string().max(500).nullable().optional(),
   isPublic: z.boolean().optional(),
-  currency: z.string().length(3).optional(),
+  currency: CurrencySchema.optional(),
 });
 
 const AccessLevel = z.enum(["read", "write"]);

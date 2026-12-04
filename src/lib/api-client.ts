@@ -3,6 +3,7 @@
  * instead of `fetch`. Request types come from the same Zod schemas the routes use.
  * Failed requests throw an `ApiError` carrying the server's `{ error, details }`.
  */
+import { toast } from "sonner";
 import type { z } from "zod";
 
 import type { DepotShare, Prisma, Transaction } from "@/generated/prisma/client";
@@ -212,4 +213,9 @@ export async function pollUntil<T>(
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
   return null;
+}
+
+/** Shows a failed action as an error toast; for actions whose UI has no error slot. */
+export function toastError(err: unknown, fallback: string): void {
+  toast.error(errorMessage(err, fallback));
 }

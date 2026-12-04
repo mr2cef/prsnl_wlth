@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api } from "@/lib/api-client";
+import { api, toastError } from "@/lib/api-client";
 
 export interface DividendRow {
   ticker: string;
@@ -37,8 +37,9 @@ export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
     try {
       await api.dividends.refresh();
       router.refresh();
-    } catch {
+    } catch (err) {
       // The calendar keeps showing the cached dividends
+      toastError(err, "Could not refresh dividends");
     } finally {
       setRefreshing(false);
     }

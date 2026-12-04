@@ -43,12 +43,15 @@ export function withThousandSeparators(value: string): string {
   const trimmed = value.trim();
   // Anything parseAmount would reject ("12,50") stays as typed, so validation sees it
   if (!NUMBER.test(trimmed)) return value;
-  const [, sign, int, fraction] = /^(-?)(\d+)(\.\d+)?$/.exec(stripFormatting(trimmed)) ?? [];
+  const parts = /^(-?)(\d+)(\.\d+)?$/.exec(stripFormatting(trimmed));
+  if (!parts) return value; // ".5", "1e-7": nothing to group
+  const [, sign, int, fraction] = parts;
   return `${sign}${new Intl.NumberFormat("en-US").format(BigInt(int))}${fraction ?? ""}`;
 }
 
-// "1234.5" or "1,234.5". A decimal comma ("12,50") is rejected rather than misread.
-const NUMBER = /^-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/;
+// "1234.5", ".5", "1e-7" (Decimal.toString of tiny amounts) or "1,234.5".
+// A decimal comma ("12,50") is rejected rather than misread.
+const NUMBER = /^-?(\d{1,3}(,\d{3})+(\.\d+)?|\d*\.?\d+(e[-+]?\d+)?)$/i;
 
 /** Parses a typed or imported number; NaN if it is not one. */
 export function parseAmount(value: string | undefined): number {

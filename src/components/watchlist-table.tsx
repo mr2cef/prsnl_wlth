@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api } from "@/lib/api-client";
+import { api, toastError } from "@/lib/api-client";
 import { formatKpi, formatYield } from "@/lib/format-kpi";
 import { TAG_COLORS, getTagColor } from "@/lib/tag-colors";
 
@@ -91,8 +91,9 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
         allTags.filter((t) => selectedIds.has(t.id)),
       );
       setOpen(false);
-    } catch {
+    } catch (err) {
       // The dialog stays open, so the user can try again
+      toastError(err, "Could not save tags");
     } finally {
       setSaving(false);
     }

@@ -5,8 +5,9 @@ export interface CurrencyGroupSummary {
   currency: string;
   totalMarketValue: number;
   totalInvested: number;
-  pnl: number;
-  pnlPct: number;
+  /** Null while prices or FX rates are missing. */
+  pnl: number | null;
+  pnlPct: number | null;
 }
 
 interface PortfolioKpiCardsProps {

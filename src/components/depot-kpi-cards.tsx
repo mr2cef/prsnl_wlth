@@ -19,7 +19,7 @@ export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
   const totalValue = last.totalDepotValue;
   const gainLoss = totalValue - totalInvested;
   const totalReturnPct =
-    totalInvested > 0 ? ((totalValue - totalInvested) / totalInvested) * 100 : 0;
+    totalInvested > 0 ? ((totalValue - totalInvested) / totalInvested) * 100 : null;
 
   // CAGR: (totalDepotValue / investedCapital)^(1/years) - 1
   const daysBetween =
@@ -38,7 +38,7 @@ export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
         { label: "Market Value", value: formatCurrency(totalValue, currency) },
         { label: "Gain / Loss", value: formatCurrency(gainLoss, currency), gainLoss },
         { label: "Total Return", value: formatPercent(totalReturnPct), gainLoss: totalReturnPct },
-        { label: "CAGR", value: cagr != null ? formatPercent(cagr) : "N/A", gainLoss: cagr },
+        { label: "CAGR", value: formatPercent(cagr), gainLoss: cagr },
       ]}
     />
   );

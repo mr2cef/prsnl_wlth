@@ -37,12 +37,6 @@ function priceCacheToQuote(row: Awaited<ReturnType<typeof readLatestPrice>>): St
   };
 }
 
-// ─── getCachedQuote ───────────────────────────────────────────────────────────
-
-/**
- * getCachedQuote — returns the latest StockQuote for ticker, from cache if fresh.
- * Returns null if both providers fail. Never throws.
- */
 /** The cache stores ratios as Decimal; callers and JSON expect plain numbers. */
 function fundamentalsCacheToFundamentals(
   row: Awaited<ReturnType<typeof readFundamentals>>,
@@ -69,6 +63,12 @@ function fundamentalsCacheToFundamentals(
   };
 }
 
+// ─── getCachedQuote ───────────────────────────────────────────────────────────
+
+/**
+ * getCachedQuote — returns the latest StockQuote for ticker, from cache if fresh.
+ * Returns null if both providers fail. Never throws.
+ */
 export async function getCachedQuote(ticker: string): Promise<StockQuote | null> {
   // Cache hit — serve from DB without calling any provider
   const stale = await isPriceStale(ticker);

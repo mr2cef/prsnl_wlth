@@ -15,7 +15,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api-client";
+import { api, toastError } from "@/lib/api-client";
 import { formatAmount, formatNumber, gainLossClass, priceChange } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -133,8 +133,9 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
     try {
       const { data } = await api.stocks.priceHistory(ticker, { from, to });
       setChartData(data);
-    } catch {
-      // keep existing data on error
+    } catch (err) {
+      // The chart keeps the previous range
+      toastError(err, "Could not load price history");
     } finally {
       setIsLoading(false);
     }

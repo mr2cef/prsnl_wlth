@@ -39,9 +39,11 @@ describe("parseAmount", () => {
     ["1234.5", 1234.5],
     ["1,234.5", 1234.5],
     [" 12 ", 12],
+    [".5", 0.5],
+    ["1e-7", 1e-7],
   ])("parses %j", (input, expected) => expect(parseAmount(input)).toBe(expected));
 
-  it.each(["12,50", "1,00", "abc", "", undefined])("rejects %j", (input) =>
+  it.each(["12,50", "1,00", "abc", "", "1.", "e5", undefined])("rejects %j", (input) =>
     expect(parseAmount(input)).toBeNaN(),
   );
 });
@@ -131,5 +133,7 @@ describe("withThousandSeparators", () => {
     ["12,50", "12,50"],
     ["-0.5", "-0.5"],
     ["-1234", "-1,234"],
+    [".5", ".5"],
+    ["1e-7", "1e-7"],
   ])("%s → %s", (input, expected) => expect(withThousandSeparators(input)).toBe(expected));
 });

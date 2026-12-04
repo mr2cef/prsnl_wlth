@@ -40,7 +40,8 @@ export interface DepotValuation {
   stockValue: Prisma.Decimal;
   /** Stock value plus cash. */
   totalValue: Prisma.Decimal;
-  pnl: Prisma.Decimal;
+  /** Null while a holding has no price or FX rate: its cost is in `invested` but its value is not. */
+  pnl: Prisma.Decimal | null;
   pnlPct: Prisma.Decimal | null;
   /** Foreign listing currencies held. */
   foreignCurrencies: string[];
@@ -73,10 +74,12 @@ export function valueDepot(
 
   // TODO(#1): use the stored trade-day Transaction.fxRate once it is recorded; until then
   // foreign trades and dividends are converted at the current rate
+  // Without a rate the amount is left out (flagged as missingFxRates), not added unconverted
   const flows = computeCashFlows(
-    transactions.map((t) => {
+    transactions.flatMap((t) => {
       const rate = rateTo(t.currency);
-      return rate != null && rate !== 1 ? { ...t, fxRate: new Prisma.Decimal(rate) } : t;
+      if (rate == null) return [];
+      return rate !== 1 ? [{ ...t, fxRate: new Prisma.Decimal(rate) }] : [t];
     }),
   );
 
@@ -112,7 +115,11 @@ export function valueDepot(
 
   const stockValue = holdings.reduce((sum, h) => sum.plus(h.marketValue ?? ZERO), ZERO);
   const totalValue = stockValue.plus(flows.cash);
-  const pnl = totalValue.minus(flows.invested);
+  const missingPrices = holdings.some((h) => h.price == null);
+  const missingFxRates =
+    holdings.some((h) => h.price != null && h.fxRate == null) ||
+    transactions.some((t) => rateTo(t.currency) == null);
+  const pnl = missingPrices || missingFxRates ? null : totalValue.minus(flows.invested);
 
   return {
     currency: depotCurrency,
@@ -123,16 +130,14 @@ export function valueDepot(
     stockValue,
     totalValue,
     pnl,
-    pnlPct: flows.invested.gt(0) ? percentOf(pnl, flows.invested) : null,
+    pnlPct: pnl && flows.invested.gt(0) ? percentOf(pnl, flows.invested) : null,
     foreignCurrencies: [
       ...new Set(
         holdings.flatMap((h) => (h.currency && h.currency !== depotCurrency ? [h.currency] : [])),
       ),
     ],
-    missingPrices: holdings.some((h) => h.price == null),
-    missingFxRates:
-      holdings.some((h) => h.price != null && h.fxRate == null) ||
-      transactions.some((t) => rateTo(t.currency) == null),
+    missingPrices,
+    missingFxRates,
   };
 }
 

@@ -128,6 +128,14 @@ describe("formatPercent", () => {
   });
 });
 
+describe("missing values", () => {
+  it("format as N/A", () => {
+    expect(formatNumber(null)).toBe("N/A");
+    expect(formatCurrency(undefined, "EUR")).toBe("N/A");
+    expect(formatPercent(null)).toBe("N/A");
+  });
+});
+
 describe("gainLossClass", () => {
   it.each([
     [12, "text-green-500"],

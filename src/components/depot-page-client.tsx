@@ -96,6 +96,7 @@ export function DepotPageClient({
           depotId={depotId}
           depotName={depotName}
           sellOptions={sellOptions}
+          canWrite={canWrite}
           onMutation={handleMutation}
         />
       </div>
