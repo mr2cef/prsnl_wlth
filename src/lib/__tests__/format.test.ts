@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatNumber, formatCurrency, formatPercent, gainLossClass } from "../format";
+import { formatNumber, formatCurrency, formatPercent, gainLossClass, priceChange } from "../format";
 
 describe("formatNumber", () => {
   // Standard formatting (below 10k)
@@ -136,4 +136,17 @@ describe("gainLossClass", () => {
     [null, "text-muted-foreground"],
     [NaN, "text-muted-foreground"],
   ])("%s → %s", (value, expected) => expect(gainLossClass(value)).toBe(expected));
+});
+
+describe("priceChange", () => {
+  it("labels a gain with sign, amount and percent", () => {
+    expect(priceChange(100, 101.5, "USD")).toEqual({ label: "+1.50$ (+1.50%)", diff: 1.5 });
+  });
+  it("labels a loss without a currency", () => {
+    expect(priceChange(200, 190, null)?.label).toBe("-10.00 (-5.00%)");
+  });
+  it("is null without a start price", () => {
+    expect(priceChange(null, 10, "USD")).toBeNull();
+    expect(priceChange(0, 10, "USD")).toBeNull();
+  });
 });

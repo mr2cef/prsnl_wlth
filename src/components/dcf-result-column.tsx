@@ -1,10 +1,10 @@
 import type { DcfValuation } from "@/lib/dcf";
-import { formatCurrency, formatNumber, gainLossClass } from "@/lib/format";
+import { formatAmount, gainLossClass } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** An amount in the stock's currency, or a plain number when the currency is unknown. */
 export function DcfAmount({ value, currency }: { value: number; currency: string | null }) {
-  return <>{currency ? formatCurrency(value, currency) : formatNumber(value)}</>;
+  return <>{formatAmount(value, currency)}</>;
 }
 
 function Metric({
