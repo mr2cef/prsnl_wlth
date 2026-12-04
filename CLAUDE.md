@@ -1,60 +1,51 @@
 # Depot Manager (prsnl_wlth)
 
-Selbst gehosteter Portfolio-Tracker für eine kleine, vertraute Gruppe von Value-Investoren. Kernidee: sehen, was das Geld relativ zum Einstand wert ist, angereichert mit KPIs (KGV, KBV, DCF), die zeigen, ob eine Aktie wirklich günstig ist. „Depot“ ist der Begriff für Portfolio und wird überall verwendet.
-
-## Stack
-
-Next.js 16 (App Router, RSC) · React 19 · TypeScript · Prisma 7 + SQLite (`better-sqlite3`-Adapter) · Better Auth · shadcn/ui + Tailwind 4 · Recharts · yahoo-finance2 (Finnhub optional) · papaparse · Vitest.
+Selbst gehosteter Portfolio-Tracker für eine kleine Gruppe von Value-Investoren: Depotwert relativ zum Einstand, dazu KPIs (KGV, KBV, DCF). „Depot“ ist der Fachbegriff für Portfolio, überall.
 
 ## Befehle
 
-Paketmanager ist **npm**.
-
 ```bash
-npm install                     # postinstall generiert den Prisma-Client
-npx prisma migrate deploy       # bzw. `migrate dev` bei Schemaänderungen
-npx tsx scripts/seed-admin.ts   # Admin admin@depot.local / admin1234
-npm run dev                     # http://localhost:3000
-npm run check                   # typecheck + lint + format:check + test – vor jedem PR
-npm run format                  # Prettier
-npm run lint:fix
+npm install                       # postinstall generiert den Prisma-Client
+npm run dev                       # http://localhost:3000
+npm run check                     # typecheck + lint + format:check + test
+npx vitest run src/lib/__tests__/holdings.test.ts   # einzelne Testdatei
+npm run lint:fix && npm run format
+npx prisma migrate dev --name <beschreibung>        # Schemaänderung
+npx tsx scripts/seed-admin.ts     # Admin admin@depot.local / admin1234
 ```
 
-## Struktur
+Ein Stop-Hook führt `npm run check` aus, wenn Code geändert wurde. Ein PostToolUse-Hook formatiert jede bearbeitete Datei mit Prettier.
 
-- `src/app/(app)/` – eingeloggte Seiten: dashboard, depots, dividends, stocks/[ticker], watchlist; `src/app/admin/`, `src/app/(auth)/`, `src/app/api/`
-- `src/components/` – Feature-Komponenten; `src/components/ui/` = shadcn
-- `src/lib/holdings.ts`, `performance.ts`, `dcf.ts`, `fx.ts` – Kernlogik
-- `src/lib/stock/` – Provider (Yahoo/Finnhub), Cache (SWR-Stil), FX-Cache
-- `src/lib/format.ts`, `format-kpi.ts` – alle Zahlenformatierung
-- `src/jobs/refresh-stock-cache.ts` – nächtlicher Refresh (croner, via `src/instrumentation.ts`)
-- Prisma-Client wird nach `src/generated/prisma/` generiert (nicht Standardpfad, gitignored)
+## Regeln
+
+Coding-Regeln stehen in `.claude/rules/` und werden passend zum bearbeiteten Pfad geladen: `code.md` (alles in `src/`), `server.md` (Seiten, Routen, Actions), `react.md` (Komponenten und UI). Design-Tokens: `docs/STYLE-GUIDE.md`.
+
+Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier eintragen:
+
+- API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler `notFound()`, `badRequest()`, `conflict()` (`src/lib/api/errors.ts`)
+- Request-Schemas: `TickerSchema`, `IdParams`, `TickerParams`, `DateRangeQuery`, `SearchQuery` (`src/lib/api/schemas.ts`)
+- Depot-Zugriff: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`)
+- Session: `requireUser()`/`requireAdmin()` in Seiten, `assertUser()`/`assertAdmin()` in Server-Actions (`src/lib/session.ts`)
+- Transaktionen: `TransactionInputSchema`, `toTransactionCreateData()`, `ensureStocks()` (`src/lib/transactions.ts`)
+- Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
+- Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`)
+- Zahlen anzeigen: `src/lib/format.ts`, `formatKpi()` (`src/lib/format-kpi.ts`)
 
 ## Architekturentscheidungen
 
-- Transaktionslog ist die einzige Quelle der Wahrheit: Holdings, WACB, P&L und Cash-Saldo werden daraus berechnet. Kein separates Cash-Konto, keine Snapshot-Tabelle, Performance wird on demand aus Transaktionen und PriceCache berechnet.
+- Das Transaktionslog ist die einzige Quelle der Wahrheit. Holdings, WACB, P&L und Cash werden daraus berechnet. Kein Cash-Konto, keine Snapshot-Tabelle.
 - `Transaction.ticker`/`quantity` sind nullable (CASH_IN, CASH_OUT, DIVIDEND).
-- FX: Nur der aktuelle Wert wird konvertiert. Der historische Einstand nutzt `Transaction.fxRate` zum Handelszeitpunkt. FX-Kurse liegen in `FxRateCache`, getrennt von `PriceCache`.
-- Kurse werden nach dem SWR-Prinzip geladen (`getCachedQuoteSWR`): Renders blockieren nie, es gibt ein Skeleton und danach Polling.
-- Sichtbarkeit gilt pro Depot (public/private plus Sharing read/write mit einzelnen Usern). Jeder User hat genau eine Watchlist.
-- Bulk-/CSV-Import läuft atomar via `prisma.$transaction`. Duplikaterkennung vor dem Schreiben über Datum+Typ+Ticker+Preis+Menge.
-- Admin setzt Passwörter nie direkt, sondern erzeugt ein temporäres Passwort plus `mustChangePassword` (Better Auth `additionalFields`).
+- FX: aktueller Wert zum aktuellen Kurs, Einstand zum `Transaction.fxRate` des Handelstags. FX-Kurse in `FxRateCache`, getrennt von `PriceCache`.
+- Kurse nach SWR (`getCachedQuoteSWR`): Renders blockieren nie, Skeleton und danach Polling.
+- Sichtbarkeit pro Depot: public/private plus Freigabe read/write an einzelne User. Jeder User hat genau eine Watchlist.
+- Bulk-/CSV-Import atomar in `prisma.$transaction`, Duplikate vorher über Datum+Typ+Ticker+Preis+Menge erkennen.
+- Admins setzen keine Passwörter, sondern ein temporäres Passwort plus `mustChangePassword`.
 
-## Konventionen
+## Stolperfallen
 
-**Vor jeder Code-Änderung lesen:** `docs/CONVENTIONS.md` (Code: Schichten, API, Geld/Decimal, React, Benennung, Git) und `docs/STYLE-GUIDE.md` (UI). Das Wichtigste in Kürze:
-
-- Seiten und Routen bleiben dünn, die Logik liegt in `src/lib/` als reine, getestete Funktionen.
-- Geld wird mit `Decimal` gerechnet und nur einmal an der Grenze serialisiert. Kein `parseFloat` in Geldrechnungen.
-- Kein doppelter Code: Vor neuem Code in `src/lib/` und `src/components/` nach einem passenden Baustein suchen und ihn erweitern. Ein Muster, das zum zweiten Mal auftaucht, wird ein gemeinsamer Helper. Nur zufällig ähnlicher Code bleibt getrennt.
-- Vorhandene Bausteine benutzen, nicht nachbauen:
-  - API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler mit `notFound()`, `badRequest()`, `conflict()` (`src/lib/api/errors.ts`)
-  - Depot-Zugriff: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`). Keine eigenen `isPublic`/`shares`-Rechteabfragen
-  - Session: `requireUser()`/`requireAdmin()` in Server-Seiten (Redirect), `assertUser()`/`assertAdmin()` in Server-Actions (wirft) (`src/lib/session.ts`)
-  - Transaktionen: `TransactionInputSchema`, `toTransactionCreateData()`, `ensureStocks()` (`src/lib/transactions.ts`)
-  - Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
-  - Zahlen anzeigen: `src/lib/format.ts`, `formatKpi()`
-- `npm run check` muss grün sein. Commits folgen Conventional Commits.
+- Der Prisma-Client wird nach `src/generated/prisma/` generiert (gitignored). Fehlt er, `npx prisma generate`.
+- npm 12 führt Install-Skripte nur für Pakete in `allowScripts` (`package.json`) aus. Neue Pakete mit nativem Build dort eintragen. Nach einem Node-Update `npm rebuild better-sqlite3`.
+- Prisma-`Decimal` wird in JSON zum String, `BigInt` braucht einen Replacer (erledigt `apiRoute`).
 
 ## Rahmenbedingungen
 
@@ -64,8 +55,6 @@ npm run lint:fix
 
 ## Arbeitsweise
 
-Kein GSD. Gearbeitet wird in Versionen über GitHub. Die ausführliche Fassung liegt im Claude-Memory unter `conventions.md`.
-
-- **Backlog = GitHub Issues.** Jede Version ist ein Milestone (z. B. `v0.2.0`), Labels sind `bug`, `enhancement`, `tech-debt`, `fx` und `deployment`. Offene Arbeit: `gh issue list --milestone v0.2.0`.
-- **Branches:** `main` enthält nur released Versionen. Pro Milestone gibt es einen Sammel-Branch `feat/v<version>`, pro Issue einen Branch davon (`refactor/<nr>-…`). Issue-PRs gehen in den Sammel-Branch, der Sammel-Branch geht erst nach `main`, wenn der Milestone fertig ist.
-- **Release:** Jeder Merge nach `main` ist ein Release: Version in `package.json`, `CHANGELOG.md`, Tag `vX.Y.Z`, `gh release create`. Details: `docs/CONVENTIONS.md` → Git.
+- Backlog sind GitHub Issues, jede Version ist ein Milestone (`gh issue list --milestone v0.2.0`). Labels: `bug`, `enhancement`, `tech-debt`, `fx`, `deployment`.
+- `main` enthält nur released Versionen. Pro Milestone ein Sammel-Branch `feat/v<version>`, pro Issue ein Branch davon. Issue-PRs gehen in den Sammel-Branch. Ablauf: Skill `/issue <nr>`.
+- Jeder Merge nach `main` ist ein Release: nur über `/release <version>` und nur auf Anweisung.
