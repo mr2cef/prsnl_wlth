@@ -2,7 +2,7 @@
 
 Visual design system reference. Documents colors, dark mode architecture, radius system, font setup, page layout patterns, and installed component inventory.
 
-**Companion document:** See `CONVENTIONS.md` for code patterns, number formatting, gain/loss colors, typography scale, card structure, icon sizing, rounding, spacing, and data patterns. This guide covers what CONVENTIONS.md explicitly excludes: the raw design system tokens and layout shell implementation.
+**Companion:** The rules for writing UI code (number formatting, gain/loss colors, sizes, spacing) live in `.claude/rules/react.md`. This file is the reference for design tokens and the layout shell.
 
 ---
 
@@ -218,7 +218,7 @@ The base radius is `0.625rem` (10px at default browser font size). All radius to
 
 In Tailwind, these map to `rounded-sm`, `rounded-md`, `rounded-lg`, `rounded-xl`, `rounded-2xl`, `rounded-3xl`, `rounded-4xl`. The base is `rounded-lg`.
 
-For which class applies to which element type (cards, buttons, badges), see the Rounding table in `CONVENTIONS.md`.
+For which class applies to which element type, see `.claude/rules/react.md`.
 
 ---
 
@@ -246,7 +246,7 @@ However, `globals.css` overrides the font via CSS variables:
 }
 ```
 
-And `CONVENTIONS.md` lists the actual font stack as Geist Sans / Geist Mono.
+The actual font stack is Geist Sans / Geist Mono.
 
 **Result:** Inter is loaded and applied to `<body>` via `inter.className`, but Tailwind's `font-sans` utility resolves to `--font-geist-sans`. Components using `font-sans` (directly or via shadcn/ui defaults) will use Geist. Any unstyled text that inherits from `<body>` directly uses Inter.
 
@@ -387,149 +387,3 @@ Installed components in `src/components/ui/`:
 **Chart component note:** `chart.tsx` is a custom shadcn/ui chart wrapper that injects CSS chart token variables into a `ChartContainer`. All Recharts charts in the app go through this component to receive the correct `chart-1`…`chart-5` token colours.
 
 ---
-
-## Component & Layout Rules
-
-Moved here from CONVENTIONS.md (2026-12-04). This file covers everything visual; `docs/CONVENTIONS.md` covers code. These rules will be replaced by shared UI building blocks in #19.
-
-### Numbers & Financial Figures
-
-#### tabular-nums (MANDATORY)
-
-All financial figures **must** use the `tabular-nums` Tailwind class for digit alignment. This applies to:
-
-- Currency amounts (prices, market values, P&L, cost basis)
-- Percentages (returns, yields, margins)
-- Ratios (P/E, P/B, D/E, EV/EBITDA)
-- Quantities (shares, counts in financial context)
-
-```tsx
-// Correct
-<TableCell className="text-right tabular-nums">$1,234.56</TableCell>
-<p className="text-2xl font-bold tabular-nums">{formatCurrency(value)}</p>
-
-// WRONG — does nothing (arbitrary font-family syntax, not font-variant-numeric)
-<p className="font-[tabular-nums]">...</p>
-```
-
-**Where applied:**
-
-- Table cells with numeric data
-- KPI card values
-- Inline financial figures
-- Sensitivity table cells
-
-#### Number Formatting
-
-- Use `formatCurrency()`, `formatNumber()`, `formatCompact()` from `src/lib/format.ts`
-- Use `formatKpi()` from `src/lib/format-kpi.ts` for nullable KPI values (returns "N/A" for null/undefined)
-- Never show `0` or blank for missing data — use "N/A"
-- Prisma `Decimal` values serialized as strings across RSC boundary — wrap with `Number()` before calling `.toFixed()`
-
-#### Gain/Loss Colors
-
-| State             | Class                                  |
-| ----------------- | -------------------------------------- |
-| Positive / gain   | `text-green-500` or `text-emerald-500` |
-| Negative / loss   | `text-red-500`                         |
-| Neutral / unknown | `text-muted-foreground`                |
-
-### Typography
-
-#### Font Stack
-
-- Sans: `--font-geist-sans` (variable)
-- Mono: `--font-geist-mono` (variable)
-
-#### Text Sizes
-
-| Context           | Size       | Weight          | Extra                     |
-| ----------------- | ---------- | --------------- | ------------------------- |
-| KPI card values   | `text-2xl` | `font-bold`     | `tabular-nums`            |
-| Section headings  | `text-lg`  | `font-semibold` | —                         |
-| Table headers     | `text-sm`  | `font-medium`   | —                         |
-| Table data        | `text-sm`  | normal          | `tabular-nums` on numbers |
-| Labels / captions | `text-xs`  | `font-medium`   | `text-muted-foreground`   |
-| Body text         | `text-sm`  | normal          | —                         |
-
-### Components
-
-#### Card Structure
-
-```tsx
-<Card>
-  {" "}
-  {/* rounded-xl border shadow-sm py-6 */}
-  <CardHeader>
-    {" "}
-    {/* px-6 gap-2 */}
-    <CardTitle>Title</CardTitle> {/* font-semibold leading-none */}
-  </CardHeader>
-  <CardContent>
-    {" "}
-    {/* px-6 */}
-    {/* content */}
-  </CardContent>
-</Card>
-```
-
-#### Icon Sizing
-
-| Context                       | Size      |
-| ----------------------------- | --------- |
-| Small (badges, inline)        | `h-3 w-3` |
-| Standard (buttons, nav)       | `h-4 w-4` |
-| Large (dialogs, empty states) | `h-8 w-8` |
-
-#### Rounding
-
-| Element                     | Class                       |
-| --------------------------- | --------------------------- |
-| Cards                       | `rounded-xl` (Card default) |
-| Containers, inputs, buttons | `rounded-md`                |
-| Badges, pills, avatars      | `rounded-full`              |
-| Smaller elements            | `rounded-sm`                |
-
-### Layout
-
-#### Responsive Breakpoints
-
-- Mobile-first: base styles for 375px+
-- `sm:` — tablet adjustments (e.g., show hidden columns: `hidden sm:table-cell`)
-- `md:` — desktop layout (e.g., page padding: `p-4 md:p-6`)
-- `lg:` — wide desktop (e.g., multi-column grids)
-
-#### Common Grid Patterns
-
-```tsx
-// KPI cards — 2-col mobile, flex desktop
-<div className="grid grid-cols-2 gap-3 md:flex md:gap-3">
-
-// Holdings metrics — responsive 2→4 cols
-<div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-
-// Fundamentals — responsive 2→3→5 cols
-<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-```
-
-#### Spacing Scale
-
-Most common values:
-
-- Gaps: `gap-2`, `gap-3`, `gap-4`
-- Padding: `px-3`/`px-4`, `py-2`/`py-3`
-- Vertical stacks: `space-y-4`, `space-y-2`, `space-y-1.5`
-
-### Color System
-
-- OKLch color space with full light/dark mode
-- CSS custom properties defined in `src/app/globals.css`
-- shadcn/ui semantic tokens: `background`, `foreground`, `primary`, `secondary`, `muted`, `accent`, `destructive`
-- Charts: `chart-1` through `chart-5`
-- Dark mode is default
-
----
-
-## Relationship to CONVENTIONS.md
-
-STYLE-GUIDE.md = visual design (tokens, layout, component styling). CONVENTIONS.md = code (structure, data flow, error handling, tooling). New visual rules go here, new code rules go there.
