@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatNumber, formatCurrency, formatPercent } from "../format";
+import { formatNumber, formatCurrency, formatPercent, gainLossClass } from "../format";
 
 describe("formatNumber", () => {
   // Standard formatting (below 10k)
@@ -126,4 +126,14 @@ describe("formatPercent", () => {
   it("respects custom decimals", () => {
     expect(formatPercent(12.3456, 1)).toBe("+12.3%");
   });
+});
+
+describe("gainLossClass", () => {
+  it.each([
+    [12, "text-green-500"],
+    [-0.5, "text-red-500"],
+    [0, "text-muted-foreground"],
+    [null, "text-muted-foreground"],
+    [NaN, "text-muted-foreground"],
+  ])("%s → %s", (value, expected) => expect(gainLossClass(value)).toBe(expected));
 });
