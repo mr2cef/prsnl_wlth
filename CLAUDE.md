@@ -29,6 +29,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Transaktionen: `TransactionInputSchema`, `toTransactionCreateData()`, `ensureStocks()` (`src/lib/transactions.ts`)
 - Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
 - Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`)
+- Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
 - Zahlen anzeigen: `src/lib/format.ts`, `formatKpi()` (`src/lib/format-kpi.ts`)
 
 ## Architekturentscheidungen
