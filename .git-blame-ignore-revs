@@ -1,0 +1,8 @@
+# Reine Formatierungs-Commits, von git blame ignoriert
+# Lokal aktivieren: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: format codebase with prettier
+92ece40cbe4693af64802cea1c04ea4b27e2b070
+
+# style: apply eslint autofixes (import order, type imports)
+1f7b5530a366dcd6c226b58be6f6ffdb78e97c29
