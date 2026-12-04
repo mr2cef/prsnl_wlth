@@ -4,8 +4,10 @@ A personal portfolio tracker for value investors. Track your holdings, calculate
 
 ## Prerequisites
 
-- Node.js 18+ (required by Next.js 16)
+- Node.js 20.9+ (required by Next.js 16; tested up to Node 26)
 - npm (the only supported package manager)
+
+npm 12+ blocks dependency install scripts by default. The packages that must build (Prisma, `better-sqlite3`, `esbuild`) are approved in `allowScripts` in `package.json`. After upgrading one of them, approve the new version with `npm install-scripts approve <pkg>`.
 
 ## Quick Start
 
