@@ -14,8 +14,6 @@ export const badRequest = (message: string, details?: unknown) =>
 
 export const unauthorized = () => new HttpError(401, "Unauthorized");
 
-export const forbidden = (message = "Forbidden") => new HttpError(403, message);
-
 /** Also used for resources the user may not see, so their existence is not revealed. */
 export const notFound = (message = "Not found") => new HttpError(404, message);
 
