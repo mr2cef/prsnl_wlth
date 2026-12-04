@@ -46,7 +46,7 @@ npm run lint:fix
 
 - Seiten und Routen bleiben dünn, die Logik liegt in `src/lib/` als reine, getestete Funktionen.
 - Geld wird mit `Decimal` gerechnet und nur einmal an der Grenze serialisiert. Kein `parseFloat` in Geldrechnungen.
-- Was mindestens zweimal vorkommt, wird eine gemeinsame Funktion oder Komponente.
+- **Nie Code doppelt schreiben.** Vor dem Schreiben in `src/lib/` und `src/components/` nach Vorhandenem suchen und überlegen, ob ein Wrapper, Helper oder eine gemeinsame Komponente den Code klarer macht. Wiederkehrende Muster werden zusammengeführt. Nur echt Gleiches wird abstrahiert, nicht zufällig Ähnliches.
 - `npm run check` muss grün sein. Commits folgen Conventional Commits.
 
 ## Rahmenbedingungen

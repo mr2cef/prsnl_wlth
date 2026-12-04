@@ -17,6 +17,15 @@ Regeln mit einem Issue-Verweis beschreiben den **Zielzustand** von v0.2.0. Neuer
 - **ESLint** prüft unter anderem Import-Reihenfolge, `import type`, `eqeqeq`, `no-console` und `no-explicit-any`. Ausnahmen per `eslint-disable` nur mit Begründung im selben Kommentar.
 - Reine Formatierungs-Commits kommen in `.git-blame-ignore-revs`.
 
+## Grundprinzip: Erst abstrahieren, dann schreiben
+
+**Code wird nie doppelt geschrieben.** Das ist die wichtigste Regel in diesem Dokument.
+
+1. **Vor dem Schreiben suchen.** Erst in `src/lib/` und `src/components/` nach einer passenden Funktion, einem Wrapper oder einer Komponente suchen. Gibt es etwas Ähnliches, wird es erweitert und nicht daneben neu geschrieben.
+2. **Vor dem Schreiben überlegen**, ob ein Abstraktionsschritt den Code klarer macht: ein Wrapper für wiederkehrende Abläufe (z. B. `apiRoute()`), ein Helper für wiederkehrende Abfragen (z. B. `findDepotForUser()`), ein gemeinsames Schema, eine gemeinsame Komponente.
+3. **Zusammenführen, sobald ein Muster zweimal auftaucht.** Wer beim Schreiben ein bestehendes Muster wiedererkennt, führt beide Stellen zu einer gemeinsamen Abstraktion zusammen, statt zu kopieren und anzupassen.
+4. **Grenze:** Abstrahiert wird nur, was mehrfach vorkommt _und_ dasselbe bedeutet. Was nur zufällig ähnlich aussieht, bleibt getrennt. Eine Abstraktion muss den Code einfacher machen, nicht nur kürzer.
+
 ## Schichten: Wo gehört welcher Code hin?
 
 ```
@@ -33,7 +42,7 @@ src/
 1. **Seiten und Routen enthalten keine Geschäftslogik.** Sie holen Session und Daten über `lib/`-Funktionen, rufen eine Berechnung auf und rendern bzw. antworten. Was über das Zusammenstecken hinausgeht, gehört nach `lib/`.
 2. **Berechnungen sind reine Funktionen ohne I/O** (keine Prisma- oder Netzwerkaufrufe) und haben Unit-Tests. Beispiele: `holdings.ts`, `dcf.ts`, `fx.ts`.
 3. **Datenzugriff** (Prisma) liegt in `lib/`-Funktionen und nicht verstreut in Komponenten.
-4. Was mindestens zweimal gebraucht wird, wird eine gemeinsame Funktion oder Komponente. Kopieren mit Anpassen ist kein Muster.
+4. Gemeinsam genutzter Code liegt in `lib/` bzw. `components/`, siehe Grundprinzip oben.
 
 ## API-Routen ([#17](https://github.com/mr2cef/prsnl_wlth/issues/17))
 
