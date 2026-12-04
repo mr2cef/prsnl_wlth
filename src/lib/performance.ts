@@ -1,10 +1,8 @@
 import { eachDayOfInterval, format } from "date-fns";
-import YahooFinance from "yahoo-finance2";
 
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-
-const yf = new YahooFinance();
+import { yahoo as yf } from "@/lib/stock/yahoo-client";
 
 export interface ChartPoint {
   date: string; // ISO date string "YYYY-MM-DD"

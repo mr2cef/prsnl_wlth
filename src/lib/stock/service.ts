@@ -120,6 +120,18 @@ export async function warmTickerCache(ticker: string): Promise<void> {
   ]);
 }
 
+/**
+ * For a ticker the user just added: if it was never cached, warm synchronously so
+ * the data is there when the UI polls; otherwise refresh in the background.
+ */
+export async function warmTickerCacheOnAdd(ticker: string): Promise<void> {
+  if ((await readLatestPrice(ticker)) === null) {
+    await warmTickerCache(ticker);
+  } else {
+    after(() => warmTickerCache(ticker));
+  }
+}
+
 // ─── Internal fetch helpers ───────────────────────────────────────────────────
 
 async function fetchQuoteWithFallback(ticker: string): Promise<StockQuote | null> {
