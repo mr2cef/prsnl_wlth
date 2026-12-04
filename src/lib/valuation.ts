@@ -36,7 +36,7 @@ export interface DepotValuation {
   dividends: Prisma.Decimal;
   /** Sum of the holdings that could be valued, in the depot currency. */
   stockValue: Prisma.Decimal;
-  /** Stock value plus cash; negative cash (purchases without deposit) counts as 0. */
+  /** Stock value plus cash. */
   totalValue: Prisma.Decimal;
   pnl: Prisma.Decimal;
   pnlPct: Prisma.Decimal | null;
@@ -66,7 +66,17 @@ export function valueDepot(
   fxRates: Map<string, number | null>,
   depotCurrency: string,
 ): DepotValuation {
-  const flows = computeCashFlows(transactions);
+  const rateTo = (currency: string | null | undefined): number | null =>
+    currency == null || currency === depotCurrency ? 1 : (fxRates.get(currency) ?? null);
+
+  // TODO(#1): use the stored trade-day Transaction.fxRate once it is recorded; until then
+  // foreign trades and dividends are converted at the current rate
+  const flows = computeCashFlows(
+    transactions.map((t) => {
+      const rate = rateTo(t.currency);
+      return rate != null && rate !== 1 ? { ...t, fxRate: new Prisma.Decimal(rate) } : t;
+    }),
+  );
 
   const dividendsByTicker = new Map<string, Prisma.Decimal>();
   for (const t of transactions) {
@@ -81,8 +91,7 @@ export function valueDepot(
     const price = quote?.price != null ? new Prisma.Decimal(quote.price) : null;
     const dividends = dividendsByTicker.get(h.ticker) ?? ZERO;
     const pnl = price ? price.minus(h.avgCost).times(h.quantity).plus(dividends) : null;
-    const rate =
-      currency === depotCurrency ? 1 : currency != null ? (fxRates.get(currency) ?? null) : null;
+    const rate = currency != null ? rateTo(currency) : null;
     const fxRate = rate != null ? new Prisma.Decimal(rate) : null;
     return {
       ...h,
@@ -93,12 +102,13 @@ export function valueDepot(
       pnlPct: pnl ? percentOf(pnl, h.totalCost) : null,
       fxRate,
       marketValue: price && fxRate ? price.times(h.quantity).times(fxRate) : null,
+      // TODO(#1): convert the cost part at the trade-day rate instead of today's
       convertedPnl: pnl && fxRate ? pnl.times(fxRate) : null,
     };
   });
 
   const stockValue = holdings.reduce((sum, h) => sum.plus(h.marketValue ?? ZERO), ZERO);
-  const totalValue = stockValue.plus(Prisma.Decimal.max(flows.cash, 0));
+  const totalValue = stockValue.plus(flows.cash);
   const pnl = totalValue.minus(flows.invested);
 
   return {
@@ -110,14 +120,16 @@ export function valueDepot(
     stockValue,
     totalValue,
     pnl,
-    pnlPct: flows.invested.isPositive() ? percentOf(pnl, flows.invested) : null,
+    pnlPct: flows.invested.gt(0) ? percentOf(pnl, flows.invested) : null,
     foreignCurrencies: [
       ...new Set(
         holdings.flatMap((h) => (h.currency && h.currency !== depotCurrency ? [h.currency] : [])),
       ),
     ],
     missingPrices: holdings.some((h) => h.price == null),
-    missingFxRates: holdings.some((h) => h.price != null && h.fxRate == null),
+    missingFxRates:
+      holdings.some((h) => h.price != null && h.fxRate == null) ||
+      transactions.some((t) => rateTo(t.currency) == null),
   };
 }
 

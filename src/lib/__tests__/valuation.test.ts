@@ -20,13 +20,13 @@ describe("computeCashFlows", () => {
     expect(flows.dividends.toString()).toBe("5");
   });
 
-  it("counts net purchase cost as invested when there are no deposits", () => {
+  it("counts net purchase cost as invested when there are no deposits; cash holds dividends", () => {
     const flows = computeCashFlows([
       trade("BUY", "AAPL", 2, 100, 1),
       trade("SELL", "AAPL", 1, 120, 1),
     ]);
     expect(flows.invested.toString()).toBe("82"); // 201 - (120 - 1)
-    expect(flows.cash.toString()).toBe("-82");
+    expect(flows.cash.toString()).toBe("0");
   });
 });
 
@@ -84,17 +84,43 @@ describe("valueDepot", () => {
     expect(toHoldingDto(v.holdings[0])).toMatchObject({ currency: "N/A", currentPrice: null });
   });
 
-  it("does not count negative cash as value", () => {
-    // Bought without a deposit: value is the stock, invested is its cost
+  it("values a depot without deposits including its dividends", () => {
     const v = valueDepot(
-      [trade("BUY", "SAP", 10, 50)],
+      [trade("BUY", "SAP", 10, 50), cash("DIVIDEND", 20, "SAP")],
       quotes({ SAP: { price: 55, currency: "EUR" } }),
       rates(),
       "EUR",
     );
-    expect(v.cash.toString()).toBe("-500");
-    expect(v.totalValue.toString()).toBe("550");
-    expect(v.pnl.toString()).toBe("50");
+    expect(v.cash.toString()).toBe("20");
+    expect(v.totalValue.toString()).toBe("570");
+    expect(v.pnl.toString()).toBe("70");
+  });
+
+  it("shows no gain when purchases exceed deposits and prices are unchanged", () => {
+    const v = valueDepot(
+      [cash("CASH_IN", 1000), trade("BUY", "SAP", 10, 200)],
+      quotes({ SAP: { price: 200, currency: "EUR" } }),
+      rates(),
+      "EUR",
+    );
+    expect(v.cash.toString()).toBe("-1000");
+    expect(v.pnl.toString()).toBe("0");
+  });
+
+  it("converts foreign trades at the current rate until trade-day rates are stored", () => {
+    const v = valueDepot(
+      [{ ...trade("BUY", "AAPL", 10, 100), currency: "USD" }],
+      quotes({ AAPL: { price: 100, currency: "USD" } }),
+      rates({ USD: 0.9 }),
+      "EUR",
+    );
+    expect(v.invested.toString()).toBe("900");
+    expect(v.totalValue.toString()).toBe("900");
+    expect(v.pnl.toString()).toBe("0");
+  });
+
+  it("returns no percentage for a depot without invested capital", () => {
+    expect(valueDepot([], quotes({}), rates(), "EUR").pnlPct).toBeNull();
   });
 });
 

@@ -57,13 +57,14 @@ export default async function DashboardPage() {
       totalMarketValue: value.toNumber(),
       totalInvested: invested.toNumber(),
       pnl: pnl.toNumber(),
-      pnlPct: invested.isPositive() ? pnl.dividedBy(invested).times(100).toNumber() : 0,
+      pnlPct: invested.gt(0) ? pnl.dividedBy(invested).times(100).toNumber() : 0,
     };
     const allocation: AllocationEntry[] = group.map((d) => ({
       name: d.depot.name,
       value: d.valuation.totalValue.toNumber(),
     }));
-    return { summary, allocation };
+    const incomplete = group.some((d) => d.valuation.missingPrices || d.valuation.missingFxRates);
+    return { summary, allocation, incomplete };
   });
 
   return (
@@ -79,15 +80,20 @@ export default async function DashboardPage() {
       {currencyGroups.length > 0 && (
         <section>
           <h2 className="mb-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
-            Portfolio Summary
+            Depot Summary
           </h2>
           <div className="space-y-6">
-            {currencyGroups.map(({ summary, allocation }) => (
+            {currencyGroups.map(({ summary, allocation, incomplete }) => (
               <div key={summary.currency}>
                 {currencyGroups.length > 1 && (
-                  <p className="mb-2 text-xs text-muted-foreground">{summary.currency} Portfolio</p>
+                  <p className="mb-2 text-xs text-muted-foreground">{summary.currency} Depots</p>
                 )}
                 <PortfolioKpiCards group={summary} />
+                {incomplete && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Some holdings have no current price or FX rate yet and are not included.
+                  </p>
+                )}
                 <div className="mt-4">
                   <PortfolioAllocationChart data={allocation} />
                 </div>

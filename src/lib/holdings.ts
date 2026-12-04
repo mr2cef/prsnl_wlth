@@ -22,6 +22,8 @@ export interface TxnInput {
   quantity: Prisma.Decimal | null;
   price: Prisma.Decimal;
   fees: Prisma.Decimal;
+  /** Currency of price and fees. */
+  currency?: string;
   /** Rate to the depot currency on the trade date. */
   fxRate?: Prisma.Decimal;
 }
@@ -114,7 +116,7 @@ export function computeHoldings(transactions: TxnInput[]): Map<string, Holding> 
 }
 
 export interface CashFlows {
-  /** Cash in the depot currency; negative when stock was bought without a deposit. */
+  /** Cash in the depot currency. Negative only if purchases exceed the deposits. */
   cash: Prisma.Decimal;
   /** Money put into the depot: net deposits, or net purchase cost if there are no deposits. */
   invested: Prisma.Decimal;
@@ -129,8 +131,9 @@ export const NO_CASH_FLOWS: CashFlows = {
 };
 
 /**
- * Depots that record deposits (CASH_IN) count deposits as invested capital.
- * Older depots without deposits count the net purchase cost instead.
+ * Depots that record deposits (CASH_IN) count deposits as invested capital and pay
+ * trades from cash. Older depots without deposits count each purchase as money put in
+ * and each sale as money taken out; their cash holds only dividends.
  */
 export function investsFromDeposits(transactions: Pick<TxnInput, "type">[]): boolean {
   return transactions.some((t) => t.type === "CASH_IN");
@@ -140,8 +143,8 @@ export function investsFromDeposits(transactions: Pick<TxnInput, "type">[]): boo
  * Applies one transaction to the cash flows. Amounts are converted with the
  * transaction's historical `fxRate` (1 when absent).
  *
- * - BUY:      cash -= qty * price + fees
- * - SELL:     cash += qty * price - fees
+ * - BUY:      cash -= qty * price + fees  (invested += … without deposits)
+ * - SELL:     cash += qty * price - fees  (invested -= … without deposits)
  * - CASH_IN:  cash += price, CASH_OUT: cash -= price  (price holds the amount)
  * - DIVIDEND: cash += price
  */
@@ -158,20 +161,15 @@ export function applyCashFlow(flows: CashFlows, txn: TxnInput, fromDeposits: boo
       return { ...flows, cash: flows.cash.minus(amount), invested: flows.invested.minus(amount) };
     case "DIVIDEND":
       return { ...flows, cash: flows.cash.plus(amount), dividends: flows.dividends.plus(amount) };
-    case "BUY": {
-      const cost = tradeValue.plus(fees);
-      return {
-        ...flows,
-        cash: flows.cash.minus(cost),
-        invested: fromDeposits ? flows.invested : flows.invested.plus(cost),
-      };
+    case "BUY":
+    case "SELL": {
+      // Cash spent (BUY) or received (SELL)
+      const outflow = txn.type === "BUY" ? tradeValue.plus(fees) : tradeValue.minus(fees).negated();
+      // Without deposits, a purchase counts as money put in and a sale as money taken out
+      return fromDeposits
+        ? { ...flows, cash: flows.cash.minus(outflow) }
+        : { ...flows, invested: flows.invested.plus(outflow) };
     }
-    case "SELL":
-      return {
-        ...flows,
-        cash: flows.cash.plus(tradeValue).minus(fees),
-        invested: fromDeposits ? flows.invested : flows.invested.minus(tradeValue).plus(fees),
-      };
     default:
       return flows;
   }

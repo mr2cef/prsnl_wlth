@@ -156,13 +156,14 @@ export async function computePerformanceTimeline(
     // Skip days with missing prices for any held ticker
     if (!allPricesAvailable) continue;
 
+    // Clamped for the stacked chart only; the total uses the real balance
     const clampedCash = Prisma.Decimal.max(flows.cash, 0);
     points.push({
       date: dateStr,
       investedCapital: flows.invested.toNumber(),
       stockHoldings: marketValue.toNumber(),
       cashBalance: clampedCash.toNumber(),
-      totalDepotValue: marketValue.plus(clampedCash).toNumber(),
+      totalDepotValue: marketValue.plus(flows.cash).toNumber(),
       dividendAccumulated: flows.dividends.toNumber(),
     });
   }
