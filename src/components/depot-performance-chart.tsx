@@ -78,9 +78,7 @@ function CustomTooltip({ active, payload, hasCash }: CustomTooltipProps) {
 }
 
 export function DepotPerformanceChart({ data }: DepotPerformanceChartProps) {
-  if (data.length === 0) return null;
-
-  // Dynamic Y-axis domain (PERF-01)
+  // Y-axis fits the data range; a fixed 0 baseline would flatten meaningful movements
   const yDomain = useMemo<[number, number]>(() => {
     if (data.length === 0) return [0, 1];
     const yMax = Math.max(
@@ -93,7 +91,9 @@ export function DepotPerformanceChart({ data }: DepotPerformanceChartProps) {
     return [Math.max(0, yMin - padding), yMax + padding * 0.5];
   }, [data]);
 
-  // Conditional cash area (PERF-02)
+  // Hooks must run before any early return (rules of hooks)
+  if (data.length === 0) return null;
+
   const hasCash = data.some((p) => p.cashBalance > 0);
 
   // Gain/loss color for gap fill
