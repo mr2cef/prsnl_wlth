@@ -23,7 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { api } from "@/lib/api-client";
-import { formatKpi } from "@/lib/format-kpi";
+import { formatKpi, formatYield } from "@/lib/format-kpi";
 import { TAG_COLORS, getTagColor } from "@/lib/tag-colors";
 
 export interface WatchlistRow {
@@ -382,7 +382,7 @@ export function WatchlistTable({
                       {row.kpisLoading && row.dividendYield === null ? (
                         <Skeleton className="ml-auto h-4 w-10" />
                       ) : row.dividendYield !== null ? (
-                        `${formatKpi(String(parseFloat(row.dividendYield) * 100))}%`
+                        formatYield(row.dividendYield)
                       ) : (
                         "N/A"
                       )}

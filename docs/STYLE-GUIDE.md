@@ -1,8 +1,28 @@
 # Style Guide: Depot Manager
 
-Visual design system reference. Documents colors, dark mode architecture, radius system, font setup, page layout patterns, and installed component inventory.
+Visual design system reference. Documents the UI building blocks, colors, dark mode architecture, radius system, font setup, page layout patterns, and installed component inventory.
 
 **Companion:** The rules for writing UI code (number formatting, gain/loss colors, sizes, spacing) live in `.claude/rules/react.md`. This file is the reference for design tokens and the layout shell.
+
+---
+
+## UI Building Blocks — what to use when
+
+Use these instead of repeating Tailwind classes. They carry the typography, colors, `tabular-nums` and N/A handling.
+
+| Need                                                  | Use                                                | File                              |
+| ----------------------------------------------------- | -------------------------------------------------- | --------------------------------- |
+| Page title, optional subtitle and actions             | `<PageHeader title description actions />`         | `src/components/page-header.tsx`  |
+| Section title (Holdings, Performance, …) with actions | `<SectionHeader title actions />`                  | `src/components/page-header.tsx`  |
+| Small uppercase label above a group of cards          | `<GroupLabel>My Depots</GroupLabel>`               | `src/components/page-header.tsx`  |
+| Row of KPI cards                                      | `<KpiGrid kpis={[{ label, value, gainLoss? }]} />` | `src/components/kpi-card.tsx`     |
+| Amount with currency                                  | `<Money value currency colored? />`                | `src/components/value.tsx`        |
+| Percentage with sign                                  | `<Percent value colored? />`                       | `src/components/value.tsx`        |
+| Gain/loss color on any element                        | `gainLossClass(value)`                             | `src/lib/format.ts`               |
+| Dividend yield (fraction → %)                         | `formatYield(value)`                               | `src/lib/format-kpi.ts`           |
+| Error / success message in a form or dialog           | `<FormError message />`, `<FormSuccess message />` | `src/components/form-message.tsx` |
+
+`Money` and `Percent` accept numbers and the Decimal strings the server sends, and show "N/A" for missing values. `colored` colors by sign: green gain, red loss, muted zero/unknown.
 
 ---
 
@@ -266,25 +286,6 @@ Every page inside the app shell uses the same outer wrapper:
 
 - `p-4 md:p-6` — 16px mobile padding, 24px desktop
 - `space-y-4 md:space-y-6` — 16px vertical gap between sections on mobile, 24px on desktop
-
-### Page Title Block
-
-```tsx
-<div>
-  <h1 className="text-2xl font-bold text-foreground">Page Title</h1>
-  <p className="mt-1 text-sm text-muted-foreground">Subtitle or context line</p>
-</div>
-```
-
-### Section Header
-
-```tsx
-<h2 className="mb-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
-  Section Name
-</h2>
-```
-
-Used for named sections within a page (e.g., "Portfolio Summary", "My Depots"). Small, uppercase, muted — subordinate to the page title.
 
 ### App Shell Layout
 

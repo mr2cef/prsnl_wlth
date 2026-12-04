@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { AddTransactionDialog } from "@/components/add-transaction-dialog";
 import { HoldingsTable, type HoldingRow } from "@/components/holdings-table";
+import { SectionHeader } from "@/components/page-header";
 import { api, pollUntil } from "@/lib/api-client";
 
 interface DepotHoldingsSectionProps {
@@ -64,16 +65,18 @@ export function DepotHoldingsSection({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-foreground">Holdings</h2>
-        {canWrite && (
-          <AddTransactionDialog
-            depotId={depotId}
-            sellOptions={sellOptions}
-            onAdded={handleTransactionAdded}
-          />
-        )}
-      </div>
+      <SectionHeader
+        title="Holdings"
+        actions={
+          canWrite && (
+            <AddTransactionDialog
+              depotId={depotId}
+              sellOptions={sellOptions}
+              onAdded={handleTransactionAdded}
+            />
+          )
+        }
+      />
       <HoldingsTable
         holdings={holdings}
         cashBalance={cashBalance}

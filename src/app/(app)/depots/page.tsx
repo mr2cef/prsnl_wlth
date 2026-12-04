@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 
 import { DepotCard } from "@/components/depot-card";
+import { GroupLabel, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { depotAccessWhere } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
@@ -25,26 +26,22 @@ export default async function DepotsPage() {
 
   return (
     <div className="space-y-4 p-4 md:space-y-6 md:p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Depots</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your portfolios, public depots, and depots shared with you
-          </p>
-        </div>
-        <Button asChild>
-          <Link href="/depots/new">
-            <Plus className="mr-2 h-4 w-4" />
-            New Depot
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        title="Depots"
+        description="Your depots, public depots, and depots shared with you"
+        actions={
+          <Button asChild>
+            <Link href="/depots/new">
+              <Plus className="mr-2 h-4 w-4" />
+              New Depot
+            </Link>
+          </Button>
+        }
+      />
 
       {myDepots.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
-            My Depots
-          </h2>
+          <GroupLabel className="mb-3">My Depots</GroupLabel>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {myDepots.map((depot) => (
               <DepotCard
@@ -65,9 +62,7 @@ export default async function DepotsPage() {
 
       {sharedDepots.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
-            Shared with me
-          </h2>
+          <GroupLabel className="mb-3">Shared with me</GroupLabel>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {sharedDepots.map((depot) => (
               <DepotCard
@@ -89,9 +84,7 @@ export default async function DepotsPage() {
 
       {publicDepots.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
-            Public Depots
-          </h2>
+          <GroupLabel className="mb-3">Public Depots</GroupLabel>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {publicDepots.map((depot) => (
               <DepotCard

@@ -14,3 +14,9 @@ export function formatKpi(value: string | null | undefined, decimals = 2): strin
   if (!isFinite(num)) return "N/A";
   return formatNumber(num, decimals);
 }
+
+/** A dividend yield stored as a fraction ("0.0231") shown as a percentage ("2.31%"). */
+export function formatYield(fraction: string | null | undefined): string {
+  const num = fraction == null ? NaN : parseFloat(fraction);
+  return isFinite(num) ? `${formatNumber(num * 100)}%` : "N/A";
+}

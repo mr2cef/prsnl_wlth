@@ -1,6 +1,6 @@
 "use client";
 
-import { Card, CardContent } from "@/components/ui/card";
+import { KpiGrid } from "@/components/kpi-card";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import type { ChartPoint } from "@/lib/performance";
 
@@ -30,53 +30,16 @@ export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
       ? (Math.pow(totalValue / totalInvested, 1 / years) - 1) * 100
       : null;
 
-  const kpis = [
-    {
-      label: "Total Invested",
-      value: formatCurrency(totalInvested, currency),
-      colored: false,
-    },
-    {
-      label: "Market Value",
-      value: formatCurrency(totalValue, currency),
-      colored: false,
-    },
-    {
-      label: "Gain / Loss",
-      value: formatCurrency(gainLoss, currency),
-      colored: true,
-      positive: gainLoss >= 0,
-    },
-    {
-      label: "Total Return",
-      value: formatPercent(totalReturnPct),
-      colored: true,
-      positive: totalReturnPct >= 0,
-    },
-    {
-      label: "CAGR",
-      value: cagr != null ? formatPercent(cagr) : "N/A",
-      colored: cagr != null,
-      positive: cagr != null && cagr >= 0,
-    },
-  ];
-
   return (
-    <div className="grid grid-cols-2 gap-3 md:flex md:gap-3">
-      {kpis.map((kpi) => (
-        <Card key={kpi.label} className="py-3">
-          <CardContent className="px-4 py-0">
-            <p className="text-xs text-muted-foreground">{kpi.label}</p>
-            <p
-              className={`mt-0.5 text-2xl font-bold tabular-nums ${
-                kpi.colored ? (kpi.positive ? "text-green-500" : "text-red-500") : "text-foreground"
-              }`}
-            >
-              {kpi.value}
-            </p>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
+    <KpiGrid
+      className="grid-cols-2 md:flex"
+      kpis={[
+        { label: "Total Invested", value: formatCurrency(totalInvested, currency) },
+        { label: "Market Value", value: formatCurrency(totalValue, currency) },
+        { label: "Gain / Loss", value: formatCurrency(gainLoss, currency), gainLoss },
+        { label: "Total Return", value: formatPercent(totalReturnPct), gainLoss: totalReturnPct },
+        { label: "CAGR", value: cagr != null ? formatPercent(cagr) : "N/A", gainLoss: cagr },
+      ]}
+    />
   );
 }

@@ -13,7 +13,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-import { formatNumber } from "@/lib/format";
+import { formatNumber, gainLossClass } from "@/lib/format";
 import type { ChartPoint } from "@/lib/performance";
 
 interface DepotPerformanceChartProps {
@@ -66,7 +66,7 @@ function CustomTooltip({ active, payload, hasCash }: CustomTooltipProps) {
         </p>
         <p className="text-muted-foreground">
           Gain/Loss:{" "}
-          <span className={`font-medium ${isPositive ? "text-green-500" : "text-red-500"}`}>
+          <span className={`font-medium ${gainLossClass(gainLoss)}`}>
             {isPositive ? "+" : ""}
             {formatNumber(gainLoss)} ({isPositive ? "+" : ""}
             {gainLossPct.toFixed(2)}%)

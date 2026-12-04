@@ -141,6 +141,7 @@ describe("toHoldingDto", () => {
       unrealizedPnl: "30.00",
       unrealizedPnlPct: "10.00",
       currency: "USD",
+      nativeMarketValue: "330.00",
       convertedMarketValue: "297.00",
       convertedPnl: "27.00",
       fxRate: 0.9,

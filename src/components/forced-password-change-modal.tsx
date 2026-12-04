@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { FormError } from "@/components/form-message";
 import { PasswordStrengthBar } from "@/components/password-strength-bar";
 import { Button } from "@/components/ui/button";
 import {
@@ -109,11 +110,7 @@ export function ForcedPasswordChangeModal() {
               autoComplete="new-password"
             />
           </div>
-          {error && (
-            <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
-            </div>
-          )}
+          <FormError message={error} />
           <DialogFooter>
             <Button type="submit" disabled={isLoading} className="w-full">
               {isLoading ? "Changing..." : "Set New Password"}

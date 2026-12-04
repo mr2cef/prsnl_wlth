@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 
+import { FormError, FormSuccess } from "@/components/form-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -101,16 +102,8 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
 
   return (
     <div className="space-y-4">
-      {error && (
-        <div className="rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3">
-          <p className="text-sm text-destructive">{error}</p>
-        </div>
-      )}
-      {success && (
-        <div className="rounded-md border border-green-500/20 bg-green-500/10 px-4 py-3">
-          <p className="text-sm text-green-500">{success}</p>
-        </div>
-      )}
+      <FormError message={error} />
+      <FormSuccess message={success} />
 
       {/* Search input */}
       <div className="relative">

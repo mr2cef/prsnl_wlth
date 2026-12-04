@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { FormError } from "@/components/form-message";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -46,11 +47,7 @@ export default function LoginPage() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
-          {error && (
-            <div className="rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3">
-              <p className="text-sm text-destructive">{error}</p>
-            </div>
-          )}
+          <FormError message={error} />
 
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>

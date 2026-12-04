@@ -3,6 +3,7 @@
 import { Copy, Check } from "lucide-react";
 import { useState } from "react";
 
+import { FormError } from "@/components/form-message";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -73,11 +74,7 @@ export function AdminResetPasswordDialog({ user, onClose }: AdminResetPasswordDi
                 sessions and force a password change on next login.
               </AlertDialogDescription>
             </AlertDialogHeader>
-            {error && (
-              <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
-              </div>
-            )}
+            <FormError message={error} />
             <AlertDialogFooter>
               <AlertDialogCancel onClick={handleClose} disabled={isLoading}>
                 Cancel

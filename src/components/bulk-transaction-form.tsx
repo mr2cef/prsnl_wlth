@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
+import { FormError, FormSuccess } from "@/components/form-message";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -115,16 +116,13 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
           <DialogTitle>Bulk Transaction Entry</DialogTitle>
         </DialogHeader>
 
-        {successCount !== null && (
-          <div className="rounded-md bg-green-500/10 px-3 py-2 text-sm text-green-600">
-            {successCount} transaction{successCount !== 1 ? "s" : ""} added. Add more or close.
-          </div>
-        )}
-        {submitError && (
-          <div className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {submitError}
-          </div>
-        )}
+        <FormSuccess
+          message={
+            successCount !== null &&
+            `${successCount} transaction${successCount !== 1 ? "s" : ""} added. Add more or close.`
+          }
+        />
+        <FormError message={submitError} />
 
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
           {/* Column headers */}

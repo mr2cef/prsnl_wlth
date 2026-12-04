@@ -4,7 +4,7 @@ import Link from "next/link";
 import { MarketValueSparkline } from "@/components/market-value-sparkline";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { formatCurrency, formatPercent } from "@/lib/format";
+import { Money, Percent } from "@/components/value";
 import type { ChartPoint } from "@/lib/performance";
 import { cn } from "@/lib/utils";
 
@@ -85,20 +85,12 @@ export function DepotCard({
           {/* Market value and P&L% — only when props provided (dashboard context) */}
           {(marketValue !== undefined || pnlPct !== undefined) && (
             <div className="mt-2 flex items-center gap-3 text-xs">
-              <span className="font-medium text-foreground tabular-nums">
-                {marketValue != null ? formatCurrency(marketValue, currency) : "—"}
-              </span>
-              <span
-                className={`font-medium tabular-nums ${
-                  pnlPct != null
-                    ? pnlPct >= 0
-                      ? "text-green-500"
-                      : "text-red-500"
-                    : "text-muted-foreground"
-                }`}
-              >
-                {pnlPct != null ? formatPercent(pnlPct) : "—"}
-              </span>
+              <Money
+                value={marketValue}
+                currency={currency}
+                className="font-medium text-foreground"
+              />
+              <Percent value={pnlPct} colored className="font-medium" />
             </div>
           )}
 

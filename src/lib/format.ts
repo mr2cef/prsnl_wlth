@@ -95,3 +95,9 @@ export function formatPercent(value: number, decimals = 2): string {
   const sign = value >= 0 ? "+" : "";
   return `${sign}${value.toFixed(decimals)}%`;
 }
+
+/** Text color for a gain (green), loss (red) or unknown/zero value (muted). */
+export function gainLossClass(value: number | null | undefined): string {
+  if (value == null || !isFinite(value) || value === 0) return "text-muted-foreground";
+  return value > 0 ? "text-green-500" : "text-red-500";
+}

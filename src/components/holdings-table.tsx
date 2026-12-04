@@ -12,8 +12,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCurrency, formatPercent } from "@/lib/format";
-import { formatKpi } from "@/lib/format-kpi";
+import { Money, Percent } from "@/components/value";
+import { gainLossClass } from "@/lib/format";
+import { formatKpi, formatYield } from "@/lib/format-kpi";
+import { cn } from "@/lib/utils";
 import type { HoldingDto } from "@/lib/valuation";
 
 export interface HoldingRow extends HoldingDto {
@@ -91,13 +93,9 @@ export function HoldingsTable({
         </TableHeader>
         <TableBody>
           {holdings.map((row) => {
-            const pnlIsPositive = row.unrealizedPnl !== null && !row.unrealizedPnl.startsWith("-");
-            const pnlIsNegative = row.unrealizedPnl !== null && row.unrealizedPnl.startsWith("-");
-            const pnlClass = pnlIsPositive
-              ? "text-green-500"
-              : pnlIsNegative
-                ? "text-red-500"
-                : "text-muted-foreground";
+            const pnlClass = gainLossClass(
+              row.unrealizedPnl === null ? null : Number(row.unrealizedPnl),
+            );
 
             return (
               <TableRow key={row.ticker}>
@@ -111,88 +109,36 @@ export function HoldingsTable({
                 </TableCell>
                 <TableCell className="tabular-nums">{stripTrailingZeros(row.quantity)}</TableCell>
                 <TableCell className="tabular-nums">
-                  {formatCurrency(parseFloat(row.avgCost), row.currency)}
+                  <Money value={row.avgCost} currency={row.currency} />
                 </TableCell>
                 <TableCell className="tabular-nums">
                   {isLoading && row.currentPrice === null ? (
                     <Skeleton className="h-4 w-20" />
-                  ) : row.currentPrice !== null ? (
-                    formatCurrency(parseFloat(row.currentPrice), row.currency)
                   ) : (
-                    <span className="text-muted-foreground">N/A</span>
+                    <Money value={row.currentPrice} currency={row.currency} />
                   )}
                 </TableCell>
                 <TableCell className="hidden w-24 p-1 sm:table-cell">
                   <PriceSparkline data={row.sparklineData} />
                 </TableCell>
-                {/* Market Value — dual-currency cell */}
                 <TableCell className="tabular-nums">
-                  {row.currentPrice !== null ? (
-                    <div>
-                      {row.convertedMarketValue !== null ? (
-                        <span
-                          title={
-                            row.currency !== depotCurrency && row.fxRate != null
-                              ? `1 ${row.currency} = ${row.fxRate.toFixed(4)} ${depotCurrency}`
-                              : undefined
-                          }
-                        >
-                          {formatCurrency(parseFloat(row.convertedMarketValue), depotCurrency)}
-                        </span>
-                      ) : (
-                        <span>
-                          {formatCurrency(
-                            parseFloat(row.currentPrice) * parseFloat(row.quantity),
-                            row.currency,
-                          )}
-                        </span>
-                      )}
-                      {row.currency !== depotCurrency && row.convertedMarketValue !== null && (
-                        <div className="text-xs text-muted-foreground">
-                          {formatCurrency(
-                            parseFloat(row.currentPrice) * parseFloat(row.quantity),
-                            row.currency,
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-muted-foreground">N/A</span>
-                  )}
-                </TableCell>
-                {/* Total P&L — dual-currency cell */}
-                <TableCell className={`tabular-nums ${pnlClass}`}>
-                  {row.unrealizedPnl !== null ? (
-                    <div>
-                      {row.convertedPnl !== null ? (
-                        <span
-                          title={
-                            row.currency !== depotCurrency && row.fxRate != null
-                              ? `1 ${row.currency} = ${row.fxRate.toFixed(4)} ${depotCurrency}`
-                              : undefined
-                          }
-                        >
-                          {formatCurrency(parseFloat(row.convertedPnl), depotCurrency)}
-                        </span>
-                      ) : (
-                        <span>{formatCurrency(parseFloat(row.unrealizedPnl), row.currency)}</span>
-                      )}
-                      {row.currency !== depotCurrency && row.convertedPnl !== null && (
-                        <div className="text-xs text-muted-foreground">
-                          {formatCurrency(parseFloat(row.unrealizedPnl), row.currency)}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-muted-foreground">N/A</span>
-                  )}
+                  <DualCurrencyValue
+                    native={row.nativeMarketValue}
+                    converted={row.convertedMarketValue}
+                    row={row}
+                    depotCurrency={depotCurrency}
+                  />
                 </TableCell>
                 <TableCell className={`tabular-nums ${pnlClass}`}>
-                  {row.unrealizedPnlPct !== null ? (
-                    formatPercent(parseFloat(row.unrealizedPnlPct))
-                  ) : (
-                    <span className="text-muted-foreground">N/A</span>
-                  )}
+                  <DualCurrencyValue
+                    native={row.unrealizedPnl}
+                    converted={row.convertedPnl}
+                    row={row}
+                    depotCurrency={depotCurrency}
+                  />
+                </TableCell>
+                <TableCell className={`tabular-nums ${pnlClass}`}>
+                  <Percent value={row.unrealizedPnlPct} />
                 </TableCell>
                 <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
                   {isLoading && row.peRatio === null ? (
@@ -211,10 +157,8 @@ export function HoldingsTable({
                 <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
                   {isLoading && row.dividendYield === null ? (
                     <Skeleton className="ml-auto h-4 w-10" />
-                  ) : row.dividendYield !== null ? (
-                    `${formatKpi(String(parseFloat(row.dividendYield) * 100))}%`
                   ) : (
-                    <span className="text-muted-foreground">N/A</span>
+                    formatYield(row.dividendYield)
                   )}
                 </TableCell>
                 <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
@@ -239,10 +183,8 @@ export function HoldingsTable({
               <TableCell className="font-medium text-muted-foreground italic">CASH</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
-              <TableCell
-                className={`tabular-nums ${parseFloat(cashBalance) < 0 ? "text-red-500" : ""}`}
-              >
-                {formatCurrency(parseFloat(cashBalance), depotCurrency)}
+              <TableCell className={cn("tabular-nums", Number(cashBalance) < 0 && "text-red-500")}>
+                <Money value={cashBalance} currency={depotCurrency} />
               </TableCell>
               <TableCell className="hidden text-muted-foreground sm:table-cell">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
@@ -257,6 +199,45 @@ export function HoldingsTable({
           )}
         </TableBody>
       </Table>
+    </div>
+  );
+}
+
+/**
+ * An amount in the depot currency with the listing-currency amount below it for
+ * foreign holdings. Falls back to the listing currency when no FX rate is known.
+ */
+function DualCurrencyValue({
+  native,
+  converted,
+  row,
+  depotCurrency,
+}: {
+  native: string | null;
+  converted: string | null;
+  row: HoldingRow;
+  depotCurrency: string;
+}) {
+  if (native === null) return <span className="text-muted-foreground">N/A</span>;
+  if (converted === null) return <Money value={native} currency={row.currency} />;
+
+  const foreign = row.currency !== depotCurrency;
+  return (
+    <div>
+      <span
+        title={
+          foreign && row.fxRate != null
+            ? `1 ${row.currency} = ${row.fxRate.toFixed(4)} ${depotCurrency}`
+            : undefined
+        }
+      >
+        <Money value={converted} currency={depotCurrency} />
+      </span>
+      {foreign && (
+        <div className="text-xs text-muted-foreground">
+          <Money value={native} currency={row.currency} />
+        </div>
+      )}
     </div>
   );
 }

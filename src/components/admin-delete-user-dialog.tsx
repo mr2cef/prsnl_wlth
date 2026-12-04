@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 
+import { FormError } from "@/components/form-message";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -114,11 +115,7 @@ export function AdminDeleteUserDialog({ user, onClose }: AdminDeleteUserDialogPr
                   autoComplete="off"
                 />
               </div>
-              {error && (
-                <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  {error}
-                </div>
-              )}
+              <FormError message={error} />
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>

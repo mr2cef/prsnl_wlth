@@ -1,5 +1,6 @@
 import { formatDistanceToNow } from "date-fns";
 
+import { SectionHeader } from "@/components/page-header";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { formatKpi } from "@/lib/format-kpi";
 
@@ -63,7 +64,7 @@ export function StockFundamentalsCard(props: StockFundamentalsCardProps) {
 
   return (
     <div>
-      <h2 className="mb-3 text-lg font-semibold">Fundamentals</h2>
+      <SectionHeader title="Fundamentals" className="mb-3" />
       <div className="rounded-lg border border-border p-4">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {KPI_ITEMS.map(({ label, key }) => (

@@ -8,6 +8,7 @@ import { CsvImportDialog } from "@/components/csv-import-dialog";
 import { DepotHoldingsSection } from "@/components/depot-holdings-section";
 import { DepotPerformanceSection } from "@/components/depot-performance-section";
 import type { HoldingRow } from "@/components/holdings-table";
+import { SectionHeader } from "@/components/page-header";
 import { TransactionHistory, type TransactionRow } from "@/components/transaction-history";
 
 interface DepotPageClientProps {
@@ -79,15 +80,17 @@ export function DepotPageClient({
 
       {/* Transaction history section */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-foreground">Transaction History</h2>
-          {canWrite && (
-            <div className="hidden items-center gap-3 sm:flex">
-              <BulkTransactionForm depotId={depotId} onSubmitted={handleMutation} />
-              <CsvImportDialog depotId={depotId} onImported={handleMutation} />
-            </div>
-          )}
-        </div>
+        <SectionHeader
+          title="Transaction History"
+          actions={
+            canWrite && (
+              <div className="hidden items-center gap-3 sm:flex">
+                <BulkTransactionForm depotId={depotId} onSubmitted={handleMutation} />
+                <CsvImportDialog depotId={depotId} onImported={handleMutation} />
+              </div>
+            )
+          }
+        />
         <TransactionHistory
           transactions={transactions}
           depotId={depotId}

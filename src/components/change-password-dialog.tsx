@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { FormError, FormSuccess } from "@/components/form-message";
 import { PasswordStrengthBar } from "@/components/password-strength-bar";
 import { Button } from "@/components/ui/button";
 import {
@@ -123,16 +124,8 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
               autoComplete="new-password"
             />
           </div>
-          {error && (
-            <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
-            </div>
-          )}
-          {success && (
-            <div className="rounded-md border border-green-500/20 bg-green-500/10 px-3 py-2 text-sm text-green-700 dark:text-green-400">
-              Password changed successfully.
-            </div>
-          )}
+          <FormError message={error} />
+          <FormSuccess message={success && "Password changed successfully."} />
           <DialogFooter>
             <Button
               type="button"

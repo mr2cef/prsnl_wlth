@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 
 import { DepotCard } from "@/components/depot-card";
+import { GroupLabel, PageHeader } from "@/components/page-header";
 import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
 import type { AllocationEntry } from "@/components/portfolio-allocation-chart";
 import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
@@ -69,19 +70,15 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-4 p-4 md:space-y-6 md:p-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">
-          Welcome back{user.name ? `, ${user.name}` : ""}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">Here is an overview of your depots</p>
-      </div>
+      <PageHeader
+        title={`Welcome back${user.name ? `, ${user.name}` : ""}`}
+        description="Here is an overview of your depots"
+      />
 
       {/* Portfolio Summary — only shown when user has depots */}
       {currencyGroups.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
-            Depot Summary
-          </h2>
+          <GroupLabel className="mb-3">Depot Summary</GroupLabel>
           <div className="space-y-6">
             {currencyGroups.map(({ summary, allocation, incomplete }) => (
               <div key={summary.currency}>
@@ -105,9 +102,7 @@ export default async function DashboardPage() {
 
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-medium tracking-wide text-muted-foreground uppercase">
-            My Depots
-          </h2>
+          <GroupLabel>My Depots</GroupLabel>
           <Button asChild size="sm" variant="outline">
             <Link href="/depots/new">
               <Plus className="mr-1 h-3 w-3" />

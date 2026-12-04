@@ -600,7 +600,7 @@ function ResultColumn({
             <p
               className={cn(
                 "font-medium tabular-nums",
-                isUpside ? "text-green-600" : "text-red-500",
+                isUpside ? "text-green-500" : "text-red-500",
               )}
             >
               {margin.marginPct.toFixed(1)}%
@@ -611,7 +611,7 @@ function ResultColumn({
             <p
               className={cn(
                 "font-medium tabular-nums",
-                isUpside ? "text-green-600" : "text-red-500",
+                isUpside ? "text-green-500" : "text-red-500",
               )}
             >
               {fmtCcy(margin.marginDollar, currency)}
@@ -622,7 +622,7 @@ function ResultColumn({
             <p
               className={cn(
                 "font-semibold tabular-nums",
-                isUpside ? "text-green-600" : "text-red-500",
+                isUpside ? "text-green-500" : "text-red-500",
               )}
             >
               {Math.abs(margin.marginPct).toFixed(1)}% {isUpside ? "Upside" : "Downside"}

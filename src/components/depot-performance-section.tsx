@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback } from "react";
 
 import { DepotKpiCards } from "@/components/depot-kpi-cards";
 import { DepotPerformanceChart } from "@/components/depot-performance-chart";
+import { SectionHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -113,7 +114,7 @@ export function DepotPerformanceSection({
   if (!hasTransactions) {
     return (
       <div className="space-y-2">
-        <h2 className="text-lg font-semibold text-foreground">Performance</h2>
+        <SectionHeader title="Performance" />
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <TrendingUp className="mb-3 h-10 w-10 text-muted-foreground" />
@@ -133,7 +134,7 @@ export function DepotPerformanceSection({
   if (loading) {
     return (
       <div className="space-y-2">
-        <h2 className="text-lg font-semibold text-foreground">Performance</h2>
+        <SectionHeader title="Performance" />
         <div className="grid grid-cols-2 gap-3 md:flex md:gap-3">
           {Array.from({ length: 5 }).map((_, i) => (
             <Card key={i} className="py-3">
@@ -157,7 +158,7 @@ export function DepotPerformanceSection({
   if (error || (allData.length === 0 && hasTransactions)) {
     return (
       <div className="space-y-2">
-        <h2 className="text-lg font-semibold text-foreground">Performance</h2>
+        <SectionHeader title="Performance" />
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <TrendingUp className="mb-3 h-10 w-10 text-muted-foreground" />
