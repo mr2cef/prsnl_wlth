@@ -88,19 +88,19 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
               <div>
                 <p className="mb-0.5 text-xs text-muted-foreground">Avg cost</p>
                 <p className="text-sm tabular-nums">
-                  {formatCurrency(pos.avgCost, pos.depotCurrency)}
+                  {formatCurrency(pos.avgCost, displayCurrency)}
                 </p>
               </div>
               <div>
                 <p className="mb-0.5 text-xs text-muted-foreground">Market value</p>
                 <p className="text-sm tabular-nums">
-                  {formatCurrency(pos.marketValue, pos.depotCurrency)}
+                  {formatCurrency(pos.marketValue, displayCurrency)}
                 </p>
               </div>
               <div>
                 <p className="mb-0.5 text-xs text-muted-foreground">P&L</p>
                 <p className={`text-sm tabular-nums ${gainLossClass(pos.pnl)}`}>
-                  <Money value={pos.pnl} currency={pos.depotCurrency} colored />{" "}
+                  <Money value={pos.pnl} currency={displayCurrency} colored />{" "}
                   <span className="text-xs">({formatPercent(pos.pnlPercent)})</span>
                 </p>
               </div>

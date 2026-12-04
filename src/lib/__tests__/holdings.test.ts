@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
 
 import { computeCashBalance, computeHoldings } from "../holdings";
-import { cash, trade } from "./fixtures";
+import { cash, inCurrency, trade } from "./fixtures";
 
 describe("computeHoldings", () => {
   it("single BUY with fees computes correct quantity, avgCost, totalCost", () => {
@@ -87,6 +87,25 @@ describe("computeHoldings", () => {
     expect(sap!.quantity.toFixed(2)).toBe("5.00");
     expect(aapl!.avgCost.toFixed(2)).toBe("100.00");
     expect(sap!.avgCost.toFixed(2)).toBe("150.00");
+  });
+
+  it("keeps the depot-currency cost at the trade-day rates, pro rata after a SELL", () => {
+    const holdings = computeHoldings([
+      inCurrency(trade("BUY", "AAPL", 10, 100, 10), "USD", 0.8), // 1010 USD → 808 EUR
+      inCurrency(trade("BUY", "AAPL", 10, 100), "USD", 0.9), // 1000 USD → 900 EUR
+      inCurrency(trade("SELL", "AAPL", 5, 120), "USD", 1),
+    ]);
+    const aapl = holdings.get("AAPL");
+    expect(aapl?.quantity.toString()).toBe("15");
+    expect(aapl?.depotCost.toString()).toBe("1281"); // 1708 × 15/20
+  });
+
+  it("converts trades in a foreign currency to deposited cash at their trade-day rate", () => {
+    const balance = computeCashBalance([
+      cash("CASH_IN", 1000),
+      inCurrency(trade("BUY", "AAPL", 5, 100, 2), "USD", 0.9), // 502 USD → 451.8 EUR
+    ]);
+    expect(balance.toString()).toBe("548.2");
   });
 
   it("BUY with zero fees uses price as avgCost exactly", () => {

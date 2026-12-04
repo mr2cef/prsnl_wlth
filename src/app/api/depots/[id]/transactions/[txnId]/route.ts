@@ -4,7 +4,12 @@ import { notFound } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
 import { depotAccessWhere } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
-import { TransactionUpdateSchema, toTransactionUpdateData } from "@/lib/transactions";
+import {
+  TransactionUpdateSchema,
+  toTransactionUpdateData,
+  toUtcDate,
+  tradeDayFxRates,
+} from "@/lib/transactions";
 
 const Params = z.object({ id: z.string(), txnId: z.string() });
 
@@ -18,12 +23,23 @@ const writableTransaction = (userId: string, depotId: string, txnId: string) => 
 export const PUT = apiRoute(
   { params: Params, body: TransactionUpdateSchema },
   async ({ user, params, body }) => {
-    const { count } = await prisma.transaction.updateMany({
+    const current = await prisma.transaction.findFirst({
       where: writableTransaction(user.id, params.id, params.txnId),
-      data: toTransactionUpdateData(body),
+      select: { date: true, currency: true, depot: { select: { currency: true } } },
     });
-    if (count === 0) throw notFound();
-    return prisma.transaction.findUnique({ where: { id: params.txnId } });
+    if (!current) throw notFound();
+
+    // The rate follows the resulting date and currency
+    const [fxRate] = await tradeDayFxRates(current.depot.currency, [
+      {
+        currency: body.currency ?? current.currency,
+        date: body.date ? toUtcDate(body.date) : current.date,
+      },
+    ]);
+    return prisma.transaction.update({
+      where: { id: params.txnId },
+      data: toTransactionUpdateData(body, fxRate),
+    });
   },
 );
 

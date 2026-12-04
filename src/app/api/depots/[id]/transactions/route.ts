@@ -4,7 +4,7 @@ import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
 import { warmTickerCacheOnAdd } from "@/lib/stock/service";
-import { TransactionInputSchema, ensureStocks, toTransactionCreateData } from "@/lib/transactions";
+import { TransactionInputSchema, ensureStocks, toTransactionsCreateData } from "@/lib/transactions";
 
 export const GET = apiRoute({ params: IdParams }, async ({ user, params }) => {
   if (!(await findDepotForUser(params.id, user.id, "read"))) throw notFound();
@@ -14,12 +14,12 @@ export const GET = apiRoute({ params: IdParams }, async ({ user, params }) => {
 export const POST = apiRoute(
   { params: IdParams, body: TransactionInputSchema, status: 201 },
   async ({ user, params, body }) => {
-    if (!(await findDepotForUser(params.id, user.id, "write"))) throw notFound();
+    const depot = await findDepotForUser(params.id, user.id, "write");
+    if (!depot) throw notFound();
 
+    const [data] = await toTransactionsCreateData(depot, [body]);
     if (body.ticker) await ensureStocks([body.ticker]);
-    const transaction = await prisma.transaction.create({
-      data: toTransactionCreateData(params.id, body),
-    });
+    const transaction = await prisma.transaction.create({ data });
     if (body.ticker) await warmTickerCacheOnAdd(body.ticker);
 
     return transaction;

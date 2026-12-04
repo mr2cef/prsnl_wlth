@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { computeCashFlows } from "../holdings";
 import { toHoldingDto, valueDepot, type QuoteInput } from "../valuation";
-import { cash, trade } from "./fixtures";
+import { cash, inCurrency, trade } from "./fixtures";
 
 const quotes = (entries: Record<string, QuoteInput | null>) => new Map(Object.entries(entries));
 const rates = (entries: Record<string, number | null> = {}) => new Map(Object.entries(entries));
@@ -39,8 +39,8 @@ describe("valueDepot", () => {
       "EUR",
     );
     expect(v.stockValue.toString()).toBe("600");
-    expect(v.cash?.toString()).toBe("520");
-    expect(v.totalValue?.toString()).toBe("1120");
+    expect(v.cash.toString()).toBe("520");
+    expect(v.totalValue.toString()).toBe("1120");
     expect(v.pnl?.toString()).toBe("120");
     expect(v.pnlPct?.toString()).toBe("12");
     const [sap] = v.holdings;
@@ -49,17 +49,19 @@ describe("valueDepot", () => {
     expect(v.foreignCurrencies).toEqual([]);
   });
 
-  it("converts foreign holdings with the current FX rate", () => {
+  it("values foreign holdings at today's rate and their cost at the trade-day rate", () => {
     const v = valueDepot(
-      [cash("CASH_IN", 2000), trade("BUY", "AAPL", 10, 100)],
+      [cash("CASH_IN", 2000), inCurrency(trade("BUY", "AAPL", 10, 100), "USD", 0.8)],
       quotes({ AAPL: { price: 110, currency: "USD" } }),
       rates({ USD: 0.9 }),
       "EUR",
     );
     const [aapl] = v.holdings;
     expect(aapl.marketValue?.toString()).toBe("990");
-    expect(aapl.convertedPnl?.toString()).toBe("90");
-    expect(v.totalValue?.toString()).toBe("1990"); // 990 + 1000 cash
+    expect(aapl.depotCost.toString()).toBe("800");
+    expect(aapl.convertedPnl?.toString()).toBe("190"); // price gain plus FX gain
+    expect(v.cash.toString()).toBe("1200");
+    expect(v.totalValue.toString()).toBe("2190");
     expect(v.foreignCurrencies).toEqual(["USD"]);
     expect(v.missingFxRates).toBe(false);
   });
@@ -80,19 +82,31 @@ describe("valueDepot", () => {
     expect(v.pnlPct).toBeNull();
   });
 
-  it("reports cash as unknown when a transaction cannot be converted", () => {
-    // Neither dropping the USD purchase (cash 1000) nor adding it unconverted is right
+  it("knows cash even without today's rate, since trades carry their own rate", () => {
     const v = valueDepot(
-      [cash("CASH_IN", 1000), { ...trade("BUY", "AAPL", 10, 60), currency: "USD" }],
+      [cash("CASH_IN", 1000), inCurrency(trade("BUY", "AAPL", 10, 60), "USD", 0.9)],
       quotes({ AAPL: { price: 70, currency: "USD" } }),
       rates({ USD: null }),
       "EUR",
     );
-    expect(v.cash).toBeNull();
-    expect(v.invested).toBeNull();
-    expect(v.totalValue).toBeNull();
+    expect(v.cash.toString()).toBe("460");
+    expect(v.holdings[0].marketValue).toBeNull();
     expect(v.pnl).toBeNull();
     expect(v.missingFxRates).toBe(true);
+  });
+
+  it("adds dividends at their trade-day rate to the converted P&L", () => {
+    const v = valueDepot(
+      [
+        inCurrency(trade("BUY", "AAPL", 10, 100), "USD", 0.9),
+        inCurrency(cash("DIVIDEND", 10, "AAPL"), "USD", 0.8),
+      ],
+      quotes({ AAPL: { price: 100, currency: "USD" } }),
+      rates({ USD: 0.9 }),
+      "EUR",
+    );
+    expect(v.holdings[0].convertedPnl?.toString()).toBe("8");
+    expect(v.dividends.toString()).toBe("8");
   });
 
   it("flags holdings without a quote", () => {
@@ -110,8 +124,8 @@ describe("valueDepot", () => {
       rates(),
       "EUR",
     );
-    expect(v.cash?.toString()).toBe("20");
-    expect(v.totalValue?.toString()).toBe("570");
+    expect(v.cash.toString()).toBe("20");
+    expect(v.totalValue.toString()).toBe("570");
     expect(v.pnl?.toString()).toBe("70");
   });
 
@@ -122,20 +136,20 @@ describe("valueDepot", () => {
       rates(),
       "EUR",
     );
-    expect(v.cash?.toString()).toBe("-1000");
+    expect(v.cash.toString()).toBe("-1000");
     expect(v.pnl?.toString()).toBe("0");
   });
 
-  it("converts foreign trades at the current rate until trade-day rates are stored", () => {
+  it("shows a currency gain when the price is unchanged but the rate rose", () => {
     const v = valueDepot(
-      [{ ...trade("BUY", "AAPL", 10, 100), currency: "USD" }],
+      [inCurrency(trade("BUY", "AAPL", 10, 100), "USD", 0.8)],
       quotes({ AAPL: { price: 100, currency: "USD" } }),
       rates({ USD: 0.9 }),
       "EUR",
     );
-    expect(v.invested?.toString()).toBe("900");
-    expect(v.totalValue?.toString()).toBe("900");
-    expect(v.pnl?.toString()).toBe("0");
+    expect(v.invested.toString()).toBe("800");
+    expect(v.totalValue.toString()).toBe("900");
+    expect(v.pnl?.toString()).toBe("100");
   });
 
   it("returns no percentage for a depot without invested capital", () => {
@@ -146,7 +160,7 @@ describe("valueDepot", () => {
 describe("toHoldingDto", () => {
   it("serializes Decimals as fixed-point strings", () => {
     const v = valueDepot(
-      [trade("BUY", "AAPL", 3, 100)],
+      [inCurrency(trade("BUY", "AAPL", 3, 100), "USD", 0.8)],
       quotes({ AAPL: { price: 110, currency: "USD" } }),
       rates({ USD: 0.9 }),
       "EUR",
@@ -162,7 +176,7 @@ describe("toHoldingDto", () => {
       currency: "USD",
       nativeMarketValue: "330.00",
       convertedMarketValue: "297.00",
-      convertedPnl: "27.00",
+      convertedPnl: "57.00", // 297 - 240
       fxRate: 0.9,
     });
   });
