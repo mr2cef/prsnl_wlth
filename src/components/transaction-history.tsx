@@ -136,7 +136,8 @@ export function TransactionHistory({
         method: "DELETE",
       });
       if (res.ok) {
-        onMutation ? onMutation() : router.refresh();
+        if (onMutation) onMutation();
+        else router.refresh();
       }
     } finally {
       setIsDeleting(false);
