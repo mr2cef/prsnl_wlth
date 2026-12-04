@@ -23,13 +23,15 @@ Coding-Regeln stehen in `.claude/rules/` und werden passend zum bearbeiteten Pfa
 Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier eintragen:
 
 - API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler `notFound()`, `badRequest()`, `conflict()` (`src/lib/api/errors.ts`)
-- Request-Schemas: `TickerSchema`, `IdParams`, `TickerParams`, `DateRangeQuery`, `SearchQuery` (`src/lib/api/schemas.ts`)
+- Request-Schemas für Params, Query und Body, geteilt von Route und Client (`src/lib/api/schemas.ts`)
 - Depot-Zugriff: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`)
 - Session: `requireUser()`/`requireAdmin()` in Seiten, `assertUser()`/`assertAdmin()` in Server-Actions (`src/lib/session.ts`)
 - Transaktionen: `TransactionInputSchema`, `toTransactionCreateData()`, `ensureStocks()` (`src/lib/transactions.ts`)
 - Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
 - Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`)
 - Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
+- API aus Client-Komponenten: `api.<bereich>.<aktion>()`, `ApiError`, `errorMessage()`, `pollUntil()` (`src/lib/api-client.ts`)
+- Transaktionsformular: `TransactionFormSchema`, `emptyTransactionForm()`, `toTransactionPayload()` (`src/lib/transaction-form.ts`)
 - Zahlen anzeigen: `src/lib/format.ts`, `formatKpi()` (`src/lib/format-kpi.ts`)
 
 ## Architekturentscheidungen
