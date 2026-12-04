@@ -14,6 +14,8 @@ export interface HoldingValuation {
   /** Cost basis in the listing currency. */
   avgCost: Prisma.Decimal;
   totalCost: Prisma.Decimal;
+  /** Cost in the depot currency at the trade-day rates. */
+  depotCost: Prisma.Decimal;
   /** Listing currency, null when no quote is known. */
   currency: string | null;
   price: Prisma.Decimal | null;
@@ -27,23 +29,21 @@ export interface HoldingValuation {
   nativeMarketValue: Prisma.Decimal | null;
   /** In the depot currency; null when price or FX rate is missing. */
   marketValue: Prisma.Decimal | null;
+  /** Market value minus cost plus dividends, in the depot currency (cost at trade-day rates). */
   convertedPnl: Prisma.Decimal | null;
 }
 
 export interface DepotValuation {
   currency: string;
   holdings: HoldingValuation[];
-  /**
-   * Cash, invested capital and dividends are null when a transaction's currency has no
-   * FX rate: leaving it out would misstate cash, adding it unconverted is wrong.
-   */
-  cash: Prisma.Decimal | null;
-  invested: Prisma.Decimal | null;
-  dividends: Prisma.Decimal | null;
+  /** Cash, invested capital and dividends, converted at each transaction's trade-day rate. */
+  cash: Prisma.Decimal;
+  invested: Prisma.Decimal;
+  dividends: Prisma.Decimal;
   /** Sum of the holdings that could be valued, in the depot currency. */
   stockValue: Prisma.Decimal;
-  /** Stock value plus cash; null when cash is unknown. */
-  totalValue: Prisma.Decimal | null;
+  /** Stock value plus cash. */
+  totalValue: Prisma.Decimal;
   /** Null while a holding has no price or FX rate: its cost is in `invested` but its value is not. */
   pnl: Prisma.Decimal | null;
   pnlPct: Prisma.Decimal | null;
@@ -61,11 +61,14 @@ const percentOf = (part: Prisma.Decimal, whole: Prisma.Decimal) =>
  * Values a depot at current prices: holdings (WACB), cash, invested capital and P&L,
  * all in the depot currency. Pure: quotes and FX rates are passed in.
  *
+ * Current values use today's rate (`fxRates`); cost, cash and dividends use each
+ * transaction's stored trade-day `fxRate`.
+ *
  * Holdings without a price or FX rate are left out of the totals instead of being
  * added unconverted, and flagged via `missingPrices` / `missingFxRates`.
  *
  * @param transactions sorted by date ascending
- * @param fxRates listing currency → rate to the depot currency (null if unavailable)
+ * @param fxRates listing currency → today's rate to the depot currency (null if unavailable)
  */
 export function valueDepot(
   transactions: TxnInput[],
@@ -73,25 +76,18 @@ export function valueDepot(
   fxRates: Map<string, number | null>,
   depotCurrency: string,
 ): DepotValuation {
-  const rateTo = (currency: string | null | undefined): number | null =>
-    currency == null || currency === depotCurrency ? 1 : (fxRates.get(currency) ?? null);
+  const rateTo = (currency: string): number | null =>
+    currency === depotCurrency ? 1 : (fxRates.get(currency) ?? null);
+  const flows = computeCashFlows(transactions);
 
-  // TODO(#1): use the stored trade-day Transaction.fxRate once it is recorded; until then
-  // foreign trades and dividends are converted at the current rate
-  const unconvertible = transactions.some((t) => rateTo(t.currency) == null);
-  const flows = unconvertible
-    ? null
-    : computeCashFlows(
-        transactions.map((t) => {
-          const rate = rateTo(t.currency) ?? 1;
-          return rate !== 1 ? { ...t, fxRate: new Prisma.Decimal(rate) } : t;
-        }),
-      );
-
-  const dividendsByTicker = new Map<string, Prisma.Decimal>();
+  const dividendsByTicker = new Map<string, { native: Prisma.Decimal; depot: Prisma.Decimal }>();
   for (const t of transactions) {
     if (t.type === "DIVIDEND" && t.ticker != null) {
-      dividendsByTicker.set(t.ticker, (dividendsByTicker.get(t.ticker) ?? ZERO).plus(t.price));
+      const sum = dividendsByTicker.get(t.ticker) ?? { native: ZERO, depot: ZERO };
+      dividendsByTicker.set(t.ticker, {
+        native: sum.native.plus(t.price),
+        depot: sum.depot.plus(t.price.times(t.fxRate ?? 1)),
+      });
     }
   }
 
@@ -99,44 +95,41 @@ export function valueDepot(
     const quote = quotes.get(h.ticker) ?? null;
     const currency = quote?.currency ?? null;
     const price = quote?.price != null ? new Prisma.Decimal(quote.price) : null;
-    const dividends = dividendsByTicker.get(h.ticker) ?? ZERO;
-    const pnl = price ? price.minus(h.avgCost).times(h.quantity).plus(dividends) : null;
+    const dividends = dividendsByTicker.get(h.ticker) ?? { native: ZERO, depot: ZERO };
+    const pnl = price ? price.minus(h.avgCost).times(h.quantity).plus(dividends.native) : null;
     const rate = currency != null ? rateTo(currency) : null;
     const fxRate = rate != null ? new Prisma.Decimal(rate) : null;
+    const marketValue = price && fxRate ? price.times(h.quantity).times(fxRate) : null;
     return {
       ...h,
       currency,
       price,
-      dividends,
+      dividends: dividends.native,
       pnl,
       pnlPct: pnl ? percentOf(pnl, h.totalCost) : null,
       fxRate,
       nativeMarketValue: price ? price.times(h.quantity) : null,
-      marketValue: price && fxRate ? price.times(h.quantity).times(fxRate) : null,
-      // TODO(#1): convert the cost part at the trade-day rate instead of today's
-      convertedPnl: pnl && fxRate ? pnl.times(fxRate) : null,
+      marketValue,
+      convertedPnl: marketValue ? marketValue.minus(h.depotCost).plus(dividends.depot) : null,
     };
   });
 
   const stockValue = holdings.reduce((sum, h) => sum.plus(h.marketValue ?? ZERO), ZERO);
-  const totalValue = flows ? stockValue.plus(flows.cash) : null;
+  const totalValue = stockValue.plus(flows.cash);
   const missingPrices = holdings.some((h) => h.price == null);
-  const missingFxRates = unconvertible || holdings.some((h) => h.price != null && h.fxRate == null);
-  const pnl =
-    flows && totalValue && !missingPrices && !missingFxRates
-      ? totalValue.minus(flows.invested)
-      : null;
+  const missingFxRates = holdings.some((h) => h.price != null && h.fxRate == null);
+  const pnl = !missingPrices && !missingFxRates ? totalValue.minus(flows.invested) : null;
 
   return {
     currency: depotCurrency,
     holdings,
-    cash: flows?.cash ?? null,
-    invested: flows?.invested ?? null,
-    dividends: flows?.dividends ?? null,
+    cash: flows.cash,
+    invested: flows.invested,
+    dividends: flows.dividends,
     stockValue,
     totalValue,
     pnl,
-    pnlPct: pnl && flows?.invested.gt(0) ? percentOf(pnl, flows.invested) : null,
+    pnlPct: pnl && flows.invested.gt(0) ? percentOf(pnl, flows.invested) : null,
     foreignCurrencies: [
       ...new Set(
         holdings.flatMap((h) => (h.currency && h.currency !== depotCurrency ? [h.currency] : [])),
