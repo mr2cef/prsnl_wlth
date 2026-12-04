@@ -4,7 +4,38 @@ Alle nennenswerten Änderungen pro Version. Format angelehnt an [Keep a Changelo
 
 ## [Unreleased]
 
-Geplant für v0.2.0: [Milestone v0.2.0](https://github.com/mr2cef/prsnl_wlth/milestone/1)
+Geplant für v0.3.0: [Milestone v0.3.0](https://github.com/mr2cef/prsnl_wlth/milestone/2)
+
+## [0.2.0] - 2026-12-04
+
+Refactoring und Coding-Standards: gemeinsame Bausteine statt doppelter Code, keine neuen Features. `src/` ohne Tests 11.186 → 10.737 Zeilen, Tests 165 → 212.
+
+### Geändert
+
+- API-Routen laufen über `apiRoute()` mit Zod-Schemas, gemeinsamen Fehlern und Depot-Zugriffsprüfung (#26)
+- Eine Depot-Bewertung für Depotseite und Dashboard (`valueDepot`, `loadDepotValuation`); beide zeigen jetzt denselben Wert (#28)
+- Client-Komponenten nutzen einen typisierten API-Client statt `fetch`; ein gemeinsames Transaktionsformular für Dialog, Bulk-Erfassung und CSV-Import (#29)
+- UI-Bausteine `PageHeader`, `KpiGrid`, `Money`, `Percent`, `FormError` u. a.; ein Grünton für Gewinne (#30)
+- Große Komponenten aufgeteilt, Logik mit Tests nach `src/lib/` (DCF, CSV-Import, Transaktionsfelder) (#31)
+- Toter Code und ungenutzte Abhängigkeiten entfernt, `knip` läuft in `npm run check` (#32)
+- Claude-Code-Setup: Regeln, Hooks, Skills (#27)
+
+### Behoben
+
+- Cash-Saldo bei Depots ohne Einzahlungen war negativ; Dividenden gingen in der Bewertung verloren (#28)
+- Watchlist stürzte beim Hinzufügen einer Aktie ab (Kennzahlen als Text) (#29)
+- „12,50“ wurde im CSV-Import und im Bulk-Formular als 1250 gelesen (#29, #31)
+- DCF-Sensitivitätstabelle bei Zinssätzen unter 2 % und negativem Wachstum (#31)
+- Fehlender FX-Kurs: Beträge werden nicht mehr unkonvertiert addiert, P&L und Cash zeigen dann N/A statt falscher Werte (#33)
+- Depotwährung wird in Großbuchstaben gespeichert; Leser sehen kein Bearbeiten/Löschen mehr (#33)
+
+### Hinzugefügt
+
+- Toast-Meldungen für fehlgeschlagene Aktionen, die bisher still scheiterten (#33)
+
+### Bekannte Probleme
+
+- Fremdwährungen werden zum aktuellen statt zum historischen Kurs umgerechnet, der Performance-Graph rechnet nicht um (#1, #3–#6)
 
 ## [0.1.0] - 2026-12-04
 
