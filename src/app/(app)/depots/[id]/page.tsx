@@ -105,7 +105,7 @@ export default async function DepotPage({ params }: { params: Promise<{ id: stri
 
   const hasPriceData = valuation.holdings.some((h) => h.price !== null);
   const totalMarketValue =
-    hasPriceData || !valuation.cash.isZero() ? valuation.totalValue.toFixed(2) : null;
+    hasPriceData || !valuation.cash?.isZero() ? (valuation.totalValue?.toFixed(2) ?? null) : null;
 
   return (
     <div className="mx-auto max-w-7xl space-y-4 p-4 md:space-y-6 md:p-6">
@@ -150,7 +150,7 @@ export default async function DepotPage({ params }: { params: Promise<{ id: stri
         depotCurrency={depot.currency}
         hasTransactions={transactions.length > 0}
         holdings={holdingRows}
-        cashBalance={valuation.cash.toFixed(2)}
+        cashBalance={valuation.cash?.toFixed(2) ?? null}
         sellOptions={sellOptions}
         canWrite={canWrite}
         totalMarketValue={totalMarketValue}

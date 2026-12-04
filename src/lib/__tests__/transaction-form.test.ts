@@ -43,7 +43,7 @@ describe("parseAmount", () => {
     ["1e-7", 1e-7],
   ])("parses %j", (input, expected) => expect(parseAmount(input)).toBe(expected));
 
-  it.each(["12,50", "1,00", "abc", "", "1.", "e5", undefined])("rejects %j", (input) =>
+  it.each(["12,50", "1,00", "abc", "", "1.", "e5", "1e400", undefined])("rejects %j", (input) =>
     expect(parseAmount(input)).toBeNaN(),
   );
 });

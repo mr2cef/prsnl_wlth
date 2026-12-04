@@ -14,7 +14,7 @@ Design-Tokens, Farben und Layout-Shell stehen in `docs/STYLE-GUIDE.md` und `src/
 - React Hook Form: `useWatch` statt `form.watch()`.
 - Async-Bestätigung im AlertDialog über einen normalen `Button`, nicht `AlertDialogAction` (Radix schließt den Dialog vor Ende des Handlers).
 - Komponenten über ~250 Zeilen aufteilen: Logik nach `src/lib/`, Teile in eigene Komponenten.
-- Datenzugriff aus Client-Komponenten nur über `api` aus `src/lib/api-client.ts`, kein `fetch`. Fehler kommen als `ApiError` (Meldung mit `errorMessage()`), Polling über `pollUntil()`. Ein neuer Endpoint bekommt dort eine Funktion.
+- Datenzugriff aus Client-Komponenten nur über `api` aus `src/lib/api-client.ts`, kein `fetch`. Fehler kommen als `ApiError` (Meldung mit `errorMessage()`; Aktionen ohne Fehlerfeld melden per `toastError()`, nie stumm schlucken), Polling über `pollUntil()`. Ein neuer Endpoint bekommt dort eine Funktion.
 
 ## Zahlen anzeigen
 

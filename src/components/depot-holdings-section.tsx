@@ -10,7 +10,7 @@ import { api, pollUntil } from "@/lib/api-client";
 
 interface DepotHoldingsSectionProps {
   holdings: HoldingRow[];
-  cashBalance: string;
+  cashBalance: string | null;
   depotCurrency: string;
   depotId: string;
   sellOptions: Array<{ symbol: string; quantity: string }>;

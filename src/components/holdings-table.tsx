@@ -30,7 +30,8 @@ export interface HoldingRow extends HoldingDto {
 
 interface HoldingsTableProps {
   holdings: HoldingRow[];
-  cashBalance: string; // Decimal.toFixed(2), "0.00" when no cash
+  /** Decimal.toFixed(2), "0.00" when no cash, null when unknown (missing FX rate) */
+  cashBalance: string | null;
   depotCurrency: string; // from depot.currency (e.g. "EUR")
   isLoading?: boolean;
   fxUnavailable?: boolean;

@@ -53,10 +53,11 @@ export function withThousandSeparators(value: string): string {
 // A decimal comma ("12,50") is rejected rather than misread.
 const NUMBER = /^-?(\d{1,3}(,\d{3})+(\.\d+)?|\d*\.?\d+(e[-+]?\d+)?)$/i;
 
-/** Parses a typed or imported number; NaN if it is not one. */
+/** Parses a typed or imported number; NaN if it is not one or overflows ("1e400"). */
 export function parseAmount(value: string | undefined): number {
   const trimmed = value?.trim() ?? "";
-  return NUMBER.test(trimmed) ? parseFloat(stripFormatting(trimmed)) : NaN;
+  const n = NUMBER.test(trimmed) ? parseFloat(stripFormatting(trimmed)) : NaN;
+  return isFinite(n) ? n : NaN;
 }
 
 const toNumber = (value: string | undefined) => (value?.trim() ? parseAmount(value) : 0);

@@ -1,8 +1,7 @@
 import { z } from "zod";
 
 import { Prisma } from "@/generated/prisma/client";
-import { TickerSchema } from "@/lib/api/schemas";
-import { CurrencySchema } from "@/lib/api/schemas";
+import { CurrencySchema, TickerSchema } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
 import { TRANSACTION_TYPES } from "@/lib/transaction-form";
 
