@@ -49,8 +49,8 @@ npm run lint:fix
 - Kein doppelter Code: Vor neuem Code in `src/lib/` und `src/components/` nach einem passenden Baustein suchen und ihn erweitern. Ein Muster, das zum zweiten Mal auftaucht, wird ein gemeinsamer Helper. Nur zufällig ähnlicher Code bleibt getrennt.
 - Vorhandene Bausteine benutzen, nicht nachbauen:
   - API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler mit `notFound()`, `badRequest()`, `conflict()` (`src/lib/api/errors.ts`)
-  - Depot-Zugriff: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`). Keine eigenen `ownerId`/`isPublic`/`shares`-Abfragen
-  - Session in Server-Seiten: `requireUser()` (`src/lib/session.ts`)
+  - Depot-Zugriff: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`). Keine eigenen `isPublic`/`shares`-Rechteabfragen
+  - Session: `requireUser()`/`requireAdmin()` in Server-Seiten (Redirect), `assertUser()`/`assertAdmin()` in Server-Actions (wirft) (`src/lib/session.ts`)
   - Transaktionen: `TransactionInputSchema`, `toTransactionCreateData()`, `ensureStocks()` (`src/lib/transactions.ts`)
   - Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
   - Zahlen anzeigen: `src/lib/format.ts`, `formatKpi()`

@@ -52,7 +52,9 @@ src/
 
 ## Zugriffsrechte ([#8](https://github.com/mr2cef/prsnl_wlth/issues/8))
 
-- Ob ein User ein Depot lesen oder schreiben darf, prüft **ausschließlich** der zentrale Helper (`getDepotForUser(id, userId, "read" | "write")`). Keine eigenen `OR: [{ ownerId }, { isPublic }, { shares }]`-Abfragen.
+- Ob ein User ein Depot lesen, schreiben oder verwalten darf, prüft **ausschließlich** `src/lib/depot-access.ts`: `findDepotForUser(id, userId, "read" | "write" | "owner")` für ein Depot, `depotAccessWhere(userId, level)` für Listen und verschachtelte Filter. Keine eigenen `OR: [{ ownerId }, { isPublic }, { shares }]`-Abfragen.
+- Ausnahme: Der einfache Filter „nur meine eigenen Depots“ (`ownerId: user.id`) darf direkt stehen.
+- Kein Zugriff ergibt immer 404, nie 403, damit die Existenz privater Depots nicht verraten wird.
 
 ## Client-Datenzugriff ([#18](https://github.com/mr2cef/prsnl_wlth/issues/18))
 
