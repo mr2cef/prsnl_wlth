@@ -1,6 +1,7 @@
 import { eachDayOfInterval, format } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
+import { applyCashFlow, investsFromDeposits, NO_CASH_FLOWS } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
 import { backfillPrices, needsBackfill } from "@/lib/stock/price-history";
 
@@ -103,12 +104,10 @@ export async function computePerformanceTimeline(
   const sortedTxns = [...transactions].sort((a, b) => a.date.getTime() - b.date.getTime());
 
   // Determine if depot uses explicit cash tracking (has CASH_IN transactions)
-  const hasCashInTxns = sortedTxns.some((t) => t.type === "CASH_IN");
+  const fromDeposits = investsFromDeposits(sortedTxns);
 
   const runningHoldings = new Map<string, Prisma.Decimal>();
-  let investedCapital = new Prisma.Decimal(0);
-  let cashBalance = new Prisma.Decimal(0);
-  let dividendAccumulated = new Prisma.Decimal(0);
+  let flows = NO_CASH_FLOWS;
   let txnIdx = 0;
 
   const points: ChartPoint[] = [];
@@ -117,57 +116,23 @@ export async function computePerformanceTimeline(
     const dayEnd = new Date(day);
     dayEnd.setHours(23, 59, 59, 999);
 
-    // Advance transaction pointer, applying all transactions with date <= day
+    // Apply all transactions up to and including this day
     while (txnIdx < sortedTxns.length && sortedTxns[txnIdx].date <= dayEnd) {
       const txn = sortedTxns[txnIdx];
-      const fxRate = txn.fxRate;
-
-      if (txn.type === "CASH_IN") {
-        cashBalance = cashBalance.plus(txn.price.times(fxRate));
-        investedCapital = investedCapital.plus(txn.price.times(fxRate));
-      } else if (txn.type === "CASH_OUT") {
-        cashBalance = cashBalance.minus(txn.price.times(fxRate));
-        investedCapital = investedCapital.minus(txn.price.times(fxRate));
-      } else if (txn.type === "BUY" && txn.ticker != null && txn.quantity != null) {
-        // Add to holdings quantity
+      flows = applyCashFlow(flows, txn, fromDeposits);
+      if (txn.ticker != null && txn.quantity != null) {
         const current = runningHoldings.get(txn.ticker) ?? new Prisma.Decimal(0);
-        runningHoldings.set(txn.ticker, current.plus(txn.quantity));
-        // Cash decreases by cost + fees
-        cashBalance = cashBalance
-          .minus(txn.quantity.times(txn.price).times(fxRate))
-          .minus(txn.fees.times(fxRate));
-        // Only track investedCapital from BUY if no CASH_IN exists (legacy depot)
-        if (!hasCashInTxns) {
-          investedCapital = investedCapital
-            .plus(txn.quantity.times(txn.price).times(fxRate))
-            .plus(txn.fees.times(fxRate));
+        if (txn.type === "BUY") {
+          runningHoldings.set(txn.ticker, current.plus(txn.quantity));
+        } else if (txn.type === "SELL") {
+          const remaining = current.minus(txn.quantity);
+          if (remaining.isPositive() && !remaining.isZero()) {
+            runningHoldings.set(txn.ticker, remaining);
+          } else {
+            runningHoldings.delete(txn.ticker);
+          }
         }
-      } else if (txn.type === "SELL" && txn.ticker != null && txn.quantity != null) {
-        // Reduce holdings quantity
-        const current = runningHoldings.get(txn.ticker) ?? new Prisma.Decimal(0);
-        const newQty = current.minus(txn.quantity);
-        if (newQty.isZero() || newQty.isNegative()) {
-          runningHoldings.delete(txn.ticker);
-        } else {
-          runningHoldings.set(txn.ticker, newQty);
-        }
-        // Cash increases by proceeds - fees
-        cashBalance = cashBalance
-          .plus(txn.quantity.times(txn.price).times(fxRate))
-          .minus(txn.fees.times(fxRate));
-        // Only track investedCapital from SELL if no CASH_IN exists (legacy depot)
-        if (!hasCashInTxns) {
-          investedCapital = investedCapital
-            .minus(txn.quantity.times(txn.price).times(fxRate))
-            .plus(txn.fees.times(fxRate));
-        }
-      } else if (txn.type === "DIVIDEND") {
-        // Accumulate dividend income: price field holds the total dividend amount
-        dividendAccumulated = dividendAccumulated.plus(txn.price.times(fxRate));
-        // Dividends add to cash balance
-        cashBalance = cashBalance.plus(txn.price.times(fxRate));
       }
-
       txnIdx++;
     }
 
@@ -191,14 +156,14 @@ export async function computePerformanceTimeline(
     // Skip days with missing prices for any held ticker
     if (!allPricesAvailable) continue;
 
-    const clampedCash = Prisma.Decimal.max(cashBalance, new Prisma.Decimal(0));
+    const clampedCash = Prisma.Decimal.max(flows.cash, 0);
     points.push({
       date: dateStr,
-      investedCapital: investedCapital.toNumber(),
+      investedCapital: flows.invested.toNumber(),
       stockHoldings: marketValue.toNumber(),
       cashBalance: clampedCash.toNumber(),
       totalDepotValue: marketValue.plus(clampedCash).toNumber(),
-      dividendAccumulated: dividendAccumulated.toNumber(),
+      dividendAccumulated: flows.dividends.toNumber(),
     });
   }
 

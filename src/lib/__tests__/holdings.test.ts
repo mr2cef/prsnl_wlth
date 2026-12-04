@@ -2,39 +2,8 @@ import { describe, it, expect } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
 
-import { computeCashBalance, computeHoldings, type TxnInput } from "../holdings";
-
-type Num = number | string;
-
-function trade(
-  type: "BUY" | "SELL",
-  ticker: string,
-  qty: Num,
-  price: Num,
-  fees: Num = 0,
-): TxnInput {
-  return {
-    type,
-    ticker,
-    quantity: new Prisma.Decimal(qty),
-    price: new Prisma.Decimal(price),
-    fees: new Prisma.Decimal(fees),
-  };
-}
-
-function cash(
-  type: "CASH_IN" | "CASH_OUT" | "DIVIDEND",
-  amount: Num,
-  ticker: string | null = null,
-): TxnInput {
-  return {
-    type,
-    ticker,
-    quantity: null,
-    price: new Prisma.Decimal(amount),
-    fees: new Prisma.Decimal(0),
-  };
-}
+import { computeCashBalance, computeHoldings } from "../holdings";
+import { cash, trade } from "./fixtures";
 
 describe("computeHoldings", () => {
   it("single BUY with fees computes correct quantity, avgCost, totalCost", () => {
