@@ -43,6 +43,32 @@ function priceCacheToQuote(row: Awaited<ReturnType<typeof readLatestPrice>>): St
  * getCachedQuote — returns the latest StockQuote for ticker, from cache if fresh.
  * Returns null if both providers fail. Never throws.
  */
+/** The cache stores ratios as Decimal; callers and JSON expect plain numbers. */
+function fundamentalsCacheToFundamentals(
+  row: Awaited<ReturnType<typeof readFundamentals>>,
+): StockFundamentals | null {
+  if (!row) return null;
+  const num = (value: unknown) => (value == null ? null : Number(value));
+  return {
+    ticker: row.ticker,
+    peRatio: num(row.peRatio),
+    pbRatio: num(row.pbRatio),
+    evEbitda: num(row.evEbitda),
+    debtEquity: num(row.debtEquity),
+    dividendYield: num(row.dividendYield),
+    eps: num(row.eps),
+    revenue: row.revenue,
+    freeCashFlow: row.freeCashFlow,
+    marketCap: row.marketCap,
+    sharesOutstanding: row.sharesOutstanding,
+    totalDebt: row.totalDebt,
+    totalCash: row.totalCash,
+    description: row.description,
+    sector: null, // not cached
+    industry: null,
+  };
+}
+
 export async function getCachedQuote(ticker: string): Promise<StockQuote | null> {
   // Cache hit — serve from DB without calling any provider
   const stale = await isPriceStale(ticker);
@@ -66,7 +92,7 @@ export async function getCachedFundamentals(ticker: string): Promise<StockFundam
   // Cache hit
   const stale = await isFundamentalsStale(ticker);
   if (!stale) {
-    return readFundamentals(ticker) as Promise<StockFundamentals | null>;
+    return fundamentalsCacheToFundamentals(await readFundamentals(ticker));
   }
 
   // Cache miss — fetch from providers

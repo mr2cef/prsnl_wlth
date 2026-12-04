@@ -218,13 +218,14 @@ describe("getCachedFundamentals", () => {
     industry: null,
   };
 
-  it("returns cached data when cache is fresh — zero provider calls", async () => {
+  it("returns cached data as numbers when cache is fresh — zero provider calls", async () => {
     mockCache.isFundamentalsStale.mockResolvedValue(false);
-    mockCache.readFundamentals.mockResolvedValue(cachedFundamentalsRow);
+    mockCache.readFundamentals.mockResolvedValue({ ...cachedFundamentalsRow, description: null });
 
     const result = await getCachedFundamentals("AAPL");
 
-    expect(result).toEqual(cachedFundamentalsRow);
+    // Decimal from the cache must arrive as a number (JSON would make it a string)
+    expect(result).toEqual({ ...freshFundamentals, pbRatio: null });
     expect(mockYahoo.getFundamentals).not.toHaveBeenCalled();
     expect(mockFinnhub.getFundamentals).not.toHaveBeenCalled();
     expect(mockCache.writeFundamentalsCache).not.toHaveBeenCalled();
