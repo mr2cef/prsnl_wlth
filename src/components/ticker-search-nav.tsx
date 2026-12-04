@@ -27,6 +27,7 @@ export function TickerSearchNav({
           router.push(`/stocks/${result.symbol}`);
         }}
         mode="BUY"
+        placeholder={placeholder}
       />
     </div>
   );

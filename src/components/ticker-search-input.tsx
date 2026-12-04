@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 
@@ -18,7 +18,11 @@ interface TickerSearchInputProps {
   mode: "BUY" | "SELL" | "DIVIDEND";
   sellOptions?: Array<{ symbol: string; quantity: string }>;
   disabled?: boolean;
+  placeholder?: string;
 }
+
+const SEARCH_DEBOUNCE_MS = 300;
+const MAX_LOCAL_RESULTS = 5;
 
 export function TickerSearchInput({
   value,
@@ -27,76 +31,60 @@ export function TickerSearchInput({
   mode,
   sellOptions,
   disabled,
+  placeholder = "e.g. AAPL",
 }: TickerSearchInputProps) {
-  const [results, setResults] = useState<StockSearchResult[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+  // SELL/DIVIDEND only offer tickers already held; BUY searches Yahoo
+  const isLocal = mode !== "BUY";
+  const minLength = isLocal ? 1 : 2;
+  const query = value.toUpperCase();
+  const isActive = value.length >= minLength;
+
+  const [remoteResults, setRemoteResults] = useState<Record<string, StockSearchResult[]>>({});
+  const [failedQuery, setFailedQuery] = useState<string | null>(null);
   const [showDropdown, setShowDropdown] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cacheRef = useRef<Map<string, StockSearchResult[]>>(new Map());
 
-  useEffect(() => {
-    // Always clear debounce timer at top
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-
-    if (mode === "SELL" || mode === "DIVIDEND") {
-      if (value.length < 1) {
-        setResults([]);
-        setShowDropdown(false);
-        return;
-      }
-      // SELL/DIVIDEND mode: client-side filtering only, no API call
-      const filtered = (sellOptions ?? [])
-        .filter((o) => o.symbol.toUpperCase().startsWith(value.toUpperCase()))
-        .slice(0, 5)
+  const localResults = useMemo(
+    () =>
+      (sellOptions ?? [])
+        .filter((o) => o.symbol.toUpperCase().startsWith(query))
+        .slice(0, MAX_LOCAL_RESULTS)
         .map((o): StockSearchResult => ({
           symbol: o.symbol,
           name: `${o.quantity} shares`,
           exchDisp: "",
           exchange: "",
-        }));
-      setResults(filtered);
-      setShowDropdown(true);
-      return;
-    }
+        })),
+    [sellOptions, query],
+  );
 
-    // BUY mode: debounced API call with cache
-    if (value.length < 2) {
-      setResults([]);
-      setShowDropdown(false);
-      return;
-    }
+  const needsFetch = !isLocal && isActive && !(query in remoteResults) && failedQuery !== query;
 
-    const cacheKey = value.toUpperCase();
-    if (cacheRef.current.has(cacheKey)) {
-      setResults(cacheRef.current.get(cacheKey)!);
-      setShowDropdown(true);
-      return;
-    }
-
-    setIsSearching(true);
-    debounceRef.current = setTimeout(() => {
-      fetch("/api/stocks/search?q=" + encodeURIComponent(value))
+  useEffect(() => {
+    if (!needsFetch) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch("/api/stocks/search?q=" + encodeURIComponent(query), { signal: controller.signal })
         .then((r) => r.json())
-        .then((data: StockSearchResult[]) => {
-          cacheRef.current.set(cacheKey, data);
-          setResults(data);
-          setShowDropdown(true);
-          setIsSearching(false);
-        })
+        .then((data: StockSearchResult[]) =>
+          setRemoteResults((prev) => ({ ...prev, [query]: data })),
+        )
         .catch(() => {
-          setIsSearching(false);
+          if (!controller.signal.aborted) setFailedQuery(query);
         });
-    }, 300);
+    }, SEARCH_DEBOUNCE_MS);
 
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      clearTimeout(timer);
+      controller.abort();
     };
-  }, [value, mode, sellOptions]);
+  }, [needsFetch, query]);
+
+  const results = isLocal ? localResults : (remoteResults[query] ?? []);
 
   return (
     <div className="relative">
       <Input
-        placeholder="e.g. AAPL"
+        placeholder={placeholder}
         value={value}
         onChange={(e) => {
           onChange(e.target.value.toUpperCase());
@@ -106,9 +94,9 @@ export function TickerSearchInput({
         disabled={disabled}
         autoComplete="off"
       />
-      {showDropdown && value.length >= 1 && (
+      {showDropdown && isActive && (
         <div className="absolute z-50 mt-1 w-full rounded-md border border-border bg-popover shadow-md">
-          {isSearching ? (
+          {needsFetch ? (
             <div className="px-4 py-3 text-sm text-muted-foreground">Searching...</div>
           ) : results.length === 0 ? (
             <div className="px-4 py-3 text-sm text-muted-foreground">No results found</div>
