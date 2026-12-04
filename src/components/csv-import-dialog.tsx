@@ -21,6 +21,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { api, errorMessage } from "@/lib/api-client";
+import {
+  emptyTransactionForm,
+  isTransactionType,
+  toTransactionPayload,
+} from "@/lib/transaction-form";
 
 // Row as parsed from CSV (all string values from papaparse)
 interface CsvRow {
@@ -147,15 +153,8 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
     setImportError(null);
 
     // Fetch existing transactions for duplicate detection
-    let existing: ExistingTransaction[] = [];
-    try {
-      const res = await fetch(`/api/depots/${depotId}/transactions`);
-      if (res.ok) {
-        existing = await res.json();
-      }
-    } catch {
-      // Non-fatal — proceed without duplicate detection
-    }
+    // Without them the import still works, just without duplicate detection
+    const existing: ExistingTransaction[] = await api.transactions.list(depotId).catch(() => []);
 
     Papa.parse<Record<string, string>>(file, {
       header: true,
@@ -204,27 +203,25 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
 
     const toImport = previewRows
       .filter((r) => r.willImport)
-      .map((r) => {
+      .flatMap((r) => {
         const type = r.raw.type.toUpperCase();
-        const base: Record<string, unknown> = {
-          type,
-          date: r.raw.date,
-          currency: r.raw.currency.toUpperCase(),
-          fees: r.raw.fees ? parseFloat(r.raw.fees) : 0,
-          notes: r.raw.notes || undefined,
-        };
-        if (type === "BUY" || type === "SELL") {
-          base.ticker = r.raw.ticker.toUpperCase();
-          base.quantity = parseFloat(r.raw.quantity);
-          base.price = parseFloat(r.raw.price);
-        } else if (type === "DIVIDEND") {
-          base.ticker = r.raw.ticker.toUpperCase();
-          base.price = parseFloat(r.raw.price);
-        } else {
-          // CASH_IN, CASH_OUT
-          base.price = parseFloat(r.raw.price);
-        }
-        return base;
+        if (!isTransactionType(type)) return [];
+        const trade = type === "BUY" || type === "SELL";
+        return [
+          toTransactionPayload(
+            emptyTransactionForm({
+              type,
+              ticker: r.raw.ticker?.toUpperCase(),
+              date: r.raw.date,
+              quantity: r.raw.quantity,
+              // The CSV has one price column: per share for trades, the amount otherwise
+              ...(trade ? { price: r.raw.price } : { amount: r.raw.price }),
+              fees: r.raw.fees || "0",
+              currency: r.raw.currency,
+              notes: r.raw.notes,
+            }),
+          ),
+        ];
       });
 
     if (toImport.length === 0) {
@@ -234,31 +231,12 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
     }
 
     try {
-      const response = await fetch(`/api/depots/${depotId}/transactions/bulk`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rows: toImport }),
-      });
-
-      if (!response.ok) {
-        let message = "Import failed";
-        try {
-          const json = await response.json();
-          message = json.error ?? json.message ?? message;
-        } catch {
-          /* ignore */
-        }
-        setImportError(message);
-        setStep("preview");
-        return;
-      }
-
-      const result = await response.json();
-      setImportedCount(result.created as number);
+      const { created } = await api.transactions.createMany(depotId, toImport);
+      setImportedCount(created);
       setStep("done");
       onImported?.();
-    } catch {
-      setImportError("Network error during import. Please try again.");
+    } catch (err) {
+      setImportError(errorMessage(err, "Import failed"));
       setStep("preview");
     }
   }
