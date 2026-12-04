@@ -21,40 +21,57 @@ function readCachedPrices(ticker: string, from: Date, to: Date) {
   });
 }
 
-async function backfillFromYahoo(ticker: string, from: Date, to: Date): Promise<void> {
-  const historical = await yahoo.historical(ticker, { period1: from, period2: to, interval: "1d" });
-  if (historical.length === 0) return;
+/** True when the cache holds too few prices for the range and Yahoo should be asked. */
+export function needsBackfill(cachedDays: number, from: Date, to: Date): boolean {
+  const calendarDays = Math.ceil((to.getTime() - from.getTime()) / MS_PER_DAY);
+  const expectedTradingDays = Math.floor(calendarDays * TRADING_DAYS_PER_CALENDAR_DAY);
+  return cachedDays < Math.max(1, Math.floor(expectedTradingDays * MIN_COVERAGE));
+}
+
+/**
+ * Loads daily prices from Yahoo into PriceCache and returns the closes.
+ * The currency comes from Yahoo, so prices of non-USD listings are labelled correctly.
+ */
+export async function backfillPrices(
+  ticker: string,
+  from: Date,
+  to: Date,
+): Promise<Array<{ date: Date; close: number }>> {
+  const { meta, quotes } = await yahoo.chart(ticker, {
+    period1: from,
+    period2: to,
+    interval: "1d",
+  });
+  if (quotes.length === 0) return [];
 
   await ensureStocks([ticker]);
-  const stock = await prisma.stock.findUnique({ where: { ticker }, select: { currency: true } });
-
   await prisma.$transaction(
-    historical.map((h) => {
+    quotes.map((q) => {
       const prices = {
-        open: h.open ?? null,
-        high: h.high ?? null,
-        low: h.low ?? null,
-        close: h.close ?? null,
-        volume: h.volume ?? null,
+        open: q.open ?? null,
+        high: q.high ?? null,
+        low: q.low ?? null,
+        close: q.close ?? null,
+        volume: q.volume ?? null,
+        currency: meta.currency,
       };
       return prisma.priceCache.upsert({
-        where: { ticker_date: { ticker, date: h.date } },
-        create: { ticker, date: h.date, ...prices, currency: stock?.currency ?? "USD" },
+        where: { ticker_date: { ticker, date: q.date } },
+        create: { ticker, date: q.date, ...prices },
         update: prices,
       });
     }),
   );
+  return quotes.flatMap((q) => (q.close != null ? [{ date: q.date, close: q.close }] : []));
 }
 
 /** Daily closes for a ticker, loading missing history from Yahoo on demand. */
 export async function getPriceHistory(ticker: string, from: Date, to: Date): Promise<PriceHistory> {
   let rows = await readCachedPrices(ticker, from, to);
 
-  const calendarDays = Math.ceil((to.getTime() - from.getTime()) / MS_PER_DAY);
-  const expectedTradingDays = Math.floor(calendarDays * TRADING_DAYS_PER_CALENDAR_DAY);
-  if (rows.length < Math.max(1, Math.floor(expectedTradingDays * MIN_COVERAGE))) {
+  if (needsBackfill(rows.length, from, to)) {
     try {
-      await backfillFromYahoo(ticker, from, to);
+      await backfillPrices(ticker, from, to);
       rows = await readCachedPrices(ticker, from, to);
     } catch (err) {
       // Not fatal: return what the cache has
