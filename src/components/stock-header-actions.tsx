@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { api } from "@/lib/api-client";
 
 interface StockHeaderActionsProps {
   ticker: string;
@@ -43,25 +44,13 @@ export function StockHeaderActions({
 
     try {
       if (watchlistId) {
-        // Remove from watchlist
-        const res = await fetch(`/api/watchlist/entries/${watchlistId}`, {
-          method: "DELETE",
-        });
-        if (res.ok || res.status === 204) {
-          setWatchlistId(null);
-        }
+        await api.watchlist.remove(watchlistId);
+        setWatchlistId(null);
       } else {
-        // Add to watchlist
-        const res = await fetch("/api/watchlist/entries", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ticker }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setWatchlistId(data.id);
-        }
+        setWatchlistId((await api.watchlist.add(ticker)).id);
       }
+    } catch {
+      // The button keeps its state, so the user can try again
     } finally {
       setWatchlistLoading(false);
     }

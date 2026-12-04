@@ -1,13 +1,11 @@
-import { z } from "zod";
-
 import { badRequest, notFound } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
-import { IdParams } from "@/lib/api/schemas";
+import { IdParams, SetEntryTagsSchema } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
 
 /** Replaces all tags of a watchlist entry. */
 export const PUT = apiRoute(
-  { params: IdParams, body: z.object({ tagIds: z.array(z.string()) }) },
+  { params: IdParams, body: SetEntryTagsSchema },
   async ({ user, params: { id }, body: { tagIds } }) => {
     const entry = await prisma.watchlistEntry.findFirst({
       where: { id, userId: user.id },

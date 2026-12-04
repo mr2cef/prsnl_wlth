@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { z } from "zod";
 
 import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
 import { Button } from "@/components/ui/button";
@@ -32,75 +31,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { api, errorMessage } from "@/lib/api-client";
 import { exchangeToCurrency } from "@/lib/stock/exchange-currency";
+import {
+  emptyTransactionForm,
+  toTransactionPayload,
+  toTransactionUpdatePayload,
+  TransactionFormSchema,
+  type TransactionFormValues,
+} from "@/lib/transaction-form";
 
-// Zod v4 + @hookform/resolvers v5: avoid .default() on schema fields to prevent
-// "string | undefined" vs "string" mismatch between the Resolver generic and the
-// useForm<FormValues> generic. Default values are provided via useForm defaultValues.
-// Numeric fields stay as strings; parseFloat() conversion happens in onSubmit.
-const formSchema = z
-  .object({
-    type: z.enum(["BUY", "SELL", "CASH_IN", "CASH_OUT", "DIVIDEND"]),
-    ticker: z.string().max(20).optional(),
-    date: z.string().min(1, "Required"),
-    quantity: z
-      .string()
-      .optional()
-      .refine(
-        (v) => v == null || v === "" || (!Number.isNaN(parseFloat(v)) && parseFloat(v) > 0),
-        "Must be positive",
-      ),
-    price: z
-      .string()
-      .optional()
-      .refine(
-        (v) => v == null || v === "" || (!Number.isNaN(parseFloat(v)) && parseFloat(v) > 0),
-        "Must be positive",
-      ),
-    amount: z
-      .string()
-      .optional()
-      .refine(
-        (v) => v == null || v === "" || (!Number.isNaN(parseFloat(v)) && parseFloat(v) > 0),
-        "Must be positive",
-      ),
-    fees: z
-      .string()
-      .refine(
-        (v) => v === "" || (!Number.isNaN(parseFloat(v)) && parseFloat(v) >= 0),
-        "Must be >= 0",
-      ),
-    currency: z.string().length(3, "Must be 3 letters"),
-    notes: z.string().max(500).optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.type === "BUY" || data.type === "SELL") {
-      if (!data.ticker || data.ticker.trim() === "") {
-        ctx.addIssue({ code: "custom", path: ["ticker"], message: "Required for BUY/SELL" });
-      }
-      if (!data.quantity || data.quantity === "") {
-        ctx.addIssue({ code: "custom", path: ["quantity"], message: "Required for BUY/SELL" });
-      }
-      if (!data.price || data.price === "") {
-        ctx.addIssue({ code: "custom", path: ["price"], message: "Required for BUY/SELL" });
-      }
-    }
-    if (data.type === "DIVIDEND") {
-      if (!data.ticker || data.ticker.trim() === "") {
-        ctx.addIssue({ code: "custom", path: ["ticker"], message: "Required for DIVIDEND" });
-      }
-      if (!data.amount || data.amount === "") {
-        ctx.addIssue({ code: "custom", path: ["amount"], message: "Amount required for DIVIDEND" });
-      }
-    }
-    if (data.type === "CASH_IN" || data.type === "CASH_OUT") {
-      if (!data.amount || data.amount === "") {
-        ctx.addIssue({ code: "custom", path: ["amount"], message: "Amount required" });
-      }
-    }
-  });
-
-type FormValues = z.infer<typeof formSchema>;
+type FormValues = TransactionFormValues;
 
 interface AddTransactionDialogProps {
   depotId: string;
@@ -132,34 +73,15 @@ export function AddTransactionDialog({
   const setIsOpen = controlledOnOpenChange ?? setInternalOpen;
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      ticker: "",
-      type: "BUY",
-      date: new Date().toISOString().split("T")[0],
-      quantity: "",
-      price: "",
-      amount: "",
-      fees: "0",
-      currency: "EUR",
-      notes: "",
-    },
+    resolver: zodResolver(TransactionFormSchema),
+    defaultValues: emptyTransactionForm(),
   });
 
   // Pre-fill form when dialog opens (edit mode or add mode with provided initialValues)
   useEffect(() => {
     if (isOpen && initialValues) {
-      form.reset({
-        type: (initialValues.type as FormValues["type"]) ?? "BUY",
-        ticker: initialValues.ticker ?? "",
-        date: initialValues.date ?? new Date().toISOString().split("T")[0],
-        quantity: initialValues.quantity ?? "",
-        price: initialValues.price ?? "",
-        amount: initialValues.amount ?? "",
-        fees: initialValues.fees ?? "0",
-        currency: initialValues.currency ?? "EUR",
-        notes: initialValues.notes ?? "",
-      });
+      const { id: _id, ...values } = initialValues;
+      form.reset(emptyTransactionForm(values));
     }
   }, [isOpen, isEdit]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -193,102 +115,29 @@ export function AddTransactionDialog({
   }, [transactionType, form, isEdit]);
 
   async function onSubmit(data: FormValues) {
-    if (isEdit) {
-      // Edit mode: PUT to individual transaction endpoint
-      const payload: Record<string, unknown> = {
-        date: data.date,
-        currency: data.currency,
-        notes: data.notes,
-      };
-
-      if (data.type === "BUY" || data.type === "SELL") {
-        payload.quantity = parseFloat(data.quantity || "0");
-        payload.price = parseFloat(data.price || "0");
-        payload.fees = parseFloat(data.fees || "0");
-      } else if (data.type === "DIVIDEND") {
-        payload.price = parseFloat(data.amount || "0");
-      } else {
-        payload.price = parseFloat(data.amount || "0");
-      }
-
-      const response = await fetch(`/api/depots/${depotId}/transactions/${initialValues!.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!response.ok) {
-        let message = "Failed to update transaction";
-        try {
-          const json = await response.json();
-          message = json.error ?? json.message ?? message;
-        } catch {
-          // ignore parse error
-        }
-        form.setError("root", { message });
+    try {
+      if (isEdit && initialValues?.id) {
+        await api.transactions.update(depotId, initialValues.id, toTransactionUpdatePayload(data));
+        setIsOpen(false);
+        onEdited?.();
         return;
       }
-
-      setIsOpen(false);
-      onEdited?.();
+      await api.transactions.create(depotId, toTransactionPayload(data));
+    } catch (err) {
+      const action = isEdit ? "update" : "add";
+      form.setError("root", { message: errorMessage(err, `Failed to ${action} transaction`) });
       return;
     }
 
-    // Add mode: POST
-    const payload: Record<string, unknown> = {
-      type: data.type,
-      date: data.date,
-      currency: data.currency,
-      notes: data.notes,
-    };
-
-    if (data.type === "BUY" || data.type === "SELL") {
-      payload.ticker = data.ticker;
-      payload.quantity = parseFloat(data.quantity || "0");
-      payload.price = parseFloat(data.price || "0");
-      payload.fees = parseFloat(data.fees || "0");
-    } else if (data.type === "DIVIDEND") {
-      payload.ticker = data.ticker;
-      payload.price = parseFloat(data.amount || "0"); // amount -> price in API
-    } else {
-      // CASH_IN, CASH_OUT
-      payload.price = parseFloat(data.amount || "0"); // amount -> price in API
-    }
-
-    const response = await fetch(`/api/depots/${depotId}/transactions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    if (!response.ok) {
-      let message = "Failed to add transaction";
-      try {
-        const json = await response.json();
-        message = json.error ?? json.message ?? message;
-      } catch {
-        // ignore parse error
-      }
-      form.setError("root", { message });
-      return;
-    }
-
-    // Quick-add repeat: keep type, ticker, currency, date pre-filled; clear numeric fields
-    const keepType = data.type;
-    const keepTicker = data.ticker;
-    const keepCurrency = data.currency;
-    const keepDate = data.date;
-    form.reset({
-      type: keepType,
-      ticker: keepTicker ?? "",
-      date: keepDate,
-      quantity: "",
-      price: "",
-      amount: "",
-      fees: "0",
-      currency: keepCurrency,
-      notes: "",
-    });
+    // Quick-add repeat: keep type, ticker, currency and date; clear the amounts
+    form.reset(
+      emptyTransactionForm({
+        type: data.type,
+        ticker: data.ticker ?? "",
+        date: data.date,
+        currency: data.currency,
+      }),
+    );
 
     // Brief success flash
     setQuickAddSuccess(true);

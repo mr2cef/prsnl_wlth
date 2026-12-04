@@ -1,24 +1,12 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-
-interface ShareEntry {
-  id: string;
-  userId: string;
-  accessLevel: string;
-  createdAt: string;
-  user: { id: string; name: string; email: string };
-}
-
-interface UserResult {
-  id: string;
-  name: string;
-  email: string;
-}
+import { MIN_SEARCH_LENGTH } from "@/lib/api/schemas";
+import { api, errorMessage, type ShareDto, type UserSearchResult } from "@/lib/api-client";
 
 export interface DepotShareManagerProps {
   depotId: string;
@@ -26,132 +14,80 @@ export interface DepotShareManagerProps {
 }
 
 export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps) {
-  const [shares, setShares] = useState<ShareEntry[]>([]);
+  const [shares, setShares] = useState<ShareDto[]>([]);
   const [query, setQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<UserResult[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const [results, setResults] = useState<{ query: string; users: UserSearchResult[] } | null>(null);
   const [isAdding, setIsAdding] = useState<string | null>(null); // userId being added
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Fetch existing shares on mount
   useEffect(() => {
-    fetch(`/api/depots/${depotId}/shares`)
-      .then((r) => {
-        if (!r.ok) throw new Error("Failed to load shares");
-        return r.json();
-      })
-      .then((data: ShareEntry[]) => setShares(data))
-      .catch((err: Error) => setError(err.message));
+    api.shares
+      .list(depotId)
+      .then(setShares)
+      .catch((err: unknown) => setError(errorMessage(err, "Failed to load shares")));
   }, [depotId]);
 
-  // Debounced user search
+  const searchable = query.length >= MIN_SEARCH_LENGTH;
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-
-    if (query.length < 2) {
-      setSearchResults([]);
-      setIsSearching(false);
-      return;
-    }
-
-    setIsSearching(true);
-    debounceRef.current = setTimeout(() => {
-      fetch(`/api/users/search?q=${encodeURIComponent(query)}`)
-        .then((r) => {
-          if (!r.ok) throw new Error("Search failed");
-          return r.json();
-        })
-        .then((data: UserResult[]) => {
-          // Filter out users already in shares
-          const sharedUserIds = new Set(shares.map((s) => s.userId));
-          setSearchResults(data.filter((u) => !sharedUserIds.has(u.id)));
-          setIsSearching(false);
-        })
-        .catch(() => {
-          setIsSearching(false);
+    if (!searchable) return;
+    let stale = false; // a newer query replaced this one
+    const timer = setTimeout(() => {
+      api.users
+        .search(query)
+        .catch(() => [])
+        .then((users) => {
+          if (!stale) setResults({ query, users });
         });
     }, 300);
-
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      stale = true;
+      clearTimeout(timer);
     };
-  }, [query, shares]);
+  }, [query, searchable]);
 
-  async function handleAddShare(user: UserResult) {
+  const isSearching = searchable && results?.query !== query;
+  const sharedUserIds = new Set(shares.map((s) => s.userId));
+  const searchResults =
+    searchable && results?.query === query
+      ? results.users.filter((u) => !sharedUserIds.has(u.id))
+      : [];
+
+  /** Runs a share change and reports a failure in the error line. */
+  async function mutate(action: () => Promise<void>, fallback: string) {
+    setError(null);
+    setSuccess(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(errorMessage(err, fallback));
+    }
+  }
+
+  async function handleAddShare(user: UserSearchResult) {
     setIsAdding(user.id);
-    setError(null);
-    setSuccess(null);
-
-    try {
-      const response = await fetch(`/api/depots/${depotId}/shares`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id, accessLevel: "read" }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        setError(data.error ?? "Failed to add share");
-        return;
-      }
-
-      const newShare: ShareEntry = await response.json();
-      setShares((prev) => [...prev, newShare]);
+    await mutate(async () => {
+      const share = await api.shares.add(depotId, { userId: user.id, accessLevel: "read" });
+      setShares((prev) => [...prev, share]);
       setQuery("");
-      setSearchResults([]);
       setSuccess(`${user.name ?? user.email} added with read access`);
-    } catch {
-      setError("Failed to add share");
-    } finally {
-      setIsAdding(null);
-    }
+    }, "Failed to add share");
+    setIsAdding(null);
   }
 
-  async function handleUpdateAccessLevel(userId: string, accessLevel: string) {
-    setError(null);
-    setSuccess(null);
-
-    try {
-      const response = await fetch(`/api/depots/${depotId}/shares/${userId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessLevel }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        setError(data.error ?? "Failed to update access level");
-        return;
-      }
-
+  function handleUpdateAccessLevel(userId: string, accessLevel: "read" | "write") {
+    return mutate(async () => {
+      await api.shares.setAccess(depotId, userId, accessLevel);
       setShares((prev) => prev.map((s) => (s.userId === userId ? { ...s, accessLevel } : s)));
-    } catch {
-      setError("Failed to update access level");
-    }
+    }, "Failed to update access level");
   }
 
-  async function handleRemoveShare(userId: string, userName: string) {
-    setError(null);
-    setSuccess(null);
-
-    try {
-      const response = await fetch(`/api/depots/${depotId}/shares/${userId}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        setError(data.error ?? "Failed to remove share");
-        return;
-      }
-
+  function handleRemoveShare(userId: string, userName: string) {
+    return mutate(async () => {
+      await api.shares.remove(depotId, userId);
       setShares((prev) => prev.filter((s) => s.userId !== userId));
       setSuccess(`${userName} removed from shared access`);
-    } catch {
-      setError("Failed to remove share");
-    }
+    }, "Failed to remove share");
   }
 
   if (isPublic) {
@@ -248,7 +184,12 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
                   className="shrink-0 rounded border border-border bg-secondary px-2 py-1 text-xs text-foreground"
                   value={share.accessLevel}
                   title="Write access: can add transactions to this depot"
-                  onChange={(e) => handleUpdateAccessLevel(share.userId, e.target.value)}
+                  onChange={(e) =>
+                    handleUpdateAccessLevel(
+                      share.userId,
+                      e.target.value === "write" ? "write" : "read",
+                    )
+                  }
                 >
                   <option value="read">read</option>
                   <option value="write">write</option>

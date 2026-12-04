@@ -22,57 +22,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { api, errorMessage } from "@/lib/api-client";
+import {
+  emptyTransactionForm,
+  stripFormatting,
+  toTransactionPayload,
+  TransactionFormSchema,
+  type TransactionFormValues,
+} from "@/lib/transaction-form";
 
-// Per-row schema (string-based, mirrors add-transaction-dialog pattern)
-const rowSchema = z
-  .object({
-    type: z.enum(["BUY", "SELL", "CASH_IN", "CASH_OUT", "DIVIDEND"]),
-    ticker: z.string().max(20).optional(),
-    date: z.string().min(1, "Required"),
-    quantity: z.string().optional(),
-    price: z.string().optional(),
-    amount: z.string().optional(),
-    fees: z.string(),
-    currency: z.string().length(3, "Must be 3 letters"),
-    notes: z.string().max(500).optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.type === "BUY" || data.type === "SELL") {
-      if (!data.ticker?.trim())
-        ctx.addIssue({ code: "custom", path: ["ticker"], message: "Required" });
-      if (!data.quantity?.trim())
-        ctx.addIssue({ code: "custom", path: ["quantity"], message: "Required" });
-      if (!data.price?.trim())
-        ctx.addIssue({ code: "custom", path: ["price"], message: "Required" });
-    }
-    if (data.type === "DIVIDEND") {
-      if (!data.ticker?.trim())
-        ctx.addIssue({ code: "custom", path: ["ticker"], message: "Required" });
-      if (!data.amount?.trim())
-        ctx.addIssue({ code: "custom", path: ["amount"], message: "Required" });
-    }
-    if (data.type === "CASH_IN" || data.type === "CASH_OUT") {
-      if (!data.amount?.trim())
-        ctx.addIssue({ code: "custom", path: ["amount"], message: "Required" });
-    }
-  });
-
-const bulkSchema = z.object({ rows: z.array(rowSchema).min(1, "Add at least one row") });
+const bulkSchema = z.object({
+  rows: z.array(TransactionFormSchema).min(1, "Add at least one row"),
+});
 type BulkFormValues = z.infer<typeof bulkSchema>;
 
-function makeEmptyRow(): BulkFormValues["rows"][0] {
-  return {
-    type: "BUY",
-    ticker: "",
-    date: new Date().toISOString().split("T")[0],
-    quantity: "",
-    price: "",
-    amount: "",
-    fees: "0",
-    currency: "EUR",
-    notes: "",
-  };
-}
+const blankRows = () => [emptyTransactionForm(), emptyTransactionForm(), emptyTransactionForm()];
 
 /** Format a numeric string with thousand separators for display in input fields */
 function formatInputDisplay(val: string): string {
@@ -84,11 +48,6 @@ function formatInputDisplay(val: string): string {
   const intPart = parseInt(parts[0], 10);
   const formatted = new Intl.NumberFormat("en-US", { useGrouping: true }).format(intPart);
   return parts.length > 1 ? `${formatted}.${parts[1]}` : formatted;
-}
-
-/** Strip thousand separators back to raw number string */
-function stripFormatting(val: string): string {
-  return val.replace(/,/g, "");
 }
 
 interface BulkTransactionFormProps {
@@ -103,7 +62,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
 
   const form = useForm<BulkFormValues>({
     resolver: zodResolver(bulkSchema),
-    defaultValues: { rows: [makeEmptyRow(), makeEmptyRow(), makeEmptyRow()] },
+    defaultValues: { rows: blankRows() },
   });
 
   const { fields, append, remove } = useFieldArray({
@@ -118,60 +77,26 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
     setSubmitError(null);
     setSuccessCount(null);
 
-    // Convert string fields to API payload shape (strip commas from formatted values)
-    const rows = data.rows.map((row) => {
-      const base: Record<string, unknown> = {
-        type: row.type,
-        date: row.date,
-        currency: row.currency.toUpperCase(),
-        notes: row.notes || undefined,
-      };
-      if (row.type === "BUY" || row.type === "SELL") {
-        base.ticker = row.ticker;
-        base.quantity = parseFloat(stripFormatting(row.quantity || "0"));
-        base.price = parseFloat(stripFormatting(row.price || "0"));
-        base.fees = parseFloat(stripFormatting(row.fees || "0"));
-      } else if (row.type === "DIVIDEND") {
-        base.ticker = row.ticker;
-        base.price = parseFloat(stripFormatting(row.amount || "0"));
-        base.fees = parseFloat(stripFormatting(row.fees || "0"));
-      } else {
-        // CASH_IN, CASH_OUT
-        base.price = parseFloat(stripFormatting(row.amount || "0"));
-      }
-      return base;
-    });
+    const rows = data.rows.map(toTransactionPayload);
 
-    const response = await fetch(`/api/depots/${depotId}/transactions/bulk`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rows }),
-    });
-
-    if (!response.ok) {
-      let message = "Failed to submit transactions";
-      try {
-        const json = await response.json();
-        message = json.error ?? json.message ?? message;
-      } catch {
-        /* ignore */
-      }
-      setSubmitError(message);
+    let created: number;
+    try {
+      ({ created } = await api.transactions.createMany(depotId, rows));
+    } catch (err) {
+      setSubmitError(errorMessage(err, "Failed to submit transactions"));
       return;
     }
-
-    const result = await response.json();
-    setSuccessCount(result.created as number);
+    setSuccessCount(created);
 
     // Reset to 3 blank rows (repeat-entry pattern)
-    form.reset({ rows: [makeEmptyRow(), makeEmptyRow(), makeEmptyRow()] });
+    form.reset({ rows: blankRows() });
     onSubmitted?.();
   }
 
   function handleOpenChange(v: boolean) {
     setOpen(v);
     if (!v) {
-      form.reset({ rows: [makeEmptyRow(), makeEmptyRow(), makeEmptyRow()] });
+      form.reset({ rows: blankRows() });
       setSuccessCount(null);
       setSubmitError(null);
     }
@@ -234,7 +159,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                   <Select
                     value={type}
                     onValueChange={(v) =>
-                      form.setValue(`rows.${i}.type`, v as BulkFormValues["rows"][0]["type"], {
+                      form.setValue(`rows.${i}.type`, v as TransactionFormValues["type"], {
                         shouldValidate: true,
                       })
                     }
@@ -409,7 +334,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => append(makeEmptyRow())}
+              onClick={() => append(emptyTransactionForm())}
               disabled={fields.length >= 20}
             >
               <PlusIcon className="mr-1 h-4 w-4" />

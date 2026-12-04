@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { api } from "@/lib/api-client";
 import {
   computeDcf,
   computeMarginOfSafety,
@@ -92,10 +93,8 @@ export function DcfCalculator({
   const save = useCallback(
     (snapshot: InputState) => {
       setSaveStatus("saving");
-      fetch(`/api/dcf/${ticker}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      api.dcf
+        .save(ticker, {
           baseFcf: snapshot.baseFcf,
           growthRate1: snapshot.growthRate1,
           growthRate2: snapshot.growthRate2,
@@ -103,16 +102,11 @@ export function DcfCalculator({
           discountRate: snapshot.discountRate,
           stage1Years: snapshot.stage1Years,
           stage2Years: snapshot.stage2Years,
-        }),
-      })
-        .then((res) => {
-          if (res.ok) {
-            setSaveStatus("saved");
-            if (fadeRef.current) clearTimeout(fadeRef.current);
-            fadeRef.current = setTimeout(() => setSaveStatus("idle"), 2000);
-          } else {
-            setSaveStatus("error");
-          }
+        })
+        .then(() => {
+          setSaveStatus("saved");
+          if (fadeRef.current) clearTimeout(fadeRef.current);
+          fadeRef.current = setTimeout(() => setSaveStatus("idle"), 2000);
         })
         .catch(() => setSaveStatus("error"));
     },
@@ -140,8 +134,8 @@ export function DcfCalculator({
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (fadeRef.current) clearTimeout(fadeRef.current);
 
-    // DELETE override
-    fetch(`/api/dcf/${ticker}`, { method: "DELETE" });
+    // Fire and forget: the inputs reset locally either way
+    api.dcf.reset(ticker).catch(() => {});
 
     // Reset to apiDefaults + DCF_DEFAULTS (no savedOverride)
     setInputs({

@@ -1,24 +1,10 @@
-import { z } from "zod";
-
 import { apiRoute } from "@/lib/api/handler";
+import { DcfOverrideSchema } from "@/lib/api/schemas";
 import { TickerParams } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
 
-const rate = (min: number, max: number) => z.number().min(min).max(max).nullable().optional();
-const years = z.number().int().min(1).max(20).nullable().optional();
-
-const OverrideSchema = z.object({
-  baseFcf: z.number().nullable().optional(),
-  growthRate1: rate(-1, 10),
-  growthRate2: rate(-1, 10),
-  terminalGrowthRate: rate(-1, 1),
-  discountRate: rate(0.001, 2),
-  stage1Years: years,
-  stage2Years: years,
-});
-
 export const PUT = apiRoute(
-  { params: TickerParams, body: OverrideSchema },
+  { params: TickerParams, body: DcfOverrideSchema },
   async ({ user, params, body }) => {
     await prisma.dcfOverride.upsert({
       where: { userId_ticker: { userId: user.id, ticker: params.ticker } },

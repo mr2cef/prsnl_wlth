@@ -1,17 +1,9 @@
-import { z } from "zod";
-
 import { notFound } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
+import { UpdateDepotSchema } from "@/lib/api/schemas";
 import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
-
-const UpdateDepotSchema = z.object({
-  name: z.string().min(1).max(100).optional(),
-  description: z.string().max(500).nullable().optional(),
-  isPublic: z.boolean().optional(),
-  currency: z.string().length(3).optional(),
-});
 
 export const GET = apiRoute({ params: IdParams }, async ({ user, params }) => {
   const depot = await findDepotForUser(params.id, user.id, "read", {

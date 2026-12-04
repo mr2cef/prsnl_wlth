@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { AddToWatchlistDialog } from "@/components/add-to-watchlist-dialog";
 import { WatchlistTable, type WatchlistRow } from "@/components/watchlist-table";
+import { api, pollUntil } from "@/lib/api-client";
 
 interface WatchlistClientProps {
   initialRows: WatchlistRow[];
@@ -23,65 +24,33 @@ export function WatchlistClient({
     // sparklineData may be absent from API response for newly-added tickers — default to empty array
     const loadingRow = { ...newRow, kpisLoading: true, sparklineData: newRow.sparklineData ?? [] };
     setRows((prev) => [...prev, loadingRow]);
-    startKpiPolling(newRow.ticker, newRow.id);
+    void startKpiPolling(newRow.ticker, newRow.id);
   }
 
-  function startKpiPolling(ticker: string, entryId: string) {
-    let attempts = 0;
-    const MAX_ATTEMPTS = 20; // 20 × 500ms = 10s max
-
-    function clearLoading(id: string) {
-      setRows((prev) => prev.map((r) => (r.id === id ? { ...r, kpisLoading: false } : r)));
-    }
-
-    const timer = setInterval(async () => {
-      attempts++;
-      try {
-        const res = await fetch(`/api/stocks/${ticker.toUpperCase()}`);
-        if (!res.ok) {
-          if (attempts >= MAX_ATTEMPTS) {
-            clearInterval(timer);
-            clearLoading(entryId);
-          }
-          return;
-        }
-        const data = (await res.json()) as {
-          quote: { price: number | null; currency: string | null } | null;
-          fundamentals: { peRatio: number | null; dividendYield: number | null } | null;
-        };
-
-        if (data.quote?.price != null) {
-          clearInterval(timer);
-          setRows((prev) =>
-            prev.map((r) => {
-              if (r.id !== entryId) return r;
-              return {
+  async function startKpiPolling(ticker: string, entryId: string) {
+    // The quote is cached in the background after adding; wait for it
+    const data = await pollUntil(
+      () => api.stocks.get(ticker),
+      (d) => d.quote?.price != null,
+    );
+    const quote = data?.quote;
+    const fundamentals = data?.fundamentals;
+    setRows((prev) =>
+      prev.map((r) =>
+        r.id !== entryId
+          ? r
+          : quote?.price != null
+            ? {
                 ...r,
                 kpisLoading: false,
-                currentPrice: String(data.quote!.price),
-                currency: data.quote!.currency ?? r.currency,
-                peRatio:
-                  data.fundamentals?.peRatio != null
-                    ? Number(data.fundamentals.peRatio).toFixed(2)
-                    : null,
-                dividendYield:
-                  data.fundamentals?.dividendYield != null
-                    ? Number(data.fundamentals.dividendYield).toFixed(6)
-                    : null,
-              };
-            }),
-          );
-        } else if (attempts >= MAX_ATTEMPTS) {
-          clearInterval(timer);
-          clearLoading(entryId);
-        }
-      } catch {
-        if (attempts >= MAX_ATTEMPTS) {
-          clearInterval(timer);
-          clearLoading(entryId);
-        }
-      }
-    }, 500);
+                currentPrice: String(quote.price),
+                currency: quote.currency ?? r.currency,
+                peRatio: fundamentals?.peRatio?.toFixed(2) ?? null,
+                dividendYield: fundamentals?.dividendYield?.toFixed(6) ?? null,
+              }
+            : { ...r, kpisLoading: false },
+      ),
+    );
   }
 
   function handleRemoved(id: string) {
