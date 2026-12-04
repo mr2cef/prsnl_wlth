@@ -46,7 +46,8 @@ npm run lint
 - Prisma-`Decimal` kann die RSC-Grenze nicht passieren: Auf dem Server `.toNumber()` aufrufen, im Client kommen Strings an, also `Number(...)` verwenden.
 - Bei Prisma-Upserts mit optionalen Werten bedingt spreaden (`...(x != null && { x })`), weil Prisma `undefined`-Keys als vorhanden behandelt.
 - Async-Bestätigungen in AlertDialogs über einen normalen `Button` statt `AlertDialogAction`, weil Radix sonst vor dem Ende des Handlers schließt.
-- Gewinn `text-green-500`/`text-emerald-500`, Verlust `text-red-500`. Dark Mode ist Default, Layout mobile-first ab 375px.
+- Gewinn `text-green-500`/`text-emerald-500`, Verlust `text-red-500`. Nur Dark Mode, Layout mobile-first ab 375px.
+- Diese Regeln werden mit dem Refactoring in v0.2.0 überarbeitet.
 
 ## Rahmenbedingungen
 
@@ -54,6 +55,10 @@ npm run lint
 - Läuft auf einem kleinen VPS, deshalb ein leichtgewichtiger Stack.
 - Bewusst nicht geplant: Echtzeit-Streaming, native App, Broker-Anbindung, Social Features, Benchmark-/TWR-Vergleich, historische KPI-Charts.
 
-## Offene Arbeit
+## Arbeitsweise
 
-Siehe `docs/BACKLOG.md` (Docker-Deployment, FX-Bug im Performance-Graph, Watchlist-Ideen).
+Kein GSD. Gearbeitet wird in Versionen über GitHub. Die ausführliche Fassung liegt im Claude-Memory unter `conventions.md`.
+
+- **Backlog = GitHub Issues.** Jede Version ist ein Milestone (z. B. `v0.2.0`), Labels sind `bug`, `enhancement`, `tech-debt`, `fx` und `deployment`. Offene Arbeit: `gh issue list --milestone v0.2.0`.
+- **Pro Issue ein Branch** (`fix/<nr>-…`, `refactor/<nr>-…`, `feat/<nr>-…`), PR nach `main` mit `Closes #<nr>`.
+- **Release:** Version in `package.json` anheben, `CHANGELOG.md` ergänzen, Tag `vX.Y.Z` setzen, `gh release create`.
