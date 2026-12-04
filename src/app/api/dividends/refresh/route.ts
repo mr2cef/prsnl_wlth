@@ -1,37 +1,27 @@
-import { type NextRequest } from "next/server";
-
-import { auth } from "@/lib/auth";
+import { apiRoute } from "@/lib/api/handler";
+import { depotAccessWhere } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
 import { fetchAndUpsertCalendarEvents } from "@/lib/stock/dividend-events";
 
-export async function POST(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
+const RATE_LIMIT_DELAY_MS = 1000;
 
-  // Get user's held tickers (owned depots only)
+export const POST = apiRoute({}, async ({ user }) => {
   const transactions = await prisma.transaction.findMany({
-    where: { depot: { ownerId: session.user.id } },
-    select: { ticker: true, type: true },
+    where: {
+      depot: depotAccessWhere(user.id, "owner"),
+      type: { in: ["BUY", "SELL"] },
+      ticker: { not: null },
+    },
+    select: { ticker: true },
+    distinct: ["ticker"],
   });
+  const tickers = transactions.flatMap((t) => (t.ticker ? [t.ticker] : []));
 
-  const tickers = [
-    ...new Set(
-      transactions
-        .filter((t) => t.ticker && (t.type === "BUY" || t.type === "SELL"))
-        .map((t) => t.ticker as string),
-    ),
-  ];
-
-  // Fetch calendarEvents for each ticker with rate limiting
+  // Sequential with a pause, to stay below the data provider's rate limit
   for (const ticker of tickers) {
     await fetchAndUpsertCalendarEvents(ticker);
-    await new Promise((r) => setTimeout(r, 1000)); // rate limit guard
+    await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_DELAY_MS));
   }
 
-  return Response.json({ ok: true, refreshed: tickers.length });
-}
+  return { ok: true, refreshed: tickers.length };
+});

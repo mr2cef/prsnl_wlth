@@ -38,10 +38,7 @@ export function apiRoute<
   P extends z.ZodType = z.ZodType<RawParams>,
   B extends z.ZodType = z.ZodUndefined,
   Q extends z.ZodType = z.ZodUndefined,
->(
-  options: RouteOptions<P, B, Q>,
-  handler: (ctx: RouteContext<P, B, Q>) => Promise<unknown>,
-) {
+>(options: RouteOptions<P, B, Q>, handler: (ctx: RouteContext<P, B, Q>) => Promise<unknown>) {
   return async (
     request: NextRequest,
     context: { params: Promise<RawParams> },
@@ -55,7 +52,9 @@ export function apiRoute<
         request,
         user: session.user,
         params: (options.params ? parse(options.params, rawParams) : rawParams) as z.output<P>,
-        body: (options.body ? parse(options.body, await readJson(request)) : undefined) as z.output<B>,
+        body: (options.body
+          ? parse(options.body, await readJson(request))
+          : undefined) as z.output<B>,
         query: (options.query
           ? parse(options.query, Object.fromEntries(request.nextUrl.searchParams))
           : undefined) as z.output<Q>,

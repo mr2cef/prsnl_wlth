@@ -1,27 +1,22 @@
-import { type NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
-import { auth } from "@/lib/auth";
+import { apiRoute } from "@/lib/api/handler";
 import { prisma } from "@/lib/prisma";
 
-export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+const MIN_QUERY_LENGTH = 2;
 
-  const q = request.nextUrl.searchParams.get("q") ?? "";
-  if (q.length < 2) return NextResponse.json([]);
+export const GET = apiRoute(
+  { query: z.object({ q: z.string().default("") }) },
+  async ({ user, query: { q } }) => {
+    if (q.length < MIN_QUERY_LENGTH) return [];
 
-  const users = await prisma.user.findMany({
-    where: {
-      AND: [
-        { NOT: { id: session.user.id } }, // Exclude self
-        {
-          OR: [{ email: { contains: q } }, { name: { contains: q } }],
-        },
-      ],
-    },
-    select: { id: true, name: true, email: true },
-    take: 10,
-  });
-
-  return NextResponse.json(users);
-}
+    return prisma.user.findMany({
+      where: {
+        NOT: { id: user.id },
+        OR: [{ email: { contains: q } }, { name: { contains: q } }],
+      },
+      select: { id: true, name: true, email: true },
+      take: 10,
+    });
+  },
+);
