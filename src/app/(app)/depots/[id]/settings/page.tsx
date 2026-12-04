@@ -11,21 +11,14 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-
-interface DepotSettings {
-  id: string;
-  name: string;
-  description: string | null;
-  isPublic: boolean;
-  currency: string;
-}
+import { api, errorMessage, type DepotDto } from "@/lib/api-client";
 
 export default function DepotSettingsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const depotId = params.id;
 
-  const [settings, setSettings] = useState<DepotSettings | null>(null);
+  const [settings, setSettings] = useState<DepotDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -34,19 +27,11 @@ export default function DepotSettingsPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/depots/${depotId}`)
-      .then((r) => {
-        if (!r.ok) throw new Error("Depot not found or not authorized");
-        return r.json();
-      })
-      .then((data: DepotSettings) => {
-        setSettings(data);
-        setIsLoading(false);
-      })
-      .catch((err: Error) => {
-        setError(err.message);
-        setIsLoading(false);
-      });
+    api.depots
+      .get(depotId)
+      .then(setSettings)
+      .catch(() => setError("Depot not found or not authorized"))
+      .finally(() => setIsLoading(false));
   }, [depotId]);
 
   async function handleSave(event: React.FormEvent<HTMLFormElement>) {
@@ -56,24 +41,19 @@ export default function DepotSettingsPage() {
     setIsSaving(true);
 
     const formData = new FormData(event.currentTarget);
-    const response = await fetch(`/api/depots/${depotId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: formData.get("name"),
-        description: formData.get("description") || null,
-        isPublic: settings?.isPublic ?? false,
-        currency: formData.get("currency"),
-      }),
-    });
-
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      setError(data.error ?? "Failed to save");
-    } else {
-      const updated = await response.json();
-      setSettings(updated);
+    const field = (name: string) => String(formData.get(name) ?? "");
+    try {
+      setSettings(
+        await api.depots.update(depotId, {
+          name: field("name"),
+          description: field("description") || null,
+          isPublic: settings?.isPublic ?? false,
+          currency: field("currency"),
+        }),
+      );
       setSuccess("Depot settings saved");
+    } catch (err) {
+      setError(errorMessage(err, "Failed to save"));
     }
     setIsSaving(false);
   }
@@ -85,12 +65,11 @@ export default function DepotSettingsPage() {
     }
 
     setIsDeleting(true);
-    const response = await fetch(`/api/depots/${depotId}`, { method: "DELETE" });
-
-    if (response.ok) {
+    try {
+      await api.depots.remove(depotId);
       router.push("/depots");
       router.refresh();
-    } else {
+    } catch {
       setError("Failed to delete depot");
       setIsDeleting(false);
       setConfirmDelete(false);

@@ -15,6 +15,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { api } from "@/lib/api-client";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 
 interface StockPriceChartProps {
@@ -125,12 +126,10 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
   // Auto-fetch on mount when server had no cached data (new ticker)
   useEffect(() => {
     if (initialData.length === 0) {
-      const to = new Date().toISOString().slice(0, 10);
-      const from = subYears(new Date(), 1).toISOString().slice(0, 10);
-      fetch(`/api/stocks/${ticker}/price-history?from=${from}&to=${to}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((json) => {
-          if (json?.data?.length) setChartData(json.data);
+      api.stocks
+        .priceHistory(ticker) // defaults to the last year
+        .then(({ data }) => {
+          if (data.length) setChartData(data);
         })
         .catch(() => {})
         .finally(() => setIsLoading(false));
@@ -153,11 +152,8 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
     const from = fromDate ? fromDate.toISOString().slice(0, 10) : "1900-01-01";
 
     try {
-      const res = await fetch(`/api/stocks/${ticker}/price-history?from=${from}&to=${to}`);
-      if (res.ok) {
-        const json = await res.json();
-        setChartData(json.data ?? []);
-      }
+      const { data } = await api.stocks.priceHistory(ticker, { from, to });
+      setChartData(data);
     } catch {
       // keep existing data on error
     } finally {

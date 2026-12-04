@@ -32,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { api } from "@/lib/api-client";
 
 export interface TransactionRow {
   id: string;
@@ -132,13 +133,11 @@ export function TransactionHistory({
     if (!deleteTarget) return;
     setIsDeleting(true);
     try {
-      const res = await fetch(`/api/depots/${depotId}/transactions/${deleteTarget}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        if (onMutation) onMutation();
-        else router.refresh();
-      }
+      await api.transactions.remove(depotId, deleteTarget);
+      if (onMutation) onMutation();
+      else router.refresh();
+    } catch {
+      // The row stays in the list, so the user can try again
     } finally {
       setIsDeleting(false);
       setDeleteTarget(null);

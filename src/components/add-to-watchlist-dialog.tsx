@@ -14,6 +14,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { WatchlistRow } from "@/components/watchlist-table";
+import { api, ApiError } from "@/lib/api-client";
 
 interface AddToWatchlistDialogProps {
   onAdded: (row: WatchlistRow) => void;
@@ -30,37 +31,27 @@ export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
     if (!selectedStock) return;
     setLoading(true);
     setError(null);
-    const res = await fetch("/api/watchlist/entries", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ticker: selectedStock.symbol }),
-    });
-    setLoading(false);
-    if (res.ok) {
-      const data = (await res.json()) as {
-        id: string;
-        ticker: string;
-        name: string | null;
-        currency: string | null;
-      };
+    try {
+      const entry = await api.watchlist.add(selectedStock.symbol);
       setOpen(false);
       setSearchValue("");
       setSelectedStock(null);
       onAdded({
-        id: data.id,
-        ticker: data.ticker,
-        name: data.name,
+        ...entry,
         tags: [],
         currentPrice: null,
-        currency: data.currency,
         peRatio: null,
         dividendYield: null,
         sparklineData: [], // newly-added ticker has no history yet
       });
-    } else if (res.status === 409) {
-      setError(`${selectedStock.symbol} is already in your watchlist.`);
-    } else {
-      setError("Failed to add stock. Please try again.");
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 409
+          ? `${selectedStock.symbol} is already in your watchlist.`
+          : "Failed to add stock. Please try again.",
+      );
+    } finally {
+      setLoading(false);
     }
   }
 

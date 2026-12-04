@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { api, errorMessage } from "@/lib/api-client";
 
 export default function NewDepotPage() {
   const router = useRouter();
@@ -23,26 +24,19 @@ export default function NewDepotPage() {
 
     const formData = new FormData(event.currentTarget);
 
-    const response = await fetch("/api/depots", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: formData.get("name"),
-        description: formData.get("description") || undefined,
-        currency: formData.get("currency") || "EUR",
+    const field = (name: string) => String(formData.get(name) ?? "");
+    try {
+      const depot = await api.depots.create({
+        name: field("name"),
+        description: field("description") || undefined,
+        currency: field("currency") || "EUR",
         isPublic,
-      }),
-    });
-
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      setError(data.error ?? "Failed to create depot");
+      });
+      router.push(`/depots/${depot.id}`);
+    } catch (err) {
+      setError(errorMessage(err, "Failed to create depot"));
       setIsLoading(false);
-      return;
     }
-
-    const depot = await response.json();
-    router.push(`/depots/${depot.id}`);
   }
 
   return (

@@ -22,6 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { api } from "@/lib/api-client";
 import { formatKpi } from "@/lib/format-kpi";
 import { TAG_COLORS, getTagColor } from "@/lib/tag-colors";
 
@@ -83,16 +84,17 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
 
   async function handleSave() {
     setSaving(true);
-    const res = await fetch(`/api/watchlist/entries/${entryId}/tags`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tagIds: [...selectedIds] }),
-    });
-    setSaving(false);
-    if (res.ok) {
-      const updatedTags = allTags.filter((t) => selectedIds.has(t.id));
-      onTagsUpdated(entryId, updatedTags);
+    try {
+      await api.watchlist.setTags(entryId, [...selectedIds]);
+      onTagsUpdated(
+        entryId,
+        allTags.filter((t) => selectedIds.has(t.id)),
+      );
       setOpen(false);
+    } catch {
+      // The dialog stays open, so the user can try again
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -100,14 +102,9 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
     const name = newTagName.trim();
     if (!name) return;
     setCreating(true);
-    const res = await fetch("/api/watchlist/tags", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, color: newTagColor }),
-    });
+    const tag = await api.watchlist.createTag({ name, color: newTagColor }).catch(() => null);
     setCreating(false);
-    if (res.ok) {
-      const tag = (await res.json()) as { id: string; name: string; color: string | null };
+    if (tag) {
       onTagCreated(tag);
       setSelectedIds((prev) => new Set([...prev, tag.id]));
       setNewTagName("");
@@ -244,8 +241,11 @@ export function WatchlistTable({
   }
 
   async function handleRemove(id: string) {
-    const res = await fetch(`/api/watchlist/entries/${id}`, { method: "DELETE" });
-    if (res.ok) onRemove(id);
+    const removed = await api.watchlist.remove(id).then(
+      () => true,
+      () => false,
+    );
+    if (removed) onRemove(id);
   }
 
   const visibleRows =

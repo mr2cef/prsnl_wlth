@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api-client";
 
 export interface StockSearchResult {
   symbol: string;
@@ -63,11 +64,9 @@ export function TickerSearchInput({
     if (!needsFetch) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetch("/api/stocks/search?q=" + encodeURIComponent(query), { signal: controller.signal })
-        .then((r) => r.json())
-        .then((data: StockSearchResult[]) =>
-          setRemoteResults((prev) => ({ ...prev, [query]: data })),
-        )
+      api.stocks
+        .search(query, controller.signal)
+        .then((data) => setRemoteResults((prev) => ({ ...prev, [query]: data })))
         .catch(() => {
           if (!controller.signal.aborted) setFailedQuery(query);
         });

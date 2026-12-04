@@ -9,6 +9,7 @@ import { DepotPerformanceChart } from "@/components/depot-performance-chart";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { api } from "@/lib/api-client";
 import type { ChartPoint } from "@/lib/performance";
 
 interface DepotPerformanceSectionProps {
@@ -61,9 +62,7 @@ export function DepotPerformanceSection({
 
     async function fetchData() {
       try {
-        const res = await fetch(`/api/depots/${depotId}/performance`);
-        if (!res.ok) throw new Error("Failed to fetch");
-        const data: ChartPoint[] = await res.json();
+        const data = await api.depots.performance(depotId);
         setAllData(data);
         setVisibleData(data);
       } catch {
