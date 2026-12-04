@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage, formText, type DepotDto } from "@/lib/api-client";
+import { cn } from "@/lib/utils";
 
 export default function DepotSettingsPage() {
   const params = useParams<{ id: string }>();
@@ -86,7 +87,7 @@ export default function DepotSettingsPage() {
       <div className="p-4 md:p-6">
         <p className="text-destructive">{error ?? "Depot not found"}</p>
         <Button className="mt-4" variant="outline" onClick={() => router.back()}>
-          Go Back
+          Go back
         </Button>
       </div>
     );
@@ -94,7 +95,7 @@ export default function DepotSettingsPage() {
 
   return (
     <div className="w-full max-w-lg space-y-4 p-4 md:space-y-6 md:p-6">
-      <PageHeader title="Depot Settings" description={settings.name} />
+      <PageHeader title="Depot settings" description={settings.name} />
 
       <Card>
         <CardHeader>
@@ -119,7 +120,7 @@ export default function DepotSettingsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="currency">Base Currency</Label>
+              <Label htmlFor="currency">Base currency</Label>
               <Input
                 id="currency"
                 name="currency"
@@ -144,7 +145,7 @@ export default function DepotSettingsPage() {
               />
             </div>
             <Button type="submit" disabled={isSaving}>
-              {isSaving ? "Saving..." : "Save Changes"}
+              {isSaving ? "Saving..." : "Save changes"}
             </Button>
           </form>
         </CardContent>
@@ -167,18 +168,23 @@ export default function DepotSettingsPage() {
 
       <Card className="border-destructive/50">
         <CardHeader>
-          <CardTitle className="text-base text-destructive">Danger Zone</CardTitle>
+          <CardTitle className="text-base text-destructive">Danger zone</CardTitle>
           <CardDescription>
             Permanently delete this depot and all its transactions. This cannot be undone.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+          <Button
+            variant={confirmDelete ? "destructive" : "outline"}
+            className={cn(!confirmDelete && "border-destructive/50 text-destructive")}
+            onClick={handleDelete}
+            disabled={isDeleting}
+          >
             {isDeleting
               ? "Deleting..."
               : confirmDelete
                 ? "Click again to confirm delete"
-                : "Delete Depot"}
+                : "Delete depot"}
           </Button>
           {confirmDelete && !isDeleting && (
             <p className="mt-2 text-xs text-muted-foreground">

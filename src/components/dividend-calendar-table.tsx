@@ -1,10 +1,10 @@
 "use client";
 
-import { format } from "date-fns";
 import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,13 +15,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Money } from "@/components/value";
 import { api, toastError } from "@/lib/api-client";
+import { formatDate } from "@/lib/format";
 
 export interface DividendRow {
   ticker: string;
   name: string | null;
   exDate: string; // ISO string
-  estPayout: string; // formatted total payout
+  estPayout: string; // Decimal.toFixed(2)
   sharesHeld: string; // e.g. "142"
   amountPerShare: string; // e.g. "1.20"
   currency: string;
@@ -48,7 +50,7 @@ export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
   return (
     <>
       <PageHeader
-        title="Dividend Calendar"
+        title="Dividend calendar"
         actions={
           <Button
             variant="ghost"
@@ -63,17 +65,18 @@ export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
       />
 
       {rows.length === 0 ? (
-        <p className="py-12 text-center text-muted-foreground">
-          No upcoming dividends in the next 3 months.
-        </p>
+        <EmptyState
+          title="No upcoming dividends"
+          description="None of your holdings pays a dividend in the next 3 months."
+        />
       ) : (
-        <div className="rounded-md border">
+        <div>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Stock</TableHead>
-                <TableHead>Ex-Date</TableHead>
-                <TableHead className="text-right">Est. Payout</TableHead>
+                <TableHead>Ex-date</TableHead>
+                <TableHead className="text-right">Est. payout</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -82,17 +85,16 @@ export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
                   key={`${row.ticker}-${row.exDate}`}
                   className={row.isPast ? "opacity-50" : ""}
                 >
-                  <TableCell className={row.isPast ? "text-muted-foreground" : "font-medium"}>
-                    <div>{row.ticker}</div>
+                  <TableCell>
+                    <div className="font-mono text-[13px] font-medium">{row.ticker}</div>
                     {row.name && <div className="text-xs text-muted-foreground">{row.name}</div>}
                   </TableCell>
-                  <TableCell>{format(new Date(row.exDate), "dd MMM yyyy")}</TableCell>
-                  <TableCell className="text-right">
-                    <div>
-                      {row.currency} {row.estPayout}
-                    </div>
+                  <TableCell className="tabular-nums">{formatDate(row.exDate)}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    <Money value={row.estPayout} currency={row.currency} />
                     <div className="text-xs text-muted-foreground">
-                      &times;{row.sharesHeld} shares @ {row.currency} {row.amountPerShare}
+                      {row.sharesHeld} shares ×{" "}
+                      <Money value={row.amountPerShare} currency={row.currency} />
                     </div>
                   </TableCell>
                 </TableRow>

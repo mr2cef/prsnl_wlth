@@ -86,12 +86,12 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Change Password</DialogTitle>
+          <DialogTitle>Change password</DialogTitle>
           <DialogDescription>Enter your current password and choose a new one.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="current-password">Current Password</Label>
+            <Label htmlFor="current-password">Current password</Label>
             <Input
               id="current-password"
               type="password"
@@ -102,7 +102,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="new-password">New Password</Label>
+            <Label htmlFor="new-password">New password</Label>
             <Input
               id="new-password"
               type="password"
@@ -136,7 +136,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
               Cancel
             </Button>
             <Button type="submit" disabled={isLoading || success}>
-              {isLoading ? "Changing..." : "Change Password"}
+              {isLoading ? "Changing..." : "Change password"}
             </Button>
           </DialogFooter>
         </form>

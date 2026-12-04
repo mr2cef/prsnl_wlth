@@ -11,10 +11,10 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        <h1 className="text-[22px] leading-tight font-semibold text-foreground">{title}</h1>
+        {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions}
     </div>
@@ -32,14 +32,14 @@ export function SectionHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-center justify-between", className)}>
-      <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+    <div className={cn("flex flex-wrap items-center justify-between gap-2", className)}>
+      <h2 className="text-base font-semibold text-foreground">{title}</h2>
       {actions}
     </div>
   );
 }
 
-/** Small uppercase heading above a group of cards, e.g. "My Depots". */
+/** Small uppercase heading above a group of cards, e.g. "My depots". */
 export function GroupLabel({
   children,
   className,
@@ -49,7 +49,10 @@ export function GroupLabel({
 }) {
   return (
     <h2
-      className={cn("text-sm font-medium tracking-wide text-muted-foreground uppercase", className)}
+      className={cn(
+        "text-[11px] font-semibold tracking-wider text-muted-foreground uppercase",
+        className,
+      )}
     >
       {children}
     </h2>

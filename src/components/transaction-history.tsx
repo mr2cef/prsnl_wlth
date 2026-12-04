@@ -1,11 +1,12 @@
 "use client";
 
-import { format } from "date-fns";
-import { MoreVertical, DownloadIcon } from "lucide-react";
+import { MoreVertical } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { AddTransactionDialog } from "@/components/add-transaction-dialog";
+import { EmptyState } from "@/components/empty-state";
+import { Tag } from "@/components/tag";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -15,7 +16,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -31,7 +31,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Money } from "@/components/value";
 import { api, toastError } from "@/lib/api-client";
+import { formatQuantity, formatDate } from "@/lib/format";
 
 export interface TransactionRow {
   id: string;
@@ -48,14 +50,13 @@ export interface TransactionRow {
 interface TransactionHistoryProps {
   transactions: TransactionRow[];
   depotId: string;
-  depotName: string;
   sellOptions: Array<{ symbol: string; quantity: string }>;
   /** Without write access the edit and delete actions are hidden. */
   canWrite: boolean;
   onMutation?: () => void;
 }
 
-function exportTransactionsAsCsv(transactions: TransactionRow[], depotName: string): void {
+export function exportTransactionsAsCsv(transactions: TransactionRow[], depotName: string): void {
   const headers = ["date", "ticker", "type", "quantity", "price", "fees", "currency", "notes"];
 
   const escapeField = (value: string): string => `"${value.replace(/"/g, '""')}"`;
@@ -89,28 +90,12 @@ function exportTransactionsAsCsv(transactions: TransactionRow[], depotName: stri
   URL.revokeObjectURL(url);
 }
 
-const TYPE_BADGE_CONFIG: Record<
-  string,
-  { label: string; className: string; variant: "secondary" | "outline" }
-> = {
-  BUY: { label: "BUY", className: "text-green-500", variant: "secondary" },
-  SELL: { label: "SELL", className: "text-red-500", variant: "outline" },
-  CASH_IN: { label: "CASH IN", className: "text-blue-500", variant: "secondary" },
-  CASH_OUT: { label: "CASH OUT", className: "text-orange-500", variant: "secondary" },
-  DIVIDEND: { label: "DIVIDEND", className: "text-purple-500", variant: "secondary" },
-};
+const NUM = "text-right tabular-nums";
+/** A field that does not apply to this type; "N/A" is for values that should exist. */
+const NOT_APPLICABLE = "\u2014";
 
 function TypeBadge({ type }: { type: string }) {
-  const cfg = TYPE_BADGE_CONFIG[type] ?? {
-    label: type,
-    className: "",
-    variant: "secondary" as const,
-  };
-  return (
-    <Badge variant={cfg.variant} className={cfg.className}>
-      {cfg.label}
-    </Badge>
-  );
+  return <Tag>{type.replace("_", " ")}</Tag>;
 }
 
 function truncate(text: string, maxLength: number): string {
@@ -121,7 +106,6 @@ function truncate(text: string, maxLength: number): string {
 export function TransactionHistory({
   transactions,
   depotId,
-  depotName,
   sellOptions,
   canWrite,
   onMutation,
@@ -149,34 +133,19 @@ export function TransactionHistory({
 
   return (
     <>
-      {/* Export button — always visible */}
-      <div className="flex items-center justify-end">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => exportTransactionsAsCsv(transactions, depotName)}
-        >
-          <DownloadIcon className="mr-2 h-4 w-4" />
-          Export CSV
-        </Button>
-      </div>
-
       {transactions.length === 0 ? (
-        <div className="py-12 text-center">
-          <p className="text-sm text-muted-foreground">No transactions yet.</p>
-        </div>
+        <EmptyState title="No transactions yet" />
       ) : (
         <>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Date</TableHead>
-                <TableHead>Ticker</TableHead>
                 <TableHead>Type</TableHead>
-                <TableHead>Qty</TableHead>
-                <TableHead>Price</TableHead>
-                <TableHead>Fees</TableHead>
-                <TableHead>Currency</TableHead>
+                <TableHead>Ticker</TableHead>
+                <TableHead className={NUM}>Qty</TableHead>
+                <TableHead className={NUM}>Price / amount</TableHead>
+                <TableHead className={NUM}>Fees</TableHead>
                 <TableHead>Notes</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
@@ -184,19 +153,26 @@ export function TransactionHistory({
             <TableBody>
               {transactions.map((row) => (
                 <TableRow key={row.id}>
-                  <TableCell className="text-muted-foreground">
-                    {format(new Date(row.date), "dd MMM yyyy")}
+                  <TableCell className="text-muted-foreground tabular-nums">
+                    {formatDate(row.date)}
                   </TableCell>
-                  <TableCell className="font-medium">{row.ticker ?? "\u2014"}</TableCell>
                   <TableCell>
                     <TypeBadge type={row.type} />
                   </TableCell>
-                  <TableCell className="tabular-nums">{row.quantity ?? "\u2014"}</TableCell>
-                  <TableCell className="tabular-nums">{row.price}</TableCell>
-                  <TableCell className="tabular-nums">{row.fees}</TableCell>
-                  <TableCell>{row.currency}</TableCell>
+                  <TableCell className="font-mono text-[13px]">
+                    {row.ticker ?? NOT_APPLICABLE}
+                  </TableCell>
+                  <TableCell className={NUM}>
+                    {row.quantity ? formatQuantity(row.quantity) : NOT_APPLICABLE}
+                  </TableCell>
+                  <TableCell className={NUM}>
+                    <Money value={row.price} currency={row.currency} precise />
+                  </TableCell>
+                  <TableCell className={NUM}>
+                    <Money value={row.fees} currency={row.currency} precise />
+                  </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {row.notes ? truncate(row.notes, 50) : "\u2014"}
+                    {row.notes ? truncate(row.notes, 50) : NOT_APPLICABLE}
                   </TableCell>
                   <TableCell>
                     {canWrite && (

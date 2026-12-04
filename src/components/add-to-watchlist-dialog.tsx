@@ -4,8 +4,8 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { FormError } from "@/components/form-message";
+import { Tag } from "@/components/tag";
 import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -69,8 +69,8 @@ export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button>
-          <Plus className="mr-2 h-4 w-4" />
-          Add Stock
+          <Plus className="h-4 w-4" />
+          Add stock
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
@@ -91,9 +91,9 @@ export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
           {selectedStock && (
             <div className="flex items-center gap-2">
               <span className="text-sm text-muted-foreground">Selected:</span>
-              <Badge variant="secondary">
+              <Tag>
                 {selectedStock.symbol} — {selectedStock.name}
-              </Badge>
+              </Tag>
             </div>
           )}
           <Button className="w-full" onClick={handleAdd} disabled={!selectedStock || loading}>

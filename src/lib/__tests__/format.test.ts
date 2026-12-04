@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { formatNumber, formatCurrency, formatPercent, gainLossClass, priceChange } from "../format";
+import {
+  formatCompact,
+  formatDate,
+  formatQuantity,
+  formatNumber,
+  formatCurrency,
+  formatPercent,
+  gainLossClass,
+  priceChange,
+} from "../format";
 
 describe("formatNumber", () => {
   // Standard formatting (below 10k)
@@ -24,34 +33,9 @@ describe("formatNumber", () => {
     expect(formatNumber(42.5)).toBe("42.50");
   });
 
-  // Compact k notation (10k+)
-  it("formats at compact threshold", () => {
-    expect(formatNumber(10000)).toBe("10.0k");
-  });
-
-  it("formats compact k notation", () => {
-    expect(formatNumber(12500)).toBe("12.5k");
-  });
-
-  it("rounds compact k to 1 decimal", () => {
-    expect(formatNumber(99999)).toBe("100.0k");
-  });
-
-  it("formats negative compact k", () => {
-    expect(formatNumber(-12500)).toBe("-12.5k");
-  });
-
-  // Compact M notation (1M+)
-  it("formats million notation", () => {
-    expect(formatNumber(1000000)).toBe("1.0M");
-  });
-
-  it("rounds million to 1 decimal", () => {
-    expect(formatNumber(1234567)).toBe("1.2M");
-  });
-
-  it("formats negative millions", () => {
-    expect(formatNumber(-2500000)).toBe("-2.5M");
+  it("keeps full precision for large values", () => {
+    expect(formatNumber(12487.3)).toBe("12,487.30");
+    expect(formatNumber(1234567)).toBe("1,234,567.00");
   });
 
   // Edge cases / guards
@@ -72,17 +56,44 @@ describe("formatNumber", () => {
   });
 });
 
+describe("formatCompact", () => {
+  it("stays exact below 10k", () => expect(formatCompact(9999.99)).toBe("9,999.99"));
+  it("uses k from 10k", () => expect(formatCompact(10000)).toBe("10.0k"));
+  it("rounds k to 1 decimal", () => expect(formatCompact(99999)).toBe("100.0k"));
+  it("keeps the sign", () => expect(formatCompact(-12500)).toBe("-12.5k"));
+  it("uses M from 1M", () => expect(formatCompact(1234567)).toBe("1.2M"));
+  it("returns N/A when missing", () => expect(formatCompact(null)).toBe("N/A"));
+});
+
+const NBSP = "\u00a0";
+
 describe("formatCurrency", () => {
-  it("formats compact with EUR symbol suffix", () => {
-    expect(formatCurrency(12500, "EUR")).toBe("12.5k€");
+  it("formats full precision by default", () => {
+    expect(formatCurrency(12500, "EUR")).toBe(`12,500.00${NBSP}€`);
+  });
+
+  it("formats compact on request", () => {
+    expect(formatCurrency(12500, "EUR", { compact: true })).toBe(`12.5k${NBSP}€`);
+    expect(formatCurrency(1500000, "EUR", { compact: true })).toBe(`1.5M${NBSP}€`);
+  });
+
+  it("keeps the stored precision when precise", () => {
+    expect(formatCurrency(0.0042, "USD", { precise: true })).toBe(`0.0042${NBSP}$`);
+    expect(formatCurrency(12.5, "EUR", { precise: true })).toBe(`12.50${NBSP}€`);
+  });
+
+  it("adds a plus sign to gains when signed", () => {
+    expect(formatCurrency(12.5, "EUR", { signed: true })).toBe(`+12.50${NBSP}€`);
+    expect(formatCurrency(-12.5, "EUR", { signed: true })).toBe(`-12.50${NBSP}€`);
+    expect(formatCurrency(0, "EUR", { signed: true })).toBe(`0.00${NBSP}€`);
   });
 
   it("formats full precision with USD symbol suffix", () => {
-    expect(formatCurrency(1234.56, "USD")).toBe("1,234.56$");
+    expect(formatCurrency(1234.56, "USD")).toBe(`1,234.56${NBSP}$`);
   });
 
   it("formats with GBP symbol suffix", () => {
-    expect(formatCurrency(1234.56, "GBP")).toBe("1,234.56£");
+    expect(formatCurrency(1234.56, "GBP")).toBe(`1,234.56${NBSP}£`);
   });
 
   it("returns N/A for NaN", () => {
@@ -90,15 +101,11 @@ describe("formatCurrency", () => {
   });
 
   it("formats zero with currency", () => {
-    expect(formatCurrency(0, "EUR")).toBe("0.00€");
+    expect(formatCurrency(0, "EUR")).toBe(`0.00${NBSP}€`);
   });
 
   it("formats negative with currency", () => {
-    expect(formatCurrency(-500, "USD")).toBe("-500.00$");
-  });
-
-  it("formats millions with currency", () => {
-    expect(formatCurrency(1500000, "EUR")).toBe("1.5M€");
+    expect(formatCurrency(-500, "USD")).toBe(`-500.00${NBSP}$`);
   });
 });
 
@@ -111,8 +118,8 @@ describe("formatPercent", () => {
     expect(formatPercent(-5.1)).toBe("-5.10%");
   });
 
-  it("formats zero with plus sign", () => {
-    expect(formatPercent(0)).toBe("+0.00%");
+  it("formats zero without sign", () => {
+    expect(formatPercent(0)).toBe("0.00%");
   });
 
   it("returns N/A for NaN", () => {
@@ -138,8 +145,8 @@ describe("missing values", () => {
 
 describe("gainLossClass", () => {
   it.each([
-    [12, "text-green-500"],
-    [-0.5, "text-red-500"],
+    [12, "text-gain"],
+    [-0.5, "text-loss"],
     [0, "text-muted-foreground"],
     [null, "text-muted-foreground"],
     [NaN, "text-muted-foreground"],
@@ -148,7 +155,7 @@ describe("gainLossClass", () => {
 
 describe("priceChange", () => {
   it("labels a gain with sign, amount and percent", () => {
-    expect(priceChange(100, 101.5, "USD")).toEqual({ label: "+1.50$ (+1.50%)", diff: 1.5 });
+    expect(priceChange(100, 101.5, "USD")).toEqual({ label: `+1.50${NBSP}$ (+1.50%)`, diff: 1.5 });
   });
   it("labels a loss without a currency", () => {
     expect(priceChange(200, 190, null)?.label).toBe("-10.00 (-5.00%)");
@@ -156,5 +163,47 @@ describe("priceChange", () => {
   it("is null without a start price", () => {
     expect(priceChange(null, 10, "USD")).toBeNull();
     expect(priceChange(0, 10, "USD")).toBeNull();
+  });
+});
+
+describe("formatQuantity", () => {
+  it("strips trailing zeros", () => expect(formatQuantity("12.500000")).toBe("12.5"));
+  it("drops a bare decimal point", () => expect(formatQuantity("10.000")).toBe("10"));
+  it("adds thousands separators", () => expect(formatQuantity(12500)).toBe("12,500"));
+  it("hides float noise", () => expect(formatQuantity(0.1 + 0.2)).toBe("0.3"));
+  it("never uses exponent notation", () => expect(formatQuantity(1e-7)).toBe("0.0000001"));
+});
+
+describe("values that round to zero", () => {
+  it("lose their minus sign", () => {
+    expect(formatNumber(-0.001)).toBe("0.00");
+    expect(formatPercent(-0.001)).toBe("0.00%");
+    expect(formatCurrency(-0.001, "USD", { signed: true })).toBe(`0.00${NBSP}$`);
+  });
+  it("get no plus sign", () => {
+    expect(formatPercent(0.001)).toBe("0.00%");
+    expect(formatCurrency(0.001, "USD", { signed: true })).toBe(`0.00${NBSP}$`);
+  });
+});
+
+describe("formatCompact for large figures", () => {
+  it("moves up a unit when rounding reaches 1000", () => {
+    expect(formatCompact(999_960_000)).toBe("1.0B");
+    expect(formatCompact(999_960)).toBe("1.0M");
+    expect(formatCompact(999_940_000)).toBe("999.9M");
+  });
+  it("uses B and T", () => {
+    expect(formatCompact(478_834_000_000)).toBe("478.8B");
+    expect(formatCompact(5_040_487_500_000)).toBe("5.0T");
+  });
+});
+
+describe("formatDate", () => {
+  it("formats Date and ISO string alike", () => {
+    expect(formatDate(new Date(2026, 11, 4))).toBe("04 Dec 2026");
+    expect(formatDate("2026-03-01T12:00:00Z")).toBe("01 Mar 2026");
+  });
+  it("reads a date-only string as local date, not UTC", () => {
+    expect(formatDate("2026-03-01")).toBe("01 Mar 2026");
   });
 });

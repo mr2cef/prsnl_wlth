@@ -9,6 +9,11 @@ interface DepotKpiCardsProps {
   currency: string;
 }
 
+/** Shared with the loading skeleton so both show the same labels. */
+export const DEPOT_KPI_LABELS = ["Invested", "Market value", "Gain / loss", "Return", "CAGR"];
+const [INVESTED, MARKET_VALUE, GAIN_LOSS, RETURN, CAGR] = DEPOT_KPI_LABELS;
+export const DEPOT_KPI_COLUMNS = "grid-cols-2 md:grid-cols-5";
+
 export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
   if (data.length === 0) return null;
 
@@ -21,24 +26,25 @@ export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
   const totalReturnPct =
     totalInvested > 0 ? ((totalValue - totalInvested) / totalInvested) * 100 : null;
 
-  // CAGR: (totalDepotValue / investedCapital)^(1/years) - 1
+  // CAGR: (totalDepotValue / investedCapital)^(1/years) - 1. Under a year it would
+  // extrapolate a few weeks into an annual rate, so it stays N/A.
   const daysBetween =
     (new Date(last.date).getTime() - new Date(first.date).getTime()) / (1000 * 60 * 60 * 24);
   const years = daysBetween / 365.25;
   const cagr =
-    years > 0 && totalInvested > 0
+    daysBetween >= 365 && totalInvested > 0
       ? (Math.pow(totalValue / totalInvested, 1 / years) - 1) * 100
       : null;
 
   return (
     <KpiGrid
-      className="grid-cols-2 md:flex"
+      className={DEPOT_KPI_COLUMNS}
       kpis={[
-        { label: "Total Invested", value: formatCurrency(totalInvested, currency) },
-        { label: "Market Value", value: formatCurrency(totalValue, currency) },
-        { label: "Gain / Loss", value: formatCurrency(gainLoss, currency), gainLoss },
-        { label: "Total Return", value: formatPercent(totalReturnPct), gainLoss: totalReturnPct },
-        { label: "CAGR", value: formatPercent(cagr), gainLoss: cagr },
+        { label: INVESTED, value: formatCurrency(totalInvested, currency) },
+        { label: MARKET_VALUE, value: formatCurrency(totalValue, currency) },
+        { label: GAIN_LOSS, value: formatCurrency(gainLoss, currency, { signed: true }), gainLoss },
+        { label: RETURN, value: formatPercent(totalReturnPct), gainLoss: totalReturnPct },
+        { label: CAGR, value: formatPercent(cagr), gainLoss: cagr },
       ]}
     />
   );

@@ -1,5 +1,6 @@
 import { SectionHeader } from "@/components/page-header";
-import { formatCurrency, formatNumber, formatPercent, gainLossClass } from "@/lib/format";
+import { Money } from "@/components/value";
+import { formatCurrency, formatPercent, formatQuantity, gainLossClass } from "@/lib/format";
 
 export interface DepotPosition {
   depotId: string;
@@ -27,20 +28,20 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
     const pos = positions[0];
     return (
       <div className="rounded-lg border border-border p-4">
-        <SectionHeader title="Your Position" className="mb-3" />
+        <SectionHeader title="Your position" className="mb-3" />
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
             <p className="mb-1 text-xs text-muted-foreground">Quantity</p>
-            <p className="text-sm font-medium tabular-nums">{formatNumber(pos.quantity, 4)}</p>
+            <p className="text-sm font-medium tabular-nums">{formatQuantity(pos.quantity)}</p>
           </div>
           <div>
-            <p className="mb-1 text-xs text-muted-foreground">Avg Cost</p>
+            <p className="mb-1 text-xs text-muted-foreground">Avg cost</p>
             <p className="text-sm font-medium tabular-nums">
               {formatCurrency(pos.avgCost, displayCurrency)}
             </p>
           </div>
           <div>
-            <p className="mb-1 text-xs text-muted-foreground">Market Value</p>
+            <p className="mb-1 text-xs text-muted-foreground">Market value</p>
             <p className="text-sm font-medium tabular-nums">
               {formatCurrency(pos.marketValue, displayCurrency)}
             </p>
@@ -48,7 +49,7 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
           <div>
             <p className="mb-1 text-xs text-muted-foreground">P&L</p>
             <p className={`text-sm font-medium tabular-nums ${gainLossClass(pos.pnl)}`}>
-              {formatCurrency(pos.pnl, displayCurrency)}{" "}
+              <Money value={pos.pnl} currency={displayCurrency} colored />{" "}
               <span className="text-xs">({formatPercent(pos.pnlPercent)})</span>
             </p>
           </div>
@@ -63,13 +64,13 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
 
   return (
     <div className="rounded-lg border border-border p-4">
-      <SectionHeader title="Your Position" className="mb-3" />
+      <SectionHeader title="Your position" className="mb-3" />
 
       {/* Total quantity header */}
       <p className="mb-3 text-sm text-muted-foreground">
         Total quantity:{" "}
         <span className="font-medium text-foreground tabular-nums">
-          {formatNumber(totalQuantity, 4)}
+          {formatQuantity(totalQuantity)}
         </span>{" "}
         shares across {positions.length} depots
       </p>
@@ -82,16 +83,16 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div>
                 <p className="mb-0.5 text-xs text-muted-foreground">Qty</p>
-                <p className="text-sm tabular-nums">{formatNumber(pos.quantity, 4)}</p>
+                <p className="text-sm tabular-nums">{formatQuantity(pos.quantity)}</p>
               </div>
               <div>
-                <p className="mb-0.5 text-xs text-muted-foreground">Avg Cost</p>
+                <p className="mb-0.5 text-xs text-muted-foreground">Avg cost</p>
                 <p className="text-sm tabular-nums">
                   {formatCurrency(pos.avgCost, pos.depotCurrency)}
                 </p>
               </div>
               <div>
-                <p className="mb-0.5 text-xs text-muted-foreground">Market Value</p>
+                <p className="mb-0.5 text-xs text-muted-foreground">Market value</p>
                 <p className="text-sm tabular-nums">
                   {formatCurrency(pos.marketValue, pos.depotCurrency)}
                 </p>
@@ -99,7 +100,7 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
               <div>
                 <p className="mb-0.5 text-xs text-muted-foreground">P&L</p>
                 <p className={`text-sm tabular-nums ${gainLossClass(pos.pnl)}`}>
-                  {formatCurrency(pos.pnl, pos.depotCurrency)}{" "}
+                  <Money value={pos.pnl} currency={pos.depotCurrency} colored />{" "}
                   <span className="text-xs">({formatPercent(pos.pnlPercent)})</span>
                 </p>
               </div>

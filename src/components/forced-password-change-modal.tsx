@@ -88,7 +88,7 @@ export function ForcedPasswordChangeModal() {
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="forced-new-password">New Password</Label>
+            <Label htmlFor="forced-new-password">New password</Label>
             <Input
               id="forced-new-password"
               type="password"

@@ -1,5 +1,6 @@
 "use client";
 
+import { DownloadIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useCallback } from "react";
 
@@ -9,7 +10,12 @@ import { DepotHoldingsSection } from "@/components/depot-holdings-section";
 import { DepotPerformanceSection } from "@/components/depot-performance-section";
 import type { HoldingRow } from "@/components/holdings-table";
 import { SectionHeader } from "@/components/page-header";
-import { TransactionHistory, type TransactionRow } from "@/components/transaction-history";
+import {
+  exportTransactionsAsCsv,
+  TransactionHistory,
+  type TransactionRow,
+} from "@/components/transaction-history";
+import { Button } from "@/components/ui/button";
 
 interface DepotPageClientProps {
   depotId: string;
@@ -81,20 +87,29 @@ export function DepotPageClient({
       {/* Transaction history section */}
       <div className="space-y-2">
         <SectionHeader
-          title="Transaction History"
+          title="Transaction history"
           actions={
-            canWrite && (
-              <div className="hidden items-center gap-3 sm:flex">
-                <BulkTransactionForm depotId={depotId} onSubmitted={handleMutation} />
-                <CsvImportDialog depotId={depotId} onImported={handleMutation} />
-              </div>
-            )
+            <div className="flex items-center gap-2">
+              {canWrite && (
+                <div className="hidden items-center gap-2 sm:flex">
+                  <BulkTransactionForm depotId={depotId} onSubmitted={handleMutation} />
+                  <CsvImportDialog depotId={depotId} onImported={handleMutation} />
+                </div>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => exportTransactionsAsCsv(transactions, depotName)}
+              >
+                <DownloadIcon className="h-4 w-4" />
+                Export CSV
+              </Button>
+            </div>
           }
         />
         <TransactionHistory
           transactions={transactions}
           depotId={depotId}
-          depotName={depotName}
           sellOptions={sellOptions}
           canWrite={canWrite}
           onMutation={handleMutation}

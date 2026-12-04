@@ -85,19 +85,12 @@ export function DepotHoldingsSection({
         fxUnavailable={fxUnavailable}
         fxTimestamp={fxTimestamp}
         hasForeignCurrencies={hasForeignCurrencies}
+        totalMarketValue={totalMarketValue}
       />
-      {totalMarketValue !== null && (
-        <div className="flex justify-end pt-1 text-sm text-muted-foreground">
-          <span>
-            Total:{" "}
-            <span className="font-medium text-foreground tabular-nums">
-              {totalMarketValue} {depotCurrency}
-            </span>
-          </span>
-          {!hasPriceData && holdings.length > 0 && (
-            <span className="ml-2 text-xs">(cash only — stock prices unavailable)</span>
-          )}
-        </div>
+      {!hasPriceData && holdings.length > 0 && totalMarketValue !== null && (
+        <p className="text-xs text-muted-foreground">
+          Stock prices are unavailable; the total contains cash only.
+        </p>
       )}
     </div>
   );

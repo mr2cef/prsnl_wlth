@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { AddToWatchlistDialog } from "@/components/add-to-watchlist-dialog";
+import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { WatchlistTable, type WatchlistRow } from "@/components/watchlist-table";
 import { api, pollUntil } from "@/lib/api-client";
@@ -76,10 +77,11 @@ export function WatchlistClient({
     <>
       <PageHeader title="Watchlist" actions={<AddToWatchlistDialog onAdded={handleAdded} />} />
       {rows.length === 0 ? (
-        <div className="space-y-4 py-12 text-center">
-          <p className="text-muted-foreground">Your watchlist is empty.</p>
-          <AddToWatchlistDialog onAdded={handleAdded} />
-        </div>
+        <EmptyState
+          title="Your watchlist is empty"
+          description="Add a stock to follow its price, valuation and dividends."
+          action={<AddToWatchlistDialog onAdded={handleAdded} />}
+        />
       ) : (
         <WatchlistTable
           rows={rows}
