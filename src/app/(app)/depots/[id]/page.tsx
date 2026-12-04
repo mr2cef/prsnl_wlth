@@ -1,18 +1,19 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Settings, Globe, Lock } from "lucide-react";
-import { computeHoldings, computeCashBalance } from "@/lib/holdings";
-import { getCachedQuoteSWR } from "@/lib/stock/service";
-import { getCachedFxRate } from "@/lib/stock/fx-service";
-import { getOldestFxTimestamp } from "@/lib/stock/fx-cache";
-import { convertAmount } from "@/lib/fx";
-import { Prisma } from "@/generated/prisma/client";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+
 import { DepotPageClient } from "@/components/depot-page-client";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Prisma } from "@/generated/prisma/client";
+import { auth } from "@/lib/auth";
+import { convertAmount } from "@/lib/fx";
+import { computeHoldings, computeCashBalance } from "@/lib/holdings";
+import { prisma } from "@/lib/prisma";
+import { getOldestFxTimestamp } from "@/lib/stock/fx-cache";
+import { getCachedFxRate } from "@/lib/stock/fx-service";
+import { getCachedQuoteSWR } from "@/lib/stock/service";
 
 export default async function DepotPage({
   params,
@@ -64,7 +65,7 @@ export default async function DepotPage({
   // Sum dividends received per ticker for total return calculation
   const dividendsByTicker = new Map<string, Prisma.Decimal>();
   for (const txn of transactions) {
-    if (txn.type === 'DIVIDEND' && txn.ticker != null) {
+    if (txn.type === "DIVIDEND" && txn.ticker != null) {
       const prev = dividendsByTicker.get(txn.ticker) ?? new Prisma.Decimal(0);
       dividendsByTicker.set(txn.ticker, prev.plus(txn.price));
     }
@@ -86,9 +87,7 @@ export default async function DepotPage({
       evEbitda: true,
     },
   });
-  const fundamentalsMap = new Map(
-    fundamentalsRows.map((row) => [row.ticker, row])
-  );
+  const fundamentalsMap = new Map(fundamentalsRows.map((row) => [row.ticker, row]));
 
   // Batch-fetch 30-day price history for sparklines
   const thirtyDaysAgo = new Date();
@@ -99,8 +98,8 @@ export default async function DepotPage({
       ticker: { in: tickers },
       date: { gte: thirtyDaysAgo },
     },
-    select: { ticker: true, close: true },  // omit date — only close needed client-side
-    orderBy: { date: "asc" },               // chronological for left-to-right sparkline
+    select: { ticker: true, close: true }, // omit date — only close needed client-side
+    orderBy: { date: "asc" }, // chronological for left-to-right sparkline
   });
 
   // Group by ticker; .toNumber() REQUIRED — Prisma Decimal cannot cross RSC boundary
@@ -115,20 +114,16 @@ export default async function DepotPage({
   // Serialize holdings for RSC boundary — Decimal objects cannot cross RSC boundary
   const holdingsDisplayBase = Array.from(holdingsMap.values()).map((h) => {
     const quote = quoteMap.get(h.ticker);
-    const currentPriceDecimal =
-      quote?.price != null ? new Prisma.Decimal(quote.price) : null;
+    const currentPriceDecimal = quote?.price != null ? new Prisma.Decimal(quote.price) : null;
     const dividendsReceived = dividendsByTicker.get(h.ticker) ?? new Prisma.Decimal(0);
     // Total P&L = unrealized capital gain + dividends received
     const capitalGain =
       currentPriceDecimal && !h.avgCost.isZero()
         ? currentPriceDecimal.minus(h.avgCost).times(h.quantity)
         : null;
-    const totalPnl = capitalGain != null
-      ? capitalGain.plus(dividendsReceived)
-      : null;
-    const totalReturnPct = totalPnl && !h.totalCost.isZero()
-      ? totalPnl.dividedBy(h.totalCost).times(100)
-      : null;
+    const totalPnl = capitalGain != null ? capitalGain.plus(dividendsReceived) : null;
+    const totalReturnPct =
+      totalPnl && !h.totalCost.isZero() ? totalPnl.dividedBy(h.totalCost).times(100) : null;
     const fundamentals = fundamentalsMap.get(h.ticker) ?? null;
     const holdingCurrency = quote?.currency ?? "N/A";
     return {
@@ -146,20 +141,20 @@ export default async function DepotPage({
       // Decision [03-03]: Decimal objects cannot cross RSC boundary — must call .toFixed()
       peRatio: fundamentals?.peRatio?.toFixed(2) ?? null,
       pbRatio: fundamentals?.pbRatio?.toFixed(2) ?? null,
-      dividendYield: fundamentals?.dividendYield?.toFixed(6) ?? null,  // 6 decimals: 0.023456; display layer ×100 for %
+      dividendYield: fundamentals?.dividendYield?.toFixed(6) ?? null, // 6 decimals: 0.023456; display layer ×100 for %
       debtEquity: fundamentals?.debtEquity?.toFixed(2) ?? null,
       evEbitda: fundamentals?.evEbitda?.toFixed(2) ?? null,
-      sparklineData: sparklineMap.get(h.ticker) ?? [],  // empty array = no history
+      sparklineData: sparklineMap.get(h.ticker) ?? [], // empty array = no history
     };
   });
 
   // ── FX rate batch-fetching ──
   // Collect unique foreign currencies (those that differ from depot base currency)
-  const stockCurrencies = [...new Set(
-    holdingsDisplayBase
-      .map(h => h.currency)
-      .filter(c => c !== 'N/A' && c !== depot.currency)
-  )];
+  const stockCurrencies = [
+    ...new Set(
+      holdingsDisplayBase.map((h) => h.currency).filter((c) => c !== "N/A" && c !== depot.currency),
+    ),
+  ];
 
   // Batch fetch all needed FX rates in parallel
   const fxRates = new Map<string, number | null>();
@@ -169,40 +164,40 @@ export default async function DepotPage({
     stockCurrencies.map(async (stockCurrency) => {
       const rate = await getCachedFxRate(stockCurrency, depot.currency);
       fxRates.set(stockCurrency, rate);
-    })
+    }),
   );
 
   // Determine FX availability for banner display
-  const fxUnavailable = stockCurrencies.length > 0 &&
-    stockCurrencies.some(c => fxRates.get(c) === null);
+  const fxUnavailable =
+    stockCurrencies.length > 0 && stockCurrencies.some((c) => fxRates.get(c) === null);
 
   // Get oldest FX timestamp for "FX rates as of HH:MM" display
-  const fxTimestamp = stockCurrencies.length > 0
-    ? await getOldestFxTimestamp(
-        stockCurrencies.map(c => ({ from: c, to: depot.currency }))
-      )
-    : null;
+  const fxTimestamp =
+    stockCurrencies.length > 0
+      ? await getOldestFxTimestamp(stockCurrencies.map((c) => ({ from: c, to: depot.currency })))
+      : null;
   const fxTimestampStr = fxTimestamp
-    ? fxTimestamp.toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
+    ? fxTimestamp.toLocaleTimeString("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
         hour12: false,
       })
     : null;
 
   // Extend holdings with FX-converted fields
-  const holdingsDisplay = holdingsDisplayBase.map(h => {
+  const holdingsDisplay = holdingsDisplayBase.map((h) => {
     const holdingCurrency = h.currency;
     // FX conversion — only market value and P&L amount get converted
-    const marketValue = h.currentPrice !== null
-      ? parseFloat(h.currentPrice) * parseFloat(h.quantity)
-      : null;
-    const convertedMv = marketValue !== null
-      ? convertAmount(marketValue, holdingCurrency, depot.currency, fxRates)
-      : null;
-    const convertedPnlAmt = h.unrealizedPnl !== null
-      ? convertAmount(parseFloat(h.unrealizedPnl), holdingCurrency, depot.currency, fxRates)
-      : null;
+    const marketValue =
+      h.currentPrice !== null ? parseFloat(h.currentPrice) * parseFloat(h.quantity) : null;
+    const convertedMv =
+      marketValue !== null
+        ? convertAmount(marketValue, holdingCurrency, depot.currency, fxRates)
+        : null;
+    const convertedPnlAmt =
+      h.unrealizedPnl !== null
+        ? convertAmount(parseFloat(h.unrealizedPnl), holdingCurrency, depot.currency, fxRates)
+        : null;
 
     return {
       ...h,
@@ -222,11 +217,11 @@ export default async function DepotPage({
   // Serialize transaction rows for RSC boundary (most recent first for display)
   const transactionRows = [...transactions].reverse().map((t) => ({
     id: t.id,
-    ticker: t.ticker ?? null,                    // null for CASH_IN/CASH_OUT/DIVIDEND
+    ticker: t.ticker ?? null, // null for CASH_IN/CASH_OUT/DIVIDEND
     type: t.type,
     date: t.date.toISOString(),
-    quantity: t.quantity?.toString() ?? null,    // null for CASH_IN/CASH_OUT/DIVIDEND
-    price: t.price.toString(),                   // always present
+    quantity: t.quantity?.toString() ?? null, // null for CASH_IN/CASH_OUT/DIVIDEND
+    price: t.price.toString(), // always present
     fees: t.fees.toString(),
     currency: t.currency,
     notes: t.notes,
@@ -244,7 +239,7 @@ export default async function DepotPage({
     if (h.currentPrice !== null) {
       const mv = parseFloat(h.currentPrice) * parseFloat(h.quantity);
       const rate = fxRates.get(h.currency);
-      const converted = (rate != null && rate !== undefined) ? mv * rate : mv;
+      const converted = rate != null && rate !== undefined ? mv * rate : mv;
       return sum + converted;
     }
     return sum;
@@ -256,7 +251,7 @@ export default async function DepotPage({
       : null;
 
   return (
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6 max-w-7xl mx-auto">
+    <div className="mx-auto max-w-7xl space-y-4 p-4 md:space-y-6 md:p-6">
       <div className="flex items-start justify-between">
         <div>
           <div className="flex items-center gap-3">
@@ -277,19 +272,15 @@ export default async function DepotPage({
             </Badge>
           </div>
           {!isOwner && depot.owner.name && (
-            <p className="text-sm text-muted-foreground mt-1">
-              by {depot.owner.name}
-            </p>
+            <p className="mt-1 text-sm text-muted-foreground">by {depot.owner.name}</p>
           )}
-          {depot.description && (
-            <p className="text-muted-foreground mt-2">{depot.description}</p>
-          )}
+          {depot.description && <p className="mt-2 text-muted-foreground">{depot.description}</p>}
         </div>
 
         {isOwner && (
           <Button asChild variant="outline" size="sm">
             <Link href={`/depots/${id}/settings`}>
-              <Settings className="h-4 w-4 mr-2" />
+              <Settings className="mr-2 h-4 w-4" />
               Settings
             </Link>
           </Button>

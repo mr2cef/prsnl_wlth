@@ -1,7 +1,8 @@
-import { DefaultApi } from 'finnhub';
-import type { StockFundamentals, StockProvider, StockQuote } from './provider';
+import { DefaultApi } from "finnhub";
 
-const apiKey = process.env.FINNHUB_API_KEY ?? '';
+import type { StockFundamentals, StockProvider, StockQuote } from "./provider";
+
+const apiKey = process.env.FINNHUB_API_KEY ?? "";
 
 // Lazy-initialise the client — if apiKey is empty both methods return null immediately
 let _client: DefaultApi | null = null;
@@ -38,14 +39,12 @@ async function getQuote(ticker: string): Promise<StockQuote | null> {
   });
 }
 
-async function getFundamentals(
-  ticker: string
-): Promise<StockFundamentals | null> {
+async function getFundamentals(ticker: string): Promise<StockFundamentals | null> {
   const client = getClient();
   if (!client) return null;
 
   return new Promise((resolve) => {
-    client.companyBasicFinancials(ticker, 'all', (error, data) => {
+    client.companyBasicFinancials(ticker, "all", (error, data) => {
       if (error || !data?.metric) {
         resolve(null);
         return;
@@ -59,15 +58,12 @@ async function getFundamentals(
 
       // Approximate D/E ratio from totalDebt / totalEquity
       const debtToEquity =
-        m.totalDebt != null &&
-        m.totalEquityAnnual != null &&
-        m.totalEquityAnnual !== 0
+        m.totalDebt != null && m.totalEquityAnnual != null && m.totalEquityAnnual !== 0
           ? m.totalDebt / m.totalEquityAnnual
           : null;
 
       // Finnhub reports revenue/FCF in per-share * shares-outstanding (millions)
-      const sharesM =
-        m.shareOutstanding != null ? m.shareOutstanding * 1_000_000 : null;
+      const sharesM = m.shareOutstanding != null ? m.shareOutstanding * 1_000_000 : null;
 
       resolve({
         ticker,
@@ -78,32 +74,22 @@ async function getFundamentals(
         dividendYield: m.dividendYieldIndicatedAnnual ?? null,
         eps: m.epsBasicExclExtraItemsTTM ?? null,
         revenue: toBigInt(
-          m.revenuePerShareTTM != null && sharesM != null
-            ? m.revenuePerShareTTM * sharesM
-            : null
+          m.revenuePerShareTTM != null && sharesM != null ? m.revenuePerShareTTM * sharesM : null,
         ),
         freeCashFlow: toBigInt(
-          m.freeCashFlowTTM != null && sharesM != null
-            ? m.freeCashFlowTTM * sharesM
-            : null
+          m.freeCashFlowTTM != null && sharesM != null ? m.freeCashFlowTTM * sharesM : null,
         ),
         marketCap: toBigInt(
-          m.marketCapitalization != null
-            ? m.marketCapitalization * 1_000_000
-            : null
+          m.marketCapitalization != null ? m.marketCapitalization * 1_000_000 : null,
         ),
         sharesOutstanding: toBigInt(sharesM),
-        totalDebt: toBigInt(
-          m.totalDebt != null ? m.totalDebt * 1_000_000 : null
-        ),
+        totalDebt: toBigInt(m.totalDebt != null ? m.totalDebt * 1_000_000 : null),
         totalCash: toBigInt(
-          m.cashAndEquivalentsAnnual != null
-            ? m.cashAndEquivalentsAnnual * 1_000_000
-            : null
+          m.cashAndEquivalentsAnnual != null ? m.cashAndEquivalentsAnnual * 1_000_000 : null,
         ),
         description: null, // Finnhub does not provide a company description
-        sector: null,     // Finnhub companyBasicFinancials does not provide sector
-        industry: null,   // Finnhub companyBasicFinancials does not provide industry
+        sector: null, // Finnhub companyBasicFinancials does not provide sector
+        industry: null, // Finnhub companyBasicFinancials does not provide industry
       });
     });
   });

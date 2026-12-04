@@ -1,11 +1,12 @@
 "use client";
 
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from "recharts";
+
 import { formatNumber } from "@/lib/format";
 
 export interface AllocationEntry {
-  name: string;   // depot name
-  value: number;  // market value (absolute — recharts computes percentage from total)
+  name: string; // depot name
+  value: number; // market value (absolute — recharts computes percentage from total)
 }
 
 interface PortfolioAllocationChartProps {
@@ -44,9 +45,7 @@ export function PortfolioAllocationChart({ data }: PortfolioAllocationChartProps
             <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
           ))}
         </Pie>
-        <Tooltip
-          formatter={(value: number) => formatNumber(value)}
-        />
+        <Tooltip formatter={(value: number) => formatNumber(value)} />
         <Legend />
       </PieChart>
     </ResponsiveContainer>

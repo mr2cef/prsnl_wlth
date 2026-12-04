@@ -1,4 +1,4 @@
-import { Prisma } from '@/generated/prisma/client';
+import { Prisma } from "@/generated/prisma/client";
 
 export interface Holding {
   ticker: string;
@@ -40,13 +40,11 @@ export interface TxnInput {
  *   - SELL that closes position (qty = 0) → remove from map
  * - CASH_IN / CASH_OUT / DIVIDEND: ignored (no effect on holdings positions)
  */
-export function computeHoldings(
-  transactions: TxnInput[],
-): Map<string, Holding> {
+export function computeHoldings(transactions: TxnInput[]): Map<string, Holding> {
   const holdings = new Map<string, Holding>();
 
   for (const txn of transactions) {
-    if (txn.type === 'BUY') {
+    if (txn.type === "BUY") {
       // Guard: BUY requires non-null ticker and quantity
       if (txn.ticker == null || txn.quantity == null) continue;
 
@@ -56,10 +54,7 @@ export function computeHoldings(
       const current = holdings.get(txn.ticker);
 
       // effectiveCostPerShare = (qty * price + fees) / qty
-      const effectiveCostPerShare = buyQty
-        .times(buyPrice)
-        .plus(buyFees)
-        .dividedBy(buyQty);
+      const effectiveCostPerShare = buyQty.times(buyPrice).plus(buyFees).dividedBy(buyQty);
 
       if (!current || current.quantity.isZero()) {
         holdings.set(txn.ticker, {
@@ -70,9 +65,7 @@ export function computeHoldings(
         });
       } else {
         const newQty = current.quantity.plus(buyQty);
-        const newTotalCost = current.totalCost.plus(
-          buyQty.times(effectiveCostPerShare),
-        );
+        const newTotalCost = current.totalCost.plus(buyQty.times(effectiveCostPerShare));
         const newAvgCost = newTotalCost.dividedBy(newQty);
         holdings.set(txn.ticker, {
           ticker: txn.ticker,
@@ -81,7 +74,7 @@ export function computeHoldings(
           totalCost: newTotalCost,
         });
       }
-    } else if (txn.type === 'SELL') {
+    } else if (txn.type === "SELL") {
       // Guard: SELL requires non-null ticker and quantity
       if (txn.ticker == null || txn.quantity == null) continue;
 
@@ -137,16 +130,16 @@ export function computeCashBalance(transactions: TxnInput[]): Prisma.Decimal {
   for (const txn of transactions) {
     const qty = txn.quantity ?? new Prisma.Decimal(0);
 
-    if (txn.type === 'BUY') {
+    if (txn.type === "BUY") {
       // Cost = qty * price + fees (subtracted from cash)
       cash = cash.minus(qty.times(txn.price)).minus(txn.fees);
-    } else if (txn.type === 'SELL') {
+    } else if (txn.type === "SELL") {
       // Proceeds = qty * price - fees (added to cash)
       cash = cash.plus(qty.times(txn.price)).minus(txn.fees);
-    } else if (txn.type === 'CASH_IN' || txn.type === 'DIVIDEND') {
+    } else if (txn.type === "CASH_IN" || txn.type === "DIVIDEND") {
       // price field holds the cash amount received
       cash = cash.plus(txn.price);
-    } else if (txn.type === 'CASH_OUT') {
+    } else if (txn.type === "CASH_OUT") {
       // price field holds the cash amount withdrawn
       cash = cash.minus(txn.price);
     }

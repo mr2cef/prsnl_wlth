@@ -1,6 +1,7 @@
+import { type NextRequest, NextResponse } from "next/server";
+
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
@@ -14,10 +15,7 @@ export async function GET(request: NextRequest) {
       AND: [
         { NOT: { id: session.user.id } }, // Exclude self
         {
-          OR: [
-            { email: { contains: q } },
-            { name: { contains: q } },
-          ],
+          OR: [{ email: { contains: q } }, { name: { contains: q } }],
         },
       ],
     },

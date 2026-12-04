@@ -1,7 +1,8 @@
-import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { NextRequest } from 'next/server';
-import { z } from 'zod';
+import { type NextRequest } from "next/server";
+import { z } from "zod";
+
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 type RouteParams = { params: Promise<{ ticker: string }> };
 
@@ -18,9 +19,9 @@ const OverrideSchema = z.object({
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { "Content-Type": "application/json" },
     });
   }
 
@@ -29,17 +30,17 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
   const body = await request.json().catch(() => null);
   if (!body) {
-    return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
+    return new Response(JSON.stringify({ error: "Invalid JSON" }), {
       status: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { "Content-Type": "application/json" },
     });
   }
 
   const result = OverrideSchema.safeParse(body);
   if (!result.success) {
     return new Response(
-      JSON.stringify({ error: 'Validation failed', details: result.error.flatten() }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } }
+      JSON.stringify({ error: "Validation failed", details: result.error.flatten() }),
+      { status: 400, headers: { "Content-Type": "application/json" } },
     );
   }
 
@@ -51,16 +52,16 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
   return new Response(JSON.stringify({ ok: true }), {
     status: 200,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { "Content-Type": "application/json" },
     });
   }
 

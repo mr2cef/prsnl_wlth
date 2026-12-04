@@ -1,19 +1,20 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { PlusIcon } from 'lucide-react';
+import { zodResolver } from "@hookform/resolvers/zod";
+import { PlusIcon } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
 
-import { Button } from '@/components/ui/button';
+import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -21,71 +22,83 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { TickerSearchInput, StockSearchResult } from '@/components/ticker-search-input';
-import { exchangeToCurrency } from '@/lib/stock/exchange-currency';
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { exchangeToCurrency } from "@/lib/stock/exchange-currency";
 
 // Zod v4 + @hookform/resolvers v5: avoid .default() on schema fields to prevent
 // "string | undefined" vs "string" mismatch between the Resolver generic and the
 // useForm<FormValues> generic. Default values are provided via useForm defaultValues.
 // Numeric fields stay as strings; parseFloat() conversion happens in onSubmit.
-const formSchema = z.object({
-  type: z.enum(['BUY', 'SELL', 'CASH_IN', 'CASH_OUT', 'DIVIDEND']),
-  ticker: z.string().max(20).optional(),
-  date: z.string().min(1, 'Required'),
-  quantity: z.string().optional().refine(
-    (v) => v == null || v === '' || (!Number.isNaN(parseFloat(v)) && parseFloat(v) > 0),
-    'Must be positive',
-  ),
-  price: z.string().optional().refine(
-    (v) => v == null || v === '' || (!Number.isNaN(parseFloat(v)) && parseFloat(v) > 0),
-    'Must be positive',
-  ),
-  amount: z.string().optional().refine(
-    (v) => v == null || v === '' || (!Number.isNaN(parseFloat(v)) && parseFloat(v) > 0),
-    'Must be positive',
-  ),
-  fees: z.string().refine(
-    (v) => v === '' || (!Number.isNaN(parseFloat(v)) && parseFloat(v) >= 0),
-    'Must be >= 0',
-  ),
-  currency: z.string().length(3, 'Must be 3 letters'),
-  notes: z.string().max(500).optional(),
-}).superRefine((data, ctx) => {
-  if (data.type === 'BUY' || data.type === 'SELL') {
-    if (!data.ticker || data.ticker.trim() === '') {
-      ctx.addIssue({ code: 'custom', path: ['ticker'], message: 'Required for BUY/SELL' });
+const formSchema = z
+  .object({
+    type: z.enum(["BUY", "SELL", "CASH_IN", "CASH_OUT", "DIVIDEND"]),
+    ticker: z.string().max(20).optional(),
+    date: z.string().min(1, "Required"),
+    quantity: z
+      .string()
+      .optional()
+      .refine(
+        (v) => v == null || v === "" || (!Number.isNaN(parseFloat(v)) && parseFloat(v) > 0),
+        "Must be positive",
+      ),
+    price: z
+      .string()
+      .optional()
+      .refine(
+        (v) => v == null || v === "" || (!Number.isNaN(parseFloat(v)) && parseFloat(v) > 0),
+        "Must be positive",
+      ),
+    amount: z
+      .string()
+      .optional()
+      .refine(
+        (v) => v == null || v === "" || (!Number.isNaN(parseFloat(v)) && parseFloat(v) > 0),
+        "Must be positive",
+      ),
+    fees: z
+      .string()
+      .refine(
+        (v) => v === "" || (!Number.isNaN(parseFloat(v)) && parseFloat(v) >= 0),
+        "Must be >= 0",
+      ),
+    currency: z.string().length(3, "Must be 3 letters"),
+    notes: z.string().max(500).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type === "BUY" || data.type === "SELL") {
+      if (!data.ticker || data.ticker.trim() === "") {
+        ctx.addIssue({ code: "custom", path: ["ticker"], message: "Required for BUY/SELL" });
+      }
+      if (!data.quantity || data.quantity === "") {
+        ctx.addIssue({ code: "custom", path: ["quantity"], message: "Required for BUY/SELL" });
+      }
+      if (!data.price || data.price === "") {
+        ctx.addIssue({ code: "custom", path: ["price"], message: "Required for BUY/SELL" });
+      }
     }
-    if (!data.quantity || data.quantity === '') {
-      ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Required for BUY/SELL' });
+    if (data.type === "DIVIDEND") {
+      if (!data.ticker || data.ticker.trim() === "") {
+        ctx.addIssue({ code: "custom", path: ["ticker"], message: "Required for DIVIDEND" });
+      }
+      if (!data.amount || data.amount === "") {
+        ctx.addIssue({ code: "custom", path: ["amount"], message: "Amount required for DIVIDEND" });
+      }
     }
-    if (!data.price || data.price === '') {
-      ctx.addIssue({ code: 'custom', path: ['price'], message: 'Required for BUY/SELL' });
+    if (data.type === "CASH_IN" || data.type === "CASH_OUT") {
+      if (!data.amount || data.amount === "") {
+        ctx.addIssue({ code: "custom", path: ["amount"], message: "Amount required" });
+      }
     }
-  }
-  if (data.type === 'DIVIDEND') {
-    if (!data.ticker || data.ticker.trim() === '') {
-      ctx.addIssue({ code: 'custom', path: ['ticker'], message: 'Required for DIVIDEND' });
-    }
-    if (!data.amount || data.amount === '') {
-      ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Amount required for DIVIDEND' });
-    }
-  }
-  if (data.type === 'CASH_IN' || data.type === 'CASH_OUT') {
-    if (!data.amount || data.amount === '') {
-      ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Amount required' });
-    }
-  }
-});
+  });
 
 type FormValues = z.infer<typeof formSchema>;
 
@@ -95,7 +108,7 @@ interface AddTransactionDialogProps {
   onAdded?: (ticker?: string) => void;
   onEdited?: () => void;
   // Edit mode props
-  mode?: 'add' | 'edit';
+  mode?: "add" | "edit";
   initialValues?: Partial<FormValues> & { id?: string };
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -106,7 +119,7 @@ export function AddTransactionDialog({
   sellOptions,
   onAdded,
   onEdited,
-  mode = 'add',
+  mode = "add",
   initialValues,
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
@@ -114,22 +127,22 @@ export function AddTransactionDialog({
   const [internalOpen, setInternalOpen] = useState(false);
   const [quickAddSuccess, setQuickAddSuccess] = useState(false);
 
-  const isEdit = mode === 'edit' && !!initialValues?.id;
+  const isEdit = mode === "edit" && !!initialValues?.id;
   const isOpen = controlledOpen ?? internalOpen;
   const setIsOpen = controlledOnOpenChange ?? setInternalOpen;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      ticker: '',
-      type: 'BUY',
-      date: new Date().toISOString().split('T')[0],
-      quantity: '',
-      price: '',
-      amount: '',
-      fees: '0',
-      currency: 'EUR',
-      notes: '',
+      ticker: "",
+      type: "BUY",
+      date: new Date().toISOString().split("T")[0],
+      quantity: "",
+      price: "",
+      amount: "",
+      fees: "0",
+      currency: "EUR",
+      notes: "",
     },
   });
 
@@ -137,41 +150,45 @@ export function AddTransactionDialog({
   useEffect(() => {
     if (isOpen && initialValues) {
       form.reset({
-        type: (initialValues.type as FormValues['type']) ?? 'BUY',
-        ticker: initialValues.ticker ?? '',
-        date: initialValues.date ?? new Date().toISOString().split('T')[0],
-        quantity: initialValues.quantity ?? '',
-        price: initialValues.price ?? '',
-        amount: initialValues.amount ?? '',
-        fees: initialValues.fees ?? '0',
-        currency: initialValues.currency ?? 'EUR',
-        notes: initialValues.notes ?? '',
+        type: (initialValues.type as FormValues["type"]) ?? "BUY",
+        ticker: initialValues.ticker ?? "",
+        date: initialValues.date ?? new Date().toISOString().split("T")[0],
+        quantity: initialValues.quantity ?? "",
+        price: initialValues.price ?? "",
+        amount: initialValues.amount ?? "",
+        fees: initialValues.fees ?? "0",
+        currency: initialValues.currency ?? "EUR",
+        notes: initialValues.notes ?? "",
       });
     }
   }, [isOpen, isEdit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { isSubmitting } = form.formState;
-  const transactionType = form.watch('type');
+  const transactionType = useWatch({ control: form.control, name: "type" });
 
   // Field visibility derived values
-  const showTickerField = transactionType === 'BUY' || transactionType === 'SELL' || transactionType === 'DIVIDEND';
-  const showQuantityField = transactionType === 'BUY' || transactionType === 'SELL';
-  const showPriceField = transactionType === 'BUY' || transactionType === 'SELL';
-  const showAmountField = transactionType === 'CASH_IN' || transactionType === 'CASH_OUT' || transactionType === 'DIVIDEND';
-  const showFeesField = transactionType === 'BUY' || transactionType === 'SELL';
+  const showTickerField =
+    transactionType === "BUY" || transactionType === "SELL" || transactionType === "DIVIDEND";
+  const showQuantityField = transactionType === "BUY" || transactionType === "SELL";
+  const showPriceField = transactionType === "BUY" || transactionType === "SELL";
+  const showAmountField =
+    transactionType === "CASH_IN" ||
+    transactionType === "CASH_OUT" ||
+    transactionType === "DIVIDEND";
+  const showFeesField = transactionType === "BUY" || transactionType === "SELL";
 
   // Reset stale fields when type changes (only in add mode)
   useEffect(() => {
     if (isEdit) return;
-    if (transactionType === 'CASH_IN' || transactionType === 'CASH_OUT') {
-      form.setValue('ticker', '');
-      form.setValue('quantity', '');
-      form.setValue('price', '');
-    } else if (transactionType === 'DIVIDEND') {
-      form.setValue('quantity', '');
-      form.setValue('price', '');
-    } else if (transactionType === 'BUY' || transactionType === 'SELL') {
-      form.setValue('amount', '');
+    if (transactionType === "CASH_IN" || transactionType === "CASH_OUT") {
+      form.setValue("ticker", "");
+      form.setValue("quantity", "");
+      form.setValue("price", "");
+    } else if (transactionType === "DIVIDEND") {
+      form.setValue("quantity", "");
+      form.setValue("price", "");
+    } else if (transactionType === "BUY" || transactionType === "SELL") {
+      form.setValue("amount", "");
     }
   }, [transactionType, form, isEdit]);
 
@@ -184,31 +201,31 @@ export function AddTransactionDialog({
         notes: data.notes,
       };
 
-      if (data.type === 'BUY' || data.type === 'SELL') {
-        payload.quantity = parseFloat(data.quantity || '0');
-        payload.price = parseFloat(data.price || '0');
-        payload.fees = parseFloat(data.fees || '0');
-      } else if (data.type === 'DIVIDEND') {
-        payload.price = parseFloat(data.amount || '0');
+      if (data.type === "BUY" || data.type === "SELL") {
+        payload.quantity = parseFloat(data.quantity || "0");
+        payload.price = parseFloat(data.price || "0");
+        payload.fees = parseFloat(data.fees || "0");
+      } else if (data.type === "DIVIDEND") {
+        payload.price = parseFloat(data.amount || "0");
       } else {
-        payload.price = parseFloat(data.amount || '0');
+        payload.price = parseFloat(data.amount || "0");
       }
 
       const response = await fetch(`/api/depots/${depotId}/transactions/${initialValues!.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
       if (!response.ok) {
-        let message = 'Failed to update transaction';
+        let message = "Failed to update transaction";
         try {
           const json = await response.json();
           message = json.error ?? json.message ?? message;
         } catch {
           // ignore parse error
         }
-        form.setError('root', { message });
+        form.setError("root", { message });
         return;
       }
 
@@ -225,34 +242,34 @@ export function AddTransactionDialog({
       notes: data.notes,
     };
 
-    if (data.type === 'BUY' || data.type === 'SELL') {
+    if (data.type === "BUY" || data.type === "SELL") {
       payload.ticker = data.ticker;
-      payload.quantity = parseFloat(data.quantity || '0');
-      payload.price = parseFloat(data.price || '0');
-      payload.fees = parseFloat(data.fees || '0');
-    } else if (data.type === 'DIVIDEND') {
+      payload.quantity = parseFloat(data.quantity || "0");
+      payload.price = parseFloat(data.price || "0");
+      payload.fees = parseFloat(data.fees || "0");
+    } else if (data.type === "DIVIDEND") {
       payload.ticker = data.ticker;
-      payload.price = parseFloat(data.amount || '0'); // amount -> price in API
+      payload.price = parseFloat(data.amount || "0"); // amount -> price in API
     } else {
       // CASH_IN, CASH_OUT
-      payload.price = parseFloat(data.amount || '0'); // amount -> price in API
+      payload.price = parseFloat(data.amount || "0"); // amount -> price in API
     }
 
     const response = await fetch(`/api/depots/${depotId}/transactions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
-      let message = 'Failed to add transaction';
+      let message = "Failed to add transaction";
       try {
         const json = await response.json();
         message = json.error ?? json.message ?? message;
       } catch {
         // ignore parse error
       }
-      form.setError('root', { message });
+      form.setError("root", { message });
       return;
     }
 
@@ -263,14 +280,14 @@ export function AddTransactionDialog({
     const keepDate = data.date;
     form.reset({
       type: keepType,
-      ticker: keepTicker ?? '',
+      ticker: keepTicker ?? "",
       date: keepDate,
-      quantity: '',
-      price: '',
-      amount: '',
-      fees: '0',
+      quantity: "",
+      price: "",
+      amount: "",
+      fees: "0",
       currency: keepCurrency,
-      notes: '',
+      notes: "",
     });
 
     // Brief success flash
@@ -281,23 +298,32 @@ export function AddTransactionDialog({
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={(v) => { setIsOpen(v); if (!v) { form.reset(); setQuickAddSuccess(false); } }}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(v) => {
+        setIsOpen(v);
+        if (!v) {
+          form.reset();
+          setQuickAddSuccess(false);
+        }
+      }}
+    >
       {/* Only show trigger button in add mode */}
       {!isEdit && (
         <DialogTrigger asChild>
           <Button variant="outline" size="sm">
-            <PlusIcon className="h-4 w-4 mr-2" />
+            <PlusIcon className="mr-2 h-4 w-4" />
             Add Transaction
           </Button>
         </DialogTrigger>
       )}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Transaction' : 'Add Transaction'}</DialogTitle>
+          <DialogTitle>{isEdit ? "Edit Transaction" : "Add Transaction"}</DialogTitle>
         </DialogHeader>
 
         {quickAddSuccess && (
-          <div className="bg-green-500/10 text-green-600 text-sm px-3 py-2 rounded-md">
+          <div className="rounded-md bg-green-500/10 px-3 py-2 text-sm text-green-600">
             Transaction added! Add another or close.
           </div>
         )}
@@ -315,20 +341,20 @@ export function AddTransactionDialog({
                       <FormLabel>Ticker</FormLabel>
                       <FormControl>
                         {isEdit ? (
-                          <Input readOnly value={field.value ?? ''} className="bg-muted" />
+                          <Input readOnly value={field.value ?? ""} className="bg-muted" />
                         ) : (
                           <TickerSearchInput
-                            value={field.value ?? ''}
+                            value={field.value ?? ""}
                             onChange={field.onChange}
                             onSelect={(result: StockSearchResult) => {
-                              form.setValue('ticker', result.symbol, { shouldValidate: true });
+                              form.setValue("ticker", result.symbol, { shouldValidate: true });
                               const currency = exchangeToCurrency(result.exchange);
-                              if (currency) form.setValue('currency', currency);
-                              if (transactionType === 'BUY' || transactionType === 'SELL') {
-                                form.setFocus('quantity');
+                              if (currency) form.setValue("currency", currency);
+                              if (transactionType === "BUY" || transactionType === "SELL") {
+                                form.setFocus("quantity");
                               }
                             }}
-                            mode={transactionType as 'BUY' | 'SELL' | 'DIVIDEND'}
+                            mode={transactionType as "BUY" | "SELL" | "DIVIDEND"}
                             sellOptions={sellOptions}
                             disabled={isSubmitting}
                           />
@@ -344,15 +370,11 @@ export function AddTransactionDialog({
                 control={form.control}
                 name="type"
                 render={({ field }) => (
-                  <FormItem className={showTickerField ? '' : 'col-span-2'}>
+                  <FormItem className={showTickerField ? "" : "col-span-2"}>
                     <FormLabel>Type</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      value={field.value}
-                      disabled={isEdit}
-                    >
+                    <Select onValueChange={field.onChange} value={field.value} disabled={isEdit}>
                       <FormControl>
-                        <SelectTrigger className={isEdit ? 'bg-muted' : ''}>
+                        <SelectTrigger className={isEdit ? "bg-muted" : ""}>
                           <SelectValue placeholder="Select type" />
                         </SelectTrigger>
                       </FormControl>
@@ -371,7 +393,7 @@ export function AddTransactionDialog({
             </div>
 
             {/* Row 2: Date | (Quantity + Price for BUY/SELL) | (Amount for CASH/DIVIDEND) */}
-            <div className={`grid gap-4 ${showQuantityField ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            <div className={`grid gap-4 ${showQuantityField ? "grid-cols-3" : "grid-cols-2"}`}>
               <FormField
                 control={form.control}
                 name="date"
@@ -394,12 +416,7 @@ export function AddTransactionDialog({
                     <FormItem>
                       <FormLabel>Quantity</FormLabel>
                       <FormControl>
-                        <Input
-                          type="number"
-                          step="any"
-                          placeholder="0"
-                          {...field}
-                        />
+                        <Input type="number" step="any" placeholder="0" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -415,12 +432,7 @@ export function AddTransactionDialog({
                     <FormItem>
                       <FormLabel>Price</FormLabel>
                       <FormControl>
-                        <Input
-                          type="number"
-                          step="any"
-                          placeholder="0.00"
-                          {...field}
-                        />
+                        <Input type="number" step="any" placeholder="0.00" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -455,12 +467,7 @@ export function AddTransactionDialog({
                     <FormItem>
                       <FormLabel>Fees</FormLabel>
                       <FormControl>
-                        <Input
-                          type="number"
-                          step="any"
-                          placeholder="0"
-                          {...field}
-                        />
+                        <Input type="number" step="any" placeholder="0" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -523,8 +530,7 @@ export function AddTransactionDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>
-                    Notes{' '}
-                    <span className="text-muted-foreground text-xs">(optional)</span>
+                    Notes <span className="text-xs text-muted-foreground">(optional)</span>
                   </FormLabel>
                   <FormControl>
                     <Textarea rows={2} placeholder="Optional notes..." {...field} />
@@ -536,15 +542,17 @@ export function AddTransactionDialog({
 
             {/* Root error */}
             {form.formState.errors.root && (
-              <p className="text-destructive text-sm">
-                {form.formState.errors.root.message}
-              </p>
+              <p className="text-sm text-destructive">{form.formState.errors.root.message}</p>
             )}
 
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting
-                ? (isEdit ? 'Saving...' : 'Adding...')
-                : (isEdit ? 'Save Changes' : 'Add Transaction')}
+                ? isEdit
+                  ? "Saving..."
+                  : "Adding..."
+                : isEdit
+                  ? "Save Changes"
+                  : "Add Transaction"}
             </Button>
           </form>
         </Form>

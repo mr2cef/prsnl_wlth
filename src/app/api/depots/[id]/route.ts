@@ -1,7 +1,8 @@
+import { type NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 
 const UpdateDepotSchema = z.object({
   name: z.string().min(1).max(100).optional(),
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       id,
       OR: [
         { ownerId: session.user.id }, // Owner sees their own (public or private)
-        { isPublic: true },           // Others see public depots
+        { isPublic: true }, // Others see public depots
         { shares: { some: { userId: session.user.id } } }, // Shared private depots
       ],
     },
@@ -72,7 +73,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   if (!result.success) {
     return NextResponse.json(
       { error: "Validation failed", details: result.error.flatten() },
-      { status: 400 }
+      { status: 400 },
     );
   }
 

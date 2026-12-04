@@ -17,7 +17,7 @@ export function convertAmount(
   amount: number,
   fromCurrency: string,
   toCurrency: string,
-  rates: Map<string, number | null>
+  rates: Map<string, number | null>,
 ): number | null {
   if (fromCurrency === toCurrency) return amount;
   const rate = rates.get(fromCurrency);

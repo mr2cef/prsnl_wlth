@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -125,9 +126,7 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
         return;
       }
 
-      setShares((prev) =>
-        prev.map((s) => (s.userId === userId ? { ...s, accessLevel } : s))
-      );
+      setShares((prev) => prev.map((s) => (s.userId === userId ? { ...s, accessLevel } : s)));
     } catch {
       setError("Failed to update access level");
     }
@@ -158,8 +157,8 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
   if (isPublic) {
     return (
       <p className="text-sm text-muted-foreground">
-        This depot is already visible to all users. Sharing settings apply when
-        the depot is set to private.
+        This depot is already visible to all users. Sharing settings apply when the depot is set to
+        private.
       </p>
     );
   }
@@ -167,12 +166,12 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
   return (
     <div className="space-y-4">
       {error && (
-        <div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3">
+        <div className="rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3">
           <p className="text-sm text-destructive">{error}</p>
         </div>
       )}
       {success && (
-        <div className="rounded-md bg-green-500/10 border border-green-500/20 px-4 py-3">
+        <div className="rounded-md border border-green-500/20 bg-green-500/10 px-4 py-3">
           <p className="text-sm text-green-500">{success}</p>
         </div>
       )}
@@ -195,29 +194,23 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
         {query.length >= 2 && (
           <div className="absolute z-10 mt-1 w-full rounded-md border border-border bg-popover shadow-md">
             {isSearching ? (
-              <div className="px-4 py-3 text-sm text-muted-foreground">
-                Searching...
-              </div>
+              <div className="px-4 py-3 text-sm text-muted-foreground">Searching...</div>
             ) : searchResults.length === 0 ? (
-              <div className="px-4 py-3 text-sm text-muted-foreground">
-                No users found
-              </div>
+              <div className="px-4 py-3 text-sm text-muted-foreground">No users found</div>
             ) : (
               <ul>
                 {searchResults.map((user) => (
                   <li key={user.id}>
                     <button
                       type="button"
-                      className="w-full text-left px-4 py-3 hover:bg-accent/50 transition-colors flex flex-col gap-0.5 disabled:opacity-50"
+                      className="flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-accent/50 disabled:opacity-50"
                       onClick={() => handleAddShare(user)}
                       disabled={isAdding === user.id}
                     >
                       <span className="text-sm font-medium text-foreground">
                         {user.name ?? "(no name)"}
                       </span>
-                      <span className="text-xs text-muted-foreground">
-                        {user.email}
-                      </span>
+                      <span className="text-xs text-muted-foreground">{user.email}</span>
                     </button>
                   </li>
                 ))}
@@ -236,7 +229,7 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
       {shares.length > 0 && (
         <>
           <Separator />
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             Shared with
           </p>
           <ul className="space-y-2">
@@ -246,20 +239,16 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
                 className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground truncate">
+                  <p className="truncate text-sm font-medium text-foreground">
                     {share.user.name ?? "(no name)"}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {share.user.email}
-                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{share.user.email}</p>
                 </div>
                 <select
-                  className="text-xs bg-secondary border border-border rounded px-2 py-1 text-foreground shrink-0"
+                  className="shrink-0 rounded border border-border bg-secondary px-2 py-1 text-xs text-foreground"
                   value={share.accessLevel}
                   title="Write access: can add transactions to this depot"
-                  onChange={(e) =>
-                    handleUpdateAccessLevel(share.userId, e.target.value)
-                  }
+                  onChange={(e) => handleUpdateAccessLevel(share.userId, e.target.value)}
                 >
                   <option value="read">read</option>
                   <option value="write">write</option>
@@ -267,12 +256,9 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-xs text-destructive hover:text-destructive shrink-0"
+                  className="shrink-0 text-xs text-destructive hover:text-destructive"
                   onClick={() =>
-                    handleRemoveShare(
-                      share.userId,
-                      share.user.name ?? share.user.email
-                    )
+                    handleRemoveShare(share.userId, share.user.name ?? share.user.email)
                   }
                 >
                   Remove
@@ -284,9 +270,7 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
       )}
 
       {shares.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No users have access to this depot yet.
-        </p>
+        <p className="text-sm text-muted-foreground">No users have access to this depot yet.</p>
       )}
     </div>
   );

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -50,14 +51,12 @@ export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
           disabled={refreshing}
           aria-label="Refresh dividend data"
         >
-          <RefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-          />
+          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
         </Button>
       </div>
 
       {rows.length === 0 ? (
-        <p className="text-center text-muted-foreground py-12">
+        <p className="py-12 text-center text-muted-foreground">
           No upcoming dividends in the next 3 months.
         </p>
       ) : (
@@ -76,28 +75,17 @@ export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
                   key={`${row.ticker}-${row.exDate}`}
                   className={row.isPast ? "opacity-50" : ""}
                 >
-                  <TableCell
-                    className={
-                      row.isPast ? "text-muted-foreground" : "font-medium"
-                    }
-                  >
+                  <TableCell className={row.isPast ? "text-muted-foreground" : "font-medium"}>
                     <div>{row.ticker}</div>
-                    {row.name && (
-                      <div className="text-xs text-muted-foreground">
-                        {row.name}
-                      </div>
-                    )}
+                    {row.name && <div className="text-xs text-muted-foreground">{row.name}</div>}
                   </TableCell>
-                  <TableCell>
-                    {format(new Date(row.exDate), "dd MMM yyyy")}
-                  </TableCell>
+                  <TableCell>{format(new Date(row.exDate), "dd MMM yyyy")}</TableCell>
                   <TableCell className="text-right">
                     <div>
                       {row.currency} {row.estPayout}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      &times;{row.sharesHeld} shares @ {row.currency}{" "}
-                      {row.amountPerShare}
+                      &times;{row.sharesHeld} shares @ {row.currency} {row.amountPerShare}
                     </div>
                   </TableCell>
                 </TableRow>

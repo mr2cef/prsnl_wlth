@@ -1,23 +1,20 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+
 import { DcfCalculator } from "@/components/dcf-calculator";
-import { StockPriceChart } from "@/components/stock-price-chart";
-import { StockFundamentalsCard } from "@/components/stock-fundamentals-card";
-import { Badge } from "@/components/ui/badge";
-import { TickerSearchNav } from "@/components/ticker-search-nav";
 import { ExpandableText } from "@/components/expandable-text";
+import { StockFundamentalsCard } from "@/components/stock-fundamentals-card";
+import { StockHeaderActions } from "@/components/stock-header-actions";
+import { StockPositionCard, type DepotPosition } from "@/components/stock-position-card";
+import { StockPriceChart } from "@/components/stock-price-chart";
+import { TickerSearchNav } from "@/components/ticker-search-nav";
+import { Badge } from "@/components/ui/badge";
+import { auth } from "@/lib/auth";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 import { computeHoldings } from "@/lib/holdings";
-import { StockPositionCard, type DepotPosition } from "@/components/stock-position-card";
-import { StockHeaderActions } from "@/components/stock-header-actions";
+import { prisma } from "@/lib/prisma";
 
-export default async function StockPage({
-  params,
-}: {
-  params: Promise<{ ticker: string }>;
-}) {
+export default async function StockPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker } = await params;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
@@ -100,9 +97,7 @@ export default async function StockPage({
       const pctDiff = (absDiff / prev) * 100;
       dailyChangePositive = absDiff >= 0;
       const sign = dailyChangePositive ? "+" : "";
-      const formattedAbs = currency
-        ? formatCurrency(absDiff, currency)
-        : formatNumber(absDiff);
+      const formattedAbs = currency ? formatCurrency(absDiff, currency) : formatNumber(absDiff);
       const formattedPct = formatPercent(pctDiff);
       dailyChangeLabel = `${sign}${formattedAbs} (${formattedPct})`;
     }
@@ -118,7 +113,8 @@ export default async function StockPage({
         dividendYield: fundamentalsRow.dividendYield?.toNumber() ?? null,
         eps: fundamentalsRow.eps?.toNumber() ?? null,
         revenue: fundamentalsRow.revenue != null ? Number(fundamentalsRow.revenue) : null,
-        freeCashFlow: fundamentalsRow.freeCashFlow != null ? Number(fundamentalsRow.freeCashFlow) : null,
+        freeCashFlow:
+          fundamentalsRow.freeCashFlow != null ? Number(fundamentalsRow.freeCashFlow) : null,
         marketCap: fundamentalsRow.marketCap != null ? Number(fundamentalsRow.marketCap) : null,
         fetchedAt: fundamentalsRow.fetchedAt.toISOString(),
       }
@@ -139,9 +135,7 @@ export default async function StockPage({
   const apiDefaults = {
     fcf: fundamentalsRow?.freeCashFlow != null ? Number(fundamentalsRow.freeCashFlow) : null,
     sharesOutstanding:
-      fundamentalsRow?.sharesOutstanding != null
-        ? Number(fundamentalsRow.sharesOutstanding)
-        : null,
+      fundamentalsRow?.sharesOutstanding != null ? Number(fundamentalsRow.sharesOutstanding) : null,
   };
 
   const savedOverride = overrideRow
@@ -179,7 +173,7 @@ export default async function StockPage({
           quantity: t.quantity,
           price: t.price,
           fees: t.fees,
-        }))
+        })),
       );
 
       const holding = holdingsMap.get(upper);
@@ -207,19 +201,17 @@ export default async function StockPage({
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto">
+    <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
       {/* PAGE HEADER */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
-          <div className="flex items-baseline gap-3 flex-wrap">
+          <div className="flex flex-wrap items-baseline gap-3">
             <h1 className="text-2xl font-bold">{upper}</h1>
             {stockRow?.name && (
-              <span className="text-muted-foreground text-base">
-                {stockRow.name}
-              </span>
+              <span className="text-base text-muted-foreground">{stockRow.name}</span>
             )}
           </div>
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex flex-wrap items-center gap-3">
             {currentPrice != null && currency && (
               <span className="text-xl font-semibold tabular-nums">
                 {formatCurrency(currentPrice, currency)}
@@ -238,7 +230,7 @@ export default async function StockPage({
         </div>
 
         {/* Ticker search + header actions — right side on desktop */}
-        <div className="flex flex-col sm:items-end gap-3">
+        <div className="flex flex-col gap-3 sm:items-end">
           <div className="w-full sm:w-64">
             <TickerSearchNav />
           </div>
@@ -253,9 +245,7 @@ export default async function StockPage({
       </div>
 
       {/* POSITION CARD (conditional — only if user owns this stock) */}
-      {positions.length > 0 && (
-        <StockPositionCard positions={positions} currency={currency} />
-      )}
+      {positions.length > 0 && <StockPositionCard positions={positions} currency={currency} />}
 
       {/* PRICE CHART SECTION */}
       <StockPriceChart ticker={upper} currency={currency} initialData={chartData} />
@@ -263,23 +253,19 @@ export default async function StockPage({
       {/* COMPANY INFO SECTION */}
       {(description || stockRow?.sector || stockRow?.industry) && (
         <div>
-          <h2 className="text-lg font-semibold mb-3">About</h2>
-          <div className="rounded-lg border border-border p-4 space-y-3">
+          <h2 className="mb-3 text-lg font-semibold">About</h2>
+          <div className="space-y-3 rounded-lg border border-border p-4">
             {(stockRow?.sector || stockRow?.industry) && (
-              <div className="flex gap-2 flex-wrap">
-                {stockRow?.sector && (
-                  <Badge variant="secondary">{stockRow.sector}</Badge>
-                )}
-                {stockRow?.industry && (
-                  <Badge variant="secondary">{stockRow.industry}</Badge>
-                )}
+              <div className="flex flex-wrap gap-2">
+                {stockRow?.sector && <Badge variant="secondary">{stockRow.sector}</Badge>}
+                {stockRow?.industry && <Badge variant="secondary">{stockRow.industry}</Badge>}
               </div>
             )}
             {description && (
               <ExpandableText
                 text={description}
                 maxLength={300}
-                className="text-sm text-muted-foreground leading-relaxed"
+                className="text-sm leading-relaxed text-muted-foreground"
               />
             )}
           </div>
@@ -291,7 +277,7 @@ export default async function StockPage({
 
       {/* DCF CALCULATOR SECTION */}
       <div>
-        <h2 className="text-lg font-semibold mb-3">DCF Valuation</h2>
+        <h2 className="mb-3 text-lg font-semibold">DCF Valuation</h2>
         <DcfCalculator
           ticker={upper}
           apiDefaults={apiDefaults}

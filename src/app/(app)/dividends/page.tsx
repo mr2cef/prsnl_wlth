@@ -1,14 +1,12 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { Prisma } from "@/generated/prisma/client";
-import { computeHoldings } from "@/lib/holdings";
+import { subDays, addDays } from "date-fns";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { subDays, addDays } from "date-fns";
-import {
-  DividendCalendarTable,
-  type DividendRow,
-} from "@/components/dividend-calendar-table";
+
+import { DividendCalendarTable, type DividendRow } from "@/components/dividend-calendar-table";
+import { Prisma } from "@/generated/prisma/client";
+import { auth } from "@/lib/auth";
+import { computeHoldings } from "@/lib/holdings";
+import { prisma } from "@/lib/prisma";
 
 export default async function DividendsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -24,12 +22,12 @@ export default async function DividendsPage() {
   // Step 2: Compute current holdings (ticker -> Holding)
   const holdingsMap = computeHoldings(transactions);
   const heldTickers = [...holdingsMap.keys()].filter((t) =>
-    holdingsMap.get(t)!.quantity.greaterThan(0)
+    holdingsMap.get(t)!.quantity.greaterThan(0),
   );
 
   if (heldTickers.length === 0) {
     return (
-      <div className="p-4 md:p-6 space-y-4 md:space-y-6">
+      <div className="space-y-4 p-4 md:space-y-6 md:p-6">
         <DividendCalendarTable rows={[]} />
       </div>
     );
@@ -68,7 +66,7 @@ export default async function DividendsPage() {
   });
 
   return (
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6">
+    <div className="space-y-4 p-4 md:space-y-6 md:p-6">
       <DividendCalendarTable rows={rows} />
     </div>
   );

@@ -1,13 +1,15 @@
 "use server";
 
 import { randomBytes } from "crypto";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { headers } from "next/headers";
-import { revalidatePath } from "next/cache";
 
 export async function adminCreateUser(
-  formData: FormData
+  formData: FormData,
 ): Promise<{ success: true; tempPassword: string }> {
   // Server-side admin check
   const session = await auth.api.getSession({ headers: await headers() });
@@ -31,35 +33,26 @@ export async function adminCreateUser(
   const tempPassword = randomBytes(9).toString("base64url");
 
   try {
-    const result = await auth.api.createUser({
+    // Set the flag on creation, so a user can never exist without it
+    await auth.api.createUser({
       body: {
         email,
         name,
         password: tempPassword,
         role: "user",
+        data: { mustChangePassword: true },
       },
     });
-
-    const userId = (result as any)?.user?.id ?? (result as any)?.id;
-
-    if (userId) {
-      await prisma.user.update({
-        where: { id: userId },
-        data: { mustChangePassword: true },
-      });
-    }
 
     revalidatePath("/admin/users");
     return { success: true, tempPassword };
   } catch (err) {
-    throw new Error(
-      err instanceof Error ? err.message : "Failed to create user"
-    );
+    throw new Error(err instanceof Error ? err.message : "Failed to create user");
   }
 }
 
 export async function adminGetUserDataCounts(
-  userId: string
+  userId: string,
 ): Promise<{ depotCount: number; transactionCount: number; watchlistCount: number }> {
   const session = await auth.api.getSession({ headers: await headers() });
 
@@ -80,9 +73,7 @@ export async function adminGetUserDataCounts(
   return { depotCount, transactionCount, watchlistCount };
 }
 
-export async function adminDeleteUser(
-  userId: string
-): Promise<{ success: true }> {
+export async function adminDeleteUser(userId: string): Promise<{ success: true }> {
   const session = await auth.api.getSession({ headers: await headers() });
 
   if (!session) {
@@ -115,9 +106,7 @@ export async function adminDeleteUser(
   return { success: true };
 }
 
-export async function adminResetUserPassword(
-  userId: string
-): Promise<{ tempPassword: string }> {
+export async function adminResetUserPassword(userId: string): Promise<{ tempPassword: string }> {
   const session = await auth.api.getSession({ headers: await headers() });
 
   if (!session) {

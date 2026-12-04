@@ -1,7 +1,8 @@
+import { type NextRequest, NextResponse } from "next/server";
+import YahooFinance from "yahoo-finance2";
+
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { NextRequest, NextResponse } from "next/server";
-import YahooFinance from "yahoo-finance2";
 
 const yf = new YahooFinance();
 
@@ -18,9 +19,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
   const searchParams = request.nextUrl.searchParams;
 
-  const toDate = searchParams.get("to")
-    ? new Date(searchParams.get("to")!)
-    : new Date();
+  const toDate = searchParams.get("to") ? new Date(searchParams.get("to")!) : new Date();
 
   const fromDate = searchParams.get("from")
     ? new Date(searchParams.get("from")!)
@@ -38,9 +37,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   });
 
   // On-demand backfill: if we have fewer than 50% of expected trading days
-  const calendarDays = Math.ceil(
-    (toDate.getTime() - fromDate.getTime()) / (1000 * 60 * 60 * 24)
-  );
+  const calendarDays = Math.ceil((toDate.getTime() - fromDate.getTime()) / (1000 * 60 * 60 * 24));
   // ~252 trading days per year → ~252/365 per calendar day
   const expectedTradingDays = Math.floor(calendarDays * (252 / 365));
   const threshold = Math.max(1, Math.floor(expectedTradingDays * 0.5));
@@ -89,8 +86,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                 close: h.close ?? null,
                 volume: h.volume ?? null,
               },
-            })
-          )
+            }),
+          ),
         );
 
         // Re-query after backfill

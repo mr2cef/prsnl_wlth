@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { PasswordStrengthBar } from "@/components/password-strength-bar";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,12 +13,10 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PasswordStrengthBar } from "@/components/password-strength-bar";
-import { authClient } from "@/lib/auth-client";
 import { clearMustChangePassword } from "@/lib/actions/auth";
+import { authClient } from "@/lib/auth-client";
 
 export function ForcedPasswordChangeModal() {
   const router = useRouter();
@@ -73,7 +74,7 @@ export function ForcedPasswordChangeModal() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="forced-current-password">Temporary password</Label>
-            <p className="text-xs text-muted-foreground -mt-1">
+            <p className="-mt-1 text-xs text-muted-foreground">
               Enter the temporary password you were given.
             </p>
             <Input

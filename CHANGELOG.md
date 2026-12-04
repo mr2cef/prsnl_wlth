@@ -11,6 +11,7 @@ Geplant für v0.2.0: [Milestone v0.2.0](https://github.com/mr2cef/prsnl_wlth/mil
 Ausgangsstand: erste getaggte Version des bestehenden Depot Managers.
 
 ### Enthalten
+
 - Auth mit Einladung durch Admin, Admin-Seite mit erzwungenem Passwortwechsel
 - Mehrere Depots pro User, öffentlich, privat oder geteilt (lesen/schreiben)
 - Transaktionen (Kauf, Verkauf, Ein- und Auszahlung, Dividende), Holdings mit WACB und P&L, Bulk-Erfassung, CSV-Import und -Export
@@ -19,11 +20,13 @@ Ausgangsstand: erste getaggte Version des bestehenden Depot Managers.
 - Performance-Graph, Dividendenkalender, Watchlist mit Tags, Dashboard mit Allokation
 
 ### Geändert
+
 - GSD-Tooling und `.planning/` entfernt. Konventionen und Style-Guide liegen jetzt in `docs/`, dazu kommt eine `CLAUDE.md`
 - `postinstall` generiert den Prisma-Client
 - `dev.db` und Editor-Swap-Dateien sind nicht mehr versioniert
 
 ### Bekannte Probleme
+
 - Die Rechnung mit Fremdwährungen ist fehlerhaft (`fxRate` ist immer 1, siehe #1–#6)
 
 [Unreleased]: https://github.com/mr2cef/prsnl_wlth/compare/v0.1.0...HEAD

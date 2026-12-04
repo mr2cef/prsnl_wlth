@@ -1,11 +1,12 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { getCachedQuoteSWR } from "@/lib/stock/service";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { type WatchlistRow } from "@/components/watchlist-table";
+
 import { WatchlistClient } from "@/components/watchlist-client";
+import { type WatchlistRow } from "@/components/watchlist-table";
+import { auth } from "@/lib/auth";
 import { computeHoldings } from "@/lib/holdings";
+import { prisma } from "@/lib/prisma";
+import { getCachedQuoteSWR } from "@/lib/stock/service";
 
 export default async function WatchlistPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -38,8 +39,8 @@ export default async function WatchlistPage() {
         ticker: { in: tickers },
         date: { gte: thirtyDaysAgo },
       },
-      select: { ticker: true, close: true },  // omit date — not needed client-side
-      orderBy: { date: "asc" },               // chronological for left-to-right sparkline
+      select: { ticker: true, close: true }, // omit date — not needed client-side
+      orderBy: { date: "asc" }, // chronological for left-to-right sparkline
     }),
   ]);
 
@@ -68,7 +69,7 @@ export default async function WatchlistPage() {
       currency: q?.currency ?? e.stock?.currency ?? null,
       peRatio: f?.peRatio?.toFixed(2) ?? null,
       dividendYield: f?.dividendYield?.toFixed(6) ?? null,
-      sparklineData: sparklineMap.get(e.ticker) ?? [],  // empty array = no history
+      sparklineData: sparklineMap.get(e.ticker) ?? [], // empty array = no history
     };
   });
 
@@ -91,7 +92,7 @@ export default async function WatchlistPage() {
   });
 
   return (
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6">
+    <div className="space-y-4 p-4 md:space-y-6 md:p-6">
       <WatchlistClient initialRows={rows} initialAllTags={allTags} ownedTickers={ownedTickers} />
     </div>
   );

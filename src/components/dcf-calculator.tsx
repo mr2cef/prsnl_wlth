@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useRef, useCallback, useMemo } from "react";
+
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
 import {
   computeDcf,
   computeMarginOfSafety,
@@ -14,6 +14,8 @@ import {
   type DcfInputs,
   type DcfResult,
 } from "@/lib/dcf";
+import { formatCurrency, formatNumber } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 interface DcfCalculatorProps {
   ticker: string;
@@ -44,7 +46,7 @@ type InputState = {
 
 function buildInitialInputs(
   apiDefaults: DcfCalculatorProps["apiDefaults"],
-  savedOverride: DcfCalculatorProps["savedOverride"]
+  savedOverride: DcfCalculatorProps["savedOverride"],
 ): InputState {
   return {
     baseFcf: savedOverride?.baseFcf ?? apiDefaults.fcf,
@@ -58,8 +60,6 @@ function buildInitialInputs(
   };
 }
 
-import { formatCurrency, formatNumber } from "@/lib/format";
-
 /** Format currency with null-safety — falls back to plain number if no currency */
 const fmtCcy = (value: number, currency: string | null, decimals = 2): string =>
   currency ? formatCurrency(value, currency, decimals) : formatNumber(value, decimals);
@@ -70,7 +70,7 @@ const SENSITIVITY_STEP_SIZE = 0.01; // 1% per step
 
 function generateAxis(center: number, steps: number, stepSize: number): number[] {
   return Array.from({ length: steps * 2 + 1 }, (_, i) =>
-    Math.max(0, parseFloat((center + (i - steps) * stepSize).toFixed(4)))
+    Math.max(0, parseFloat((center + (i - steps) * stepSize).toFixed(4))),
   );
 }
 
@@ -82,7 +82,7 @@ export function DcfCalculator({
   currency,
 }: DcfCalculatorProps) {
   const [inputs, setInputs] = useState<InputState>(() =>
-    buildInitialInputs(apiDefaults, savedOverride)
+    buildInitialInputs(apiDefaults, savedOverride),
   );
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [hasUserEdited, setHasUserEdited] = useState(savedOverride !== null);
@@ -116,7 +116,7 @@ export function DcfCalculator({
         })
         .catch(() => setSaveStatus("error"));
     },
-    [ticker]
+    [ticker],
   );
 
   const handleInputChange = useCallback(
@@ -132,7 +132,7 @@ export function DcfCalculator({
         return next;
       });
     },
-    [save]
+    [save],
   );
 
   const handleReset = useCallback(() => {
@@ -214,8 +214,16 @@ export function DcfCalculator({
       return { matrix: null, discountRates: [] as number[], growthRates: [] as number[] };
     }
 
-    const discountRates = generateAxis(inputs.discountRate, SENSITIVITY_STEPS, SENSITIVITY_STEP_SIZE);
-    const growthRates = generateAxis(inputs.terminalGrowthRate, SENSITIVITY_STEPS, SENSITIVITY_STEP_SIZE);
+    const discountRates = generateAxis(
+      inputs.discountRate,
+      SENSITIVITY_STEPS,
+      SENSITIVITY_STEP_SIZE,
+    );
+    const growthRates = generateAxis(
+      inputs.terminalGrowthRate,
+      SENSITIVITY_STEPS,
+      SENSITIVITY_STEP_SIZE,
+    );
 
     const matrix = growthRates.map((g) =>
       discountRates.map((d) => {
@@ -244,7 +252,7 @@ export function DcfCalculator({
           marginPct: margin?.marginPct ?? null,
           isUndervalued: currentPrice != null && result.intrinsicValuePerShare > currentPrice,
         };
-      })
+      }),
     );
 
     return { matrix, discountRates, growthRates };
@@ -265,7 +273,7 @@ export function DcfCalculator({
   const sensitivityGrowthRates = sensitivityData.growthRates;
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6">
+    <div className="flex flex-col gap-6 lg:flex-row">
       {/* Inputs Panel */}
       <Card className="flex-1">
         <CardHeader>
@@ -277,7 +285,7 @@ export function DcfCalculator({
                 saveStatus === "saving" && "text-muted-foreground",
                 saveStatus === "saved" && "text-green-600",
                 saveStatus === "error" && "text-red-500",
-                saveStatus === "idle" && "opacity-0"
+                saveStatus === "idle" && "opacity-0",
               )}
             >
               {saveStatus === "saving" && "Saving..."}
@@ -298,9 +306,7 @@ export function DcfCalculator({
                 handleInputChange("baseFcf", e.target.value === "" ? null : Number(e.target.value))
               }
               placeholder="Enter FCF..."
-              className={cn(
-                fcfUnavailable && "border-yellow-500 ring-1 ring-yellow-500/50"
-              )}
+              className={cn(fcfUnavailable && "border-yellow-500 ring-1 ring-yellow-500/50")}
             />
           </div>
 
@@ -314,12 +320,14 @@ export function DcfCalculator({
               onChange={(e) =>
                 handleInputChange(
                   "sharesOutstanding",
-                  e.target.value === "" ? null : Number(e.target.value)
+                  e.target.value === "" ? null : Number(e.target.value),
                 )
               }
               placeholder="Enter shares outstanding..."
               className={cn(
-                sharesUnavailable && inputs.sharesOutstanding == null && "border-yellow-500 ring-1 ring-yellow-500/50"
+                sharesUnavailable &&
+                  inputs.sharesOutstanding == null &&
+                  "border-yellow-500 ring-1 ring-yellow-500/50",
               )}
             />
           </div>
@@ -332,9 +340,7 @@ export function DcfCalculator({
               type="number"
               step="0.1"
               value={Number((inputs.growthRate1 * 100).toFixed(4))}
-              onChange={(e) =>
-                handleInputChange("growthRate1", Number(e.target.value) / 100)
-              }
+              onChange={(e) => handleInputChange("growthRate1", Number(e.target.value) / 100)}
             />
           </div>
 
@@ -346,9 +352,7 @@ export function DcfCalculator({
               type="number"
               step="0.1"
               value={Number((inputs.growthRate2 * 100).toFixed(4))}
-              onChange={(e) =>
-                handleInputChange("growthRate2", Number(e.target.value) / 100)
-              }
+              onChange={(e) => handleInputChange("growthRate2", Number(e.target.value) / 100)}
             />
           </div>
 
@@ -374,9 +378,7 @@ export function DcfCalculator({
               type="number"
               step="0.1"
               value={Number((inputs.discountRate * 100).toFixed(4))}
-              onChange={(e) =>
-                handleInputChange("discountRate", Number(e.target.value) / 100)
-              }
+              onChange={(e) => handleInputChange("discountRate", Number(e.target.value) / 100)}
             />
           </div>
 
@@ -389,9 +391,7 @@ export function DcfCalculator({
               min={1}
               max={20}
               value={inputs.stage1Years}
-              onChange={(e) =>
-                handleInputChange("stage1Years", Number(e.target.value))
-              }
+              onChange={(e) => handleInputChange("stage1Years", Number(e.target.value))}
             />
           </div>
 
@@ -404,19 +404,12 @@ export function DcfCalculator({
               min={1}
               max={20}
               value={inputs.stage2Years}
-              onChange={(e) =>
-                handleInputChange("stage2Years", Number(e.target.value))
-              }
+              onChange={(e) => handleInputChange("stage2Years", Number(e.target.value))}
             />
           </div>
 
           {/* Reset button */}
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={handleReset}
-            className="w-full mt-2"
-          >
+          <Button variant="destructive" size="sm" onClick={handleReset} className="mt-2 w-full">
             Reset to API data
           </Button>
         </CardContent>
@@ -430,33 +423,33 @@ export function DcfCalculator({
         <CardContent className="space-y-4">
           {/* FCF unavailable banner */}
           {fcfUnavailable && (
-            <div className="rounded-md bg-yellow-50 dark:bg-yellow-950/30 border border-yellow-200 dark:border-yellow-800 p-3 text-sm text-yellow-800 dark:text-yellow-200">
+            <div className="rounded-md border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-800 dark:border-yellow-800 dark:bg-yellow-950/30 dark:text-yellow-200">
               Data unavailable — enter FCF manually
             </div>
           )}
 
           {/* Shares unavailable banner */}
           {sharesUnavailable && inputs.sharesOutstanding == null && (
-            <div className="rounded-md bg-yellow-50 dark:bg-yellow-950/30 border border-yellow-200 dark:border-yellow-800 p-3 text-sm text-yellow-800 dark:text-yellow-200">
+            <div className="rounded-md border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-800 dark:border-yellow-800 dark:bg-yellow-950/30 dark:text-yellow-200">
               Shares outstanding unavailable — enter manually
             </div>
           )}
 
           {/* Error messages */}
           {userError === "invalid_rates" && (
-            <div className="rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-200">
+            <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
               Discount rate must exceed terminal growth rate
             </div>
           )}
           {userError === "invalid_shares" && (
-            <div className="rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-200">
+            <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
               Invalid shares outstanding
             </div>
           )}
 
           {/* Negative FCF note */}
           {inputs.baseFcf != null && inputs.baseFcf < 0 && (
-            <div className="rounded-md bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 p-3 text-sm text-orange-800 dark:text-orange-200">
+            <div className="rounded-md border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800 dark:border-orange-800 dark:bg-orange-950/30 dark:text-orange-200">
               FCF is negative — results may not be meaningful for this company.
             </div>
           )}
@@ -464,7 +457,7 @@ export function DcfCalculator({
           {/* Dual column results */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <h3 className="text-sm font-semibold text-muted-foreground mb-3">API Defaults</h3>
+              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">API Defaults</h3>
               {apiResult ? (
                 <ResultColumn
                   result={apiResult}
@@ -477,7 +470,7 @@ export function DcfCalculator({
               )}
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-muted-foreground mb-3">Your Inputs</h3>
+              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">Your Inputs</h3>
               {!hasUserEdited && savedOverride === null ? (
                 <p className="text-sm text-muted-foreground/50">No overrides yet</p>
               ) : userDcfResult ? (
@@ -497,23 +490,26 @@ export function DcfCalculator({
 
           {/* Sensitivity Table */}
           {inputs.baseFcf == null || inputs.sharesOutstanding == null ? (
-            <p className="text-xs text-muted-foreground mt-4">
+            <p className="mt-4 text-xs text-muted-foreground">
               Sensitivity table requires FCF data.
             </p>
           ) : sensitivityMatrix != null ? (
             <div className="mt-6">
-              <h3 className="text-sm font-semibold text-muted-foreground mb-3">
+              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">
                 Sensitivity: Intrinsic Value per Share
               </h3>
               <div className="overflow-x-auto">
-                <table className="w-full text-xs border-collapse">
+                <table className="w-full border-collapse text-xs">
                   <thead>
                     <tr>
-                      <th className="border p-1.5 text-left text-muted-foreground font-normal bg-muted/30">
+                      <th className="border bg-muted/30 p-1.5 text-left font-normal text-muted-foreground">
                         g \ r
                       </th>
                       {sensitivityDiscountRates.map((d, i) => (
-                        <th key={i} className="border p-1.5 text-center text-muted-foreground font-normal bg-muted/30 tabular-nums">
+                        <th
+                          key={i}
+                          className="border bg-muted/30 p-1.5 text-center font-normal text-muted-foreground tabular-nums"
+                        >
                           {(d * 100).toFixed(0)}%
                         </th>
                       ))}
@@ -522,7 +518,7 @@ export function DcfCalculator({
                   <tbody>
                     {sensitivityGrowthRates.map((g, gi) => (
                       <tr key={gi}>
-                        <td className="border p-1.5 text-center text-muted-foreground bg-muted/30 tabular-nums">
+                        <td className="border bg-muted/30 p-1.5 text-center text-muted-foreground tabular-nums">
                           {(g * 100).toFixed(0)}%
                         </td>
                         {sensitivityMatrix[gi].map((cell, di) => {
@@ -534,13 +530,13 @@ export function DcfCalculator({
                             cell.intrinsicValue == null
                               ? ""
                               : cell.isUndervalued
-                              ? "bg-green-950/40 border-green-800/40"
-                              : "bg-red-950/40 border-red-800/40";
+                                ? "bg-green-950/40 border-green-800/40"
+                                : "bg-red-950/40 border-red-800/40";
                           return (
                             <td
                               key={di}
                               className={`border p-1.5 text-center tabular-nums ${cellBg} ${
-                                isCurrentScenario ? "ring-1 ring-inset ring-foreground/30" : ""
+                                isCurrentScenario ? "ring-1 ring-foreground/30 ring-inset" : ""
                               }`}
                             >
                               {cell.intrinsicValue != null ? (
@@ -548,7 +544,7 @@ export function DcfCalculator({
                                   <div className="font-medium">
                                     {fmtCcy(cell.intrinsicValue, currency)}
                                   </div>
-                                  <div className="text-muted-foreground text-[10px] mt-0.5">
+                                  <div className="mt-0.5 text-[10px] text-muted-foreground">
                                     {cell.marginPct != null
                                       ? `${cell.marginPct >= 0 ? "+" : ""}${cell.marginPct.toFixed(0)}%`
                                       : "—"}
@@ -565,7 +561,7 @@ export function DcfCalculator({
                   </tbody>
                 </table>
               </div>
-              <p className="text-xs text-muted-foreground mt-1.5">
+              <p className="mt-1.5 text-xs text-muted-foreground">
                 r = discount rate · g = terminal growth rate · Green = undervalued vs current price
               </p>
             </div>
@@ -607,21 +603,34 @@ function ResultColumn({
         <>
           <div>
             <p className="text-muted-foreground">Margin of Safety (%)</p>
-            <p className={cn("font-medium tabular-nums", isUpside ? "text-green-600" : "text-red-500")}>
+            <p
+              className={cn(
+                "font-medium tabular-nums",
+                isUpside ? "text-green-600" : "text-red-500",
+              )}
+            >
               {margin.marginPct.toFixed(1)}%
             </p>
           </div>
           <div>
             <p className="text-muted-foreground">Margin of Safety ($)</p>
-            <p className={cn("font-medium tabular-nums", isUpside ? "text-green-600" : "text-red-500")}>
+            <p
+              className={cn(
+                "font-medium tabular-nums",
+                isUpside ? "text-green-600" : "text-red-500",
+              )}
+            >
               {fmtCcy(margin.marginDollar, currency)}
             </p>
           </div>
           <div>
-            <p className="text-muted-foreground">
-              {isUpside ? "Upside" : "Downside"}
-            </p>
-            <p className={cn("font-semibold tabular-nums", isUpside ? "text-green-600" : "text-red-500")}>
+            <p className="text-muted-foreground">{isUpside ? "Upside" : "Downside"}</p>
+            <p
+              className={cn(
+                "font-semibold tabular-nums",
+                isUpside ? "text-green-600" : "text-red-500",
+              )}
+            >
               {Math.abs(margin.marginPct).toFixed(1)}% {isUpside ? "Upside" : "Downside"}
             </p>
           </div>

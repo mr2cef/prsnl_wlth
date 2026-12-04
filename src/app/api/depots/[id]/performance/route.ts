@@ -1,7 +1,8 @@
+import { type NextRequest } from "next/server";
+
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { computePerformanceTimeline } from "@/lib/performance";
-import { NextRequest } from "next/server";
+import { prisma } from "@/lib/prisma";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -43,18 +44,10 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   });
 
   try {
-    const timeline = await computePerformanceTimeline(
-      transactions,
-      depot.currency,
-      from,
-      to,
-    );
+    const timeline = await computePerformanceTimeline(transactions, depot.currency, from, to);
 
     return Response.json(timeline);
   } catch {
-    return Response.json(
-      { error: "Failed to compute performance data" },
-      { status: 500 },
-    );
+    return Response.json({ error: "Failed to compute performance data" }, { status: 500 });
   }
 }

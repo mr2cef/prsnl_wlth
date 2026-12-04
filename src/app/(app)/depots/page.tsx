@@ -1,11 +1,12 @@
+import { Plus } from "lucide-react";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { DepotCard } from "@/components/depot-card";
+import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { DepotCard } from "@/components/depot-card";
-import { Plus } from "lucide-react";
 
 export default async function DepotsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -41,17 +42,17 @@ export default async function DepotsPage() {
   const sharedDepots = depots.filter((d) => d.ownerId !== session.user.id && !d.isPublic);
 
   return (
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6">
+    <div className="space-y-4 p-4 md:space-y-6 md:p-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Depots</h1>
-          <p className="text-muted-foreground text-sm mt-1">
+          <p className="mt-1 text-sm text-muted-foreground">
             Your portfolios, public depots, and depots shared with you
           </p>
         </div>
         <Button asChild>
           <Link href="/depots/new">
-            <Plus className="h-4 w-4 mr-2" />
+            <Plus className="mr-2 h-4 w-4" />
             New Depot
           </Link>
         </Button>
@@ -59,10 +60,10 @@ export default async function DepotsPage() {
 
       {myDepots.length > 0 && (
         <section>
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+          <h2 className="mb-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
             My Depots
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {myDepots.map((depot) => (
               <DepotCard
                 key={depot.id}
@@ -82,10 +83,10 @@ export default async function DepotsPage() {
 
       {sharedDepots.length > 0 && (
         <section>
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+          <h2 className="mb-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
             Shared with me
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {sharedDepots.map((depot) => (
               <DepotCard
                 key={depot.id}
@@ -106,10 +107,10 @@ export default async function DepotsPage() {
 
       {publicDepots.length > 0 && (
         <section>
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+          <h2 className="mb-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
             Public Depots
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {publicDepots.map((depot) => (
               <DepotCard
                 key={depot.id}
@@ -128,7 +129,7 @@ export default async function DepotsPage() {
       )}
 
       {myDepots.length === 0 && publicDepots.length === 0 && sharedDepots.length === 0 && (
-        <div className="text-center py-16">
+        <div className="py-16 text-center">
           <p className="text-muted-foreground">No depots yet.</p>
           <Button asChild className="mt-4">
             <Link href="/depots/new">Create your first depot</Link>

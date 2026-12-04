@@ -1,6 +1,9 @@
 "use client";
 
+import { Copy, Check } from "lucide-react";
 import { useState, useRef } from "react";
+
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -9,11 +12,9 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminCreateUser } from "@/lib/actions/admin";
-import { Copy, Check } from "lucide-react";
 
 interface AdminCreateUserDialogProps {
   open: boolean;
@@ -22,10 +23,7 @@ interface AdminCreateUserDialogProps {
 
 type DialogState = "form" | "result";
 
-export function AdminCreateUserDialog({
-  open,
-  onOpenChange,
-}: AdminCreateUserDialogProps) {
+export function AdminCreateUserDialog({ open, onOpenChange }: AdminCreateUserDialogProps) {
   const [state, setState] = useState<DialogState>("form");
   const [tempPassword, setTempPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -74,24 +72,13 @@ export function AdminCreateUserDialog({
             <DialogHeader>
               <DialogTitle>Create User</DialogTitle>
               <DialogDescription>
-                A temporary password will be auto-generated and shown once after
-                creation.
+                A temporary password will be auto-generated and shown once after creation.
               </DialogDescription>
             </DialogHeader>
-            <form
-              ref={formRef}
-              action={handleSubmit}
-              className="flex flex-col gap-4"
-            >
+            <form ref={formRef} action={handleSubmit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="name">Name</Label>
-                <Input
-                  id="name"
-                  name="name"
-                  placeholder="Jane Smith"
-                  required
-                  autoComplete="off"
-                />
+                <Input id="name" name="name" placeholder="Jane Smith" required autoComplete="off" />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="email">Email</Label>
@@ -129,8 +116,8 @@ export function AdminCreateUserDialog({
             <DialogHeader>
               <DialogTitle>User Created</DialogTitle>
               <DialogDescription>
-                Share this temporary password securely — it will not be shown
-                again. The user will be required to change it on first login.
+                Share this temporary password securely — it will not be shown again. The user will
+                be required to change it on first login.
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-4">

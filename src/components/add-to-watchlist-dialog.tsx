@@ -1,6 +1,11 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useState } from "react";
+
+import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -8,10 +13,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Plus } from "lucide-react";
-import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
 import type { WatchlistRow } from "@/components/watchlist-table";
 
 interface AddToWatchlistDialogProps {
@@ -36,7 +37,12 @@ export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
     });
     setLoading(false);
     if (res.ok) {
-      const data = await res.json() as { id: string; ticker: string; name: string | null; currency: string | null };
+      const data = (await res.json()) as {
+        id: string;
+        ticker: string;
+        name: string | null;
+        currency: string | null;
+      };
       setOpen(false);
       setSearchValue("");
       setSelectedStock(null);
@@ -49,7 +55,7 @@ export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
         currency: data.currency,
         peRatio: null,
         dividendYield: null,
-        sparklineData: [],  // newly-added ticker has no history yet
+        sparklineData: [], // newly-added ticker has no history yet
       });
     } else if (res.status === 409) {
       setError(`${selectedStock.symbol} is already in your watchlist.`);
@@ -71,7 +77,7 @@ export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button>
-          <Plus className="h-4 w-4 mr-2" />
+          <Plus className="mr-2 h-4 w-4" />
           Add Stock
         </Button>
       </DialogTrigger>
@@ -98,16 +104,10 @@ export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
               </Badge>
             </div>
           )}
-          <Button
-            className="w-full"
-            onClick={handleAdd}
-            disabled={!selectedStock || loading}
-          >
+          <Button className="w-full" onClick={handleAdd} disabled={!selectedStock || loading}>
             {loading ? "Adding..." : "Add to Watchlist"}
           </Button>
-          {error && (
-            <p className="text-destructive text-sm">{error}</p>
-          )}
+          {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
       </DialogContent>
     </Dialog>

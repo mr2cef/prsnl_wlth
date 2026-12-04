@@ -1,7 +1,7 @@
 // Minimal type declarations for the finnhub npm package (no @types/finnhub available)
 // Only the methods and shapes used in finnhub-provider.ts are typed here.
 
-declare module 'finnhub' {
+declare module "finnhub" {
   interface FinnhubQuote {
     /** Current price */
     c: number;
@@ -30,7 +30,7 @@ declare module 'finnhub' {
     companyBasicFinancials(
       symbol: string,
       metric: string,
-      callback: FinnhubCallback<FinnhubBasicFinancials>
+      callback: FinnhubCallback<FinnhubBasicFinancials>,
     ): void;
   }
 

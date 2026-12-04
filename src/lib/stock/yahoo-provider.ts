@@ -1,5 +1,6 @@
-import YahooFinance from 'yahoo-finance2';
-import type { StockFundamentals, StockProvider, StockQuote } from './provider';
+import YahooFinance from "yahoo-finance2";
+
+import type { StockFundamentals, StockProvider, StockQuote } from "./provider";
 
 // Instantiate once — the v3 API is instance-based
 const yf = new YahooFinance();
@@ -20,24 +21,18 @@ async function getQuote(ticker: string): Promise<StockQuote | null> {
   }
 }
 
-async function getFundamentals(
-  ticker: string
-): Promise<StockFundamentals | null> {
+async function getFundamentals(ticker: string): Promise<StockFundamentals | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let result: any = null;
 
   try {
     result = await yf.quoteSummary(ticker, {
-      modules: ['financialData', 'defaultKeyStatistics', 'summaryDetail', 'assetProfile'],
+      modules: ["financialData", "defaultKeyStatistics", "summaryDetail", "assetProfile"],
     });
   } catch (err) {
     // FailedYahooValidationError has partial data in .result — still usable
     // We check by name because there's no direct package export for instanceof
-    if (
-      err instanceof Error &&
-      err.name === 'FailedYahooValidationError' &&
-      'result' in err
-    ) {
+    if (err instanceof Error && err.name === "FailedYahooValidationError" && "result" in err) {
       result = (err as Error & { result: unknown }).result;
     } else {
       // Network error, delisted ticker, or other unrecoverable error
@@ -63,9 +58,7 @@ async function getFundamentals(
     revenue: toBigInt(result?.financialData?.totalRevenue),
     freeCashFlow: toBigInt(result?.financialData?.freeCashflow),
     marketCap: toBigInt(result?.summaryDetail?.marketCap),
-    sharesOutstanding: toBigInt(
-      result?.defaultKeyStatistics?.sharesOutstanding
-    ),
+    sharesOutstanding: toBigInt(result?.defaultKeyStatistics?.sharesOutstanding),
     totalDebt: toBigInt(result?.financialData?.totalDebt),
     totalCash: toBigInt(result?.financialData?.totalCash),
     description: result?.assetProfile?.longBusinessSummary ?? null,

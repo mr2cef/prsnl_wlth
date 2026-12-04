@@ -8,15 +8,16 @@ Next.js 16 (App Router, RSC) · React 19 · TypeScript · Prisma 7 + SQLite (`be
 
 ## Befehle
 
-Paketmanager ist **npm** (`pnpm-lock.yaml` ist ein Überbleibsel).
+Paketmanager ist **npm**.
 
 ```bash
 npm install                     # postinstall generiert den Prisma-Client
 npx prisma migrate deploy       # bzw. `migrate dev` bei Schemaänderungen
 npx tsx scripts/seed-admin.ts   # Admin admin@depot.local / admin1234
 npm run dev                     # http://localhost:3000
-npm test                        # vitest run
-npm run lint
+npm run check                   # typecheck + lint + format:check + test – vor jedem PR
+npm run format                  # Prettier
+npm run lint:fix
 ```
 
 ## Struktur
@@ -39,15 +40,14 @@ npm run lint
 - Bulk-/CSV-Import läuft atomar via `prisma.$transaction`. Duplikaterkennung vor dem Schreiben über Datum+Typ+Ticker+Preis+Menge.
 - Admin setzt Passwörter nie direkt, sondern erzeugt ein temporäres Passwort plus `mustChangePassword` (Better Auth `additionalFields`).
 
-## Konventionen (Details: `docs/CONVENTIONS.md`, `docs/STYLE-GUIDE.md`)
+## Konventionen
 
-- **Alle Finanzzahlen mit `tabular-nums`** (nicht `font-[tabular-nums]`).
-- Formatieren nur über `src/lib/format.ts` bzw. `formatKpi()`. Fehlende Daten werden als „N/A“ angezeigt, nie als 0 oder leer.
-- Prisma-`Decimal` kann die RSC-Grenze nicht passieren: Auf dem Server `.toNumber()` aufrufen, im Client kommen Strings an, also `Number(...)` verwenden.
-- Bei Prisma-Upserts mit optionalen Werten bedingt spreaden (`...(x != null && { x })`), weil Prisma `undefined`-Keys als vorhanden behandelt.
-- Async-Bestätigungen in AlertDialogs über einen normalen `Button` statt `AlertDialogAction`, weil Radix sonst vor dem Ende des Handlers schließt.
-- Gewinn `text-green-500`/`text-emerald-500`, Verlust `text-red-500`. Nur Dark Mode, Layout mobile-first ab 375px.
-- Diese Regeln werden mit dem Refactoring in v0.2.0 überarbeitet.
+**Vor jeder Code-Änderung lesen:** `docs/CONVENTIONS.md` (Code: Schichten, API, Geld/Decimal, React, Benennung, Git) und `docs/STYLE-GUIDE.md` (UI). Das Wichtigste in Kürze:
+
+- Seiten und Routen bleiben dünn, die Logik liegt in `src/lib/` als reine, getestete Funktionen.
+- Geld wird mit `Decimal` gerechnet und nur einmal an der Grenze serialisiert. Kein `parseFloat` in Geldrechnungen.
+- Was mindestens zweimal vorkommt, wird eine gemeinsame Funktion oder Komponente.
+- `npm run check` muss grün sein. Commits folgen Conventional Commits.
 
 ## Rahmenbedingungen
 
@@ -60,5 +60,5 @@ npm run lint
 Kein GSD. Gearbeitet wird in Versionen über GitHub. Die ausführliche Fassung liegt im Claude-Memory unter `conventions.md`.
 
 - **Backlog = GitHub Issues.** Jede Version ist ein Milestone (z. B. `v0.2.0`), Labels sind `bug`, `enhancement`, `tech-debt`, `fx` und `deployment`. Offene Arbeit: `gh issue list --milestone v0.2.0`.
-- **Pro Issue ein Branch** (`fix/<nr>-…`, `refactor/<nr>-…`, `feat/<nr>-…`), PR nach `main` mit `Closes #<nr>`.
-- **Release:** Version in `package.json` anheben, `CHANGELOG.md` ergänzen, Tag `vX.Y.Z` setzen, `gh release create`.
+- **Branches:** `main` enthält nur released Versionen. Pro Milestone gibt es einen Sammel-Branch `feat/v<version>`, pro Issue einen Branch davon (`refactor/<nr>-…`). Issue-PRs gehen in den Sammel-Branch, der Sammel-Branch geht erst nach `main`, wenn der Milestone fertig ist.
+- **Release:** Jeder Merge nach `main` ist ein Release: Version in `package.json`, `CHANGELOG.md`, Tag `vX.Y.Z`, `gh release create`. Details: `docs/CONVENTIONS.md` → Git.

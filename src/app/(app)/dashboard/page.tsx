@@ -1,21 +1,22 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Plus } from "lucide-react";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { redirect } from "next/navigation";
+
 import { DepotCard } from "@/components/depot-card";
-import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
-import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
 import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
 import type { AllocationEntry } from "@/components/portfolio-allocation-chart";
-import { computePerformanceTimeline } from "@/lib/performance";
-import { computeHoldings, computeCashBalance } from "@/lib/holdings";
-import { getCachedQuoteSWR } from "@/lib/stock/service";
-import { getCachedFxRate } from "@/lib/stock/fx-service";
+import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
+import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { auth } from "@/lib/auth";
 import { convertAmount } from "@/lib/fx";
-import { Plus } from "lucide-react";
+import { computeHoldings, computeCashBalance } from "@/lib/holdings";
+import { computePerformanceTimeline } from "@/lib/performance";
+import { prisma } from "@/lib/prisma";
+import { getCachedFxRate } from "@/lib/stock/fx-service";
+import { getCachedQuoteSWR } from "@/lib/stock/service";
 
 export default async function DashboardPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -62,7 +63,7 @@ export default async function DashboardPage() {
         lastPoint,
         chartPoints,
       };
-    })
+    }),
   );
 
   // Compute FX-converted totals per depot (for KPI cards and donut chart)
@@ -79,15 +80,17 @@ export default async function DashboardPage() {
       const tickers = Array.from(holdingsMap.keys());
 
       // Fetch current quotes
-      const quotes = await Promise.all(tickers.map(t => getCachedQuoteSWR(t)));
+      const quotes = await Promise.all(tickers.map((t) => getCachedQuoteSWR(t)));
       const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
 
       // Collect unique foreign currencies
-      const stockCurrencies = [...new Set(
-        tickers
-          .map(t => quoteMap.get(t)?.currency)
-          .filter((c): c is string => c != null && c !== 'N/A' && c !== depot.currency)
-      )];
+      const stockCurrencies = [
+        ...new Set(
+          tickers
+            .map((t) => quoteMap.get(t)?.currency)
+            .filter((c): c is string => c != null && c !== "N/A" && c !== depot.currency),
+        ),
+      ];
 
       // Batch fetch FX rates
       const fxRates = new Map<string, number | null>();
@@ -96,7 +99,7 @@ export default async function DashboardPage() {
         stockCurrencies.map(async (c) => {
           const rate = await getCachedFxRate(c, depot.currency);
           fxRates.set(c, rate);
-        })
+        }),
       );
 
       // Compute FX-converted total market value and invested capital
@@ -105,7 +108,7 @@ export default async function DashboardPage() {
 
       for (const [ticker, holding] of holdingsMap) {
         const quote = quoteMap.get(ticker);
-        const stockCurrency = quote?.currency ?? 'N/A';
+        const stockCurrency = quote?.currency ?? "N/A";
         const price = quote?.price ?? null;
 
         // Market value: convert stock value to depot currency
@@ -128,7 +131,7 @@ export default async function DashboardPage() {
         totalMarketValue,
         totalInvested,
       };
-    })
+    }),
   );
 
   // Aggregate FX-converted totals by currency group
@@ -146,7 +149,7 @@ export default async function DashboardPage() {
       const pnl = totalMarketValue - totalInvested;
       const pnlPct = totalInvested > 0 ? (pnl / totalInvested) * 100 : 0;
       return { currency, totalMarketValue, totalInvested, pnl, pnlPct };
-    }
+    },
   );
 
   // Build allocation entries per currency group (using FX-converted values)
@@ -162,7 +165,7 @@ export default async function DashboardPage() {
   // Build per-depot lookup for DepotCard props (FX-converted market value + sparklines from timeline)
   const depotSummaryMap = new Map(
     depotTimelines.map((dt) => {
-      const fxTotal = depotFxTotals.find(f => f.depotId === dt.depotId);
+      const fxTotal = depotFxTotals.find((f) => f.depotId === dt.depotId);
       return [
         dt.depotId,
         {
@@ -171,44 +174,42 @@ export default async function DashboardPage() {
             fxTotal && fxTotal.totalInvested > 0
               ? ((fxTotal.totalMarketValue - fxTotal.totalInvested) / fxTotal.totalInvested) * 100
               : dt.lastPoint && dt.lastPoint.investedCapital > 0
-                ? ((dt.lastPoint.totalDepotValue - dt.lastPoint.investedCapital) / dt.lastPoint.investedCapital) * 100
+                ? ((dt.lastPoint.totalDepotValue - dt.lastPoint.investedCapital) /
+                    dt.lastPoint.investedCapital) *
+                  100
                 : null,
           sparklineData: dt.chartPoints,
         },
       ];
-    })
+    }),
   );
 
   return (
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6">
+    <div className="space-y-4 p-4 md:space-y-6 md:p-6">
       <div>
         <h1 className="text-2xl font-bold text-foreground">
           Welcome back{session.user.name ? `, ${session.user.name}` : ""}
         </h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          Here is an overview of your depots
-        </p>
+        <p className="mt-1 text-sm text-muted-foreground">Here is an overview of your depots</p>
       </div>
 
       {/* Portfolio Summary — only shown when user has depots */}
       {currencyGroups.length > 0 && (
         <section>
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+          <h2 className="mb-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
             Portfolio Summary
           </h2>
           <div className="space-y-6">
             {currencyGroups.map((group) => (
               <div key={group.currency}>
                 {currencyGroups.length > 1 && (
-                  <p className="text-xs text-muted-foreground mb-2">{group.currency} Portfolio</p>
+                  <p className="mb-2 text-xs text-muted-foreground">{group.currency} Portfolio</p>
                 )}
                 <PortfolioKpiCards group={group} />
                 {/* Allocation donut chart — one per currency group */}
                 {allocationsByCurrency.get(group.currency) && (
                   <div className="mt-4">
-                    <PortfolioAllocationChart
-                      data={allocationsByCurrency.get(group.currency)!}
-                    />
+                    <PortfolioAllocationChart data={allocationsByCurrency.get(group.currency)!} />
                   </div>
                 )}
               </div>
@@ -218,20 +219,20 @@ export default async function DashboardPage() {
       )}
 
       <section>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-medium tracking-wide text-muted-foreground uppercase">
             My Depots
           </h2>
           <Button asChild size="sm" variant="outline">
             <Link href="/depots/new">
-              <Plus className="h-3 w-3 mr-1" />
+              <Plus className="mr-1 h-3 w-3" />
               New
             </Link>
           </Button>
         </div>
 
         {myDepots.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {myDepots.map((depot) => {
               const summary = depotSummaryMap.get(depot.id);
               return (
@@ -255,7 +256,7 @@ export default async function DashboardPage() {
         ) : (
           <Card>
             <CardContent className="py-8 text-center">
-              <p className="text-muted-foreground mb-4">No depots yet. Create your first one.</p>
+              <p className="mb-4 text-muted-foreground">No depots yet. Create your first one.</p>
               <Button asChild>
                 <Link href="/depots/new">Create Depot</Link>
               </Button>

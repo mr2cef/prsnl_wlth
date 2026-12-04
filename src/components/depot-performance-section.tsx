@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { TrendingUp } from "lucide-react";
 import { subMonths, subYears, format } from "date-fns";
-import { DepotPerformanceChart } from "@/components/depot-performance-chart";
+import { TrendingUp } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+
 import { DepotKpiCards } from "@/components/depot-kpi-cards";
+import { DepotPerformanceChart } from "@/components/depot-performance-chart";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { ChartPoint } from "@/lib/performance";
 
 interface DepotPerformanceSectionProps {
@@ -109,8 +110,6 @@ export function DepotPerformanceSection({
     [allData],
   );
 
-
-
   // Empty state: no transactions
   if (!hasTransactions) {
     return (
@@ -118,11 +117,11 @@ export function DepotPerformanceSection({
         <h2 className="text-lg font-semibold text-foreground">Performance</h2>
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <TrendingUp className="h-10 w-10 text-muted-foreground mb-3" />
-            <p className="text-muted-foreground font-medium">
+            <TrendingUp className="mb-3 h-10 w-10 text-muted-foreground" />
+            <p className="font-medium text-muted-foreground">
               History starts accumulating from today
             </p>
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="mt-1 text-sm text-muted-foreground">
               Add transactions to see your performance over time
             </p>
           </CardContent>
@@ -140,7 +139,7 @@ export function DepotPerformanceSection({
           {Array.from({ length: 5 }).map((_, i) => (
             <Card key={i} className="py-3">
               <CardContent className="px-4 py-0">
-                <Skeleton className="h-3 w-16 mb-1" />
+                <Skeleton className="mb-1 h-3 w-16" />
                 <Skeleton className="h-5 w-24" />
               </CardContent>
             </Card>
@@ -162,11 +161,11 @@ export function DepotPerformanceSection({
         <h2 className="text-lg font-semibold text-foreground">Performance</h2>
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <TrendingUp className="h-10 w-10 text-muted-foreground mb-3" />
-            <p className="text-muted-foreground font-medium">
+            <TrendingUp className="mb-3 h-10 w-10 text-muted-foreground" />
+            <p className="font-medium text-muted-foreground">
               Price history unavailable for your holdings
             </p>
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="mt-1 text-sm text-muted-foreground">
               Historical price data could not be loaded
             </p>
           </CardContent>
@@ -201,7 +200,7 @@ export function DepotPerformanceSection({
               Custom
             </Button>
             {showCustom && (
-              <div className="absolute right-0 top-full mt-1 z-10 flex items-center gap-1.5 rounded-md border bg-background px-2 py-1.5 shadow-md">
+              <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-1.5 rounded-md border bg-background px-2 py-1.5 shadow-md">
                 <input
                   type="date"
                   value={customFrom}
@@ -209,10 +208,10 @@ export function DepotPerformanceSection({
                     setCustomFrom(e.target.value);
                     applyCustomRange(e.target.value, customTo);
                   }}
-                  className="h-7 px-1.5 text-xs border rounded bg-background text-foreground"
+                  className="h-7 rounded border bg-background px-1.5 text-xs text-foreground"
                   aria-label="From date"
                 />
-                <span className="text-muted-foreground text-xs">–</span>
+                <span className="text-xs text-muted-foreground">–</span>
                 <input
                   type="date"
                   value={customTo}
@@ -220,7 +219,7 @@ export function DepotPerformanceSection({
                     setCustomTo(e.target.value);
                     applyCustomRange(customFrom, e.target.value);
                   }}
-                  className="h-7 px-1.5 text-xs border rounded bg-background text-foreground"
+                  className="h-7 rounded border bg-background px-1.5 text-xs text-foreground"
                   aria-label="To date"
                 />
               </div>
@@ -229,10 +228,7 @@ export function DepotPerformanceSection({
         </div>
       </div>
 
-      <DepotKpiCards
-        data={visibleData}
-        currency={depotCurrency}
-      />
+      <DepotKpiCards data={visibleData} currency={depotCurrency} />
 
       <Card>
         <CardContent className="pt-4 pb-2">

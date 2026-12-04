@@ -2,11 +2,12 @@
 // Run once to create the first admin user
 // Usage: npx tsx scripts/seed-admin.ts
 
-import { PrismaClient } from "../src/generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { scryptAsync } from "@noble/hashes/scrypt.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import * as dotenv from "dotenv";
+
+import { PrismaClient } from "../src/generated/prisma/client";
 
 dotenv.config();
 
@@ -33,7 +34,10 @@ async function main() {
     const saltBytes = crypto.getRandomValues(new Uint8Array(16));
     const salt = bytesToHex(saltBytes);
     const key = await scryptAsync("admin1234".normalize("NFKC"), salt, {
-      N: 16384, r: 16, p: 1, dkLen: 64,
+      N: 16384,
+      r: 16,
+      p: 1,
+      dkLen: 64,
       maxmem: 128 * 16384 * 16 * 2,
     });
     const hashedPassword = `${salt}:${bytesToHex(key)}`;
@@ -51,7 +55,10 @@ async function main() {
   const saltBytes = crypto.getRandomValues(new Uint8Array(16));
   const salt = bytesToHex(saltBytes);
   const key = await scryptAsync("admin1234".normalize("NFKC"), salt, {
-    N: 16384, r: 16, p: 1, dkLen: 64,
+    N: 16384,
+    r: 16,
+    p: 1,
+    dkLen: 64,
     maxmem: 128 * 16384 * 16 * 2,
   });
   const hashedPassword = `${salt}:${bytesToHex(key)}`;

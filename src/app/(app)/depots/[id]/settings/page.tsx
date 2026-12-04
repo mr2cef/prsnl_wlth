@@ -1,21 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+
+import { DepotShareManager } from "@/components/depot-share-manager";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { DepotShareManager } from "@/components/depot-share-manager";
+import { Textarea } from "@/components/ui/textarea";
 
 interface DepotSettings {
   id: string;
@@ -103,9 +98,7 @@ export default function DepotSettingsPage() {
   }
 
   if (isLoading) {
-    return (
-      <div className="p-4 md:p-6 text-muted-foreground">Loading settings...</div>
-    );
+    return <div className="p-4 text-muted-foreground md:p-6">Loading settings...</div>;
   }
 
   if (!settings) {
@@ -120,10 +113,10 @@ export default function DepotSettingsPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6 w-full max-w-lg">
+    <div className="w-full max-w-lg space-y-4 p-4 md:space-y-6 md:p-6">
       <div>
         <h1 className="text-2xl font-bold text-foreground">Depot Settings</h1>
-        <p className="text-muted-foreground text-sm mt-1">{settings.name}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{settings.name}</p>
       </div>
 
       <Card>
@@ -133,12 +126,12 @@ export default function DepotSettingsPage() {
         <CardContent>
           <form onSubmit={handleSave} className="space-y-4">
             {error && (
-              <div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3">
+              <div className="rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3">
                 <p className="text-sm text-destructive">{error}</p>
               </div>
             )}
             {success && (
-              <div className="rounded-md bg-green-500/10 border border-green-500/20 px-4 py-3">
+              <div className="rounded-md border border-green-500/20 bg-green-500/10 px-4 py-3">
                 <p className="text-sm text-green-500">{success}</p>
               </div>
             )}
@@ -148,11 +141,23 @@ export default function DepotSettingsPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="description">Description</Label>
-              <Textarea id="description" name="description" defaultValue={settings.description ?? ""} rows={3} maxLength={500} />
+              <Textarea
+                id="description"
+                name="description"
+                defaultValue={settings.description ?? ""}
+                rows={3}
+                maxLength={500}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="currency">Base Currency</Label>
-              <Input id="currency" name="currency" defaultValue={settings.currency} maxLength={3} className="w-24" />
+              <Input
+                id="currency"
+                name="currency"
+                defaultValue={settings.currency}
+                maxLength={3}
+                className="w-24"
+              />
             </div>
             <div className="flex items-center justify-between">
               <div>
@@ -165,7 +170,7 @@ export default function DepotSettingsPage() {
                 id="isPublic"
                 checked={settings.isPublic}
                 onCheckedChange={(checked) =>
-                  setSettings((prev) => prev ? { ...prev, isPublic: checked } : prev)
+                  setSettings((prev) => (prev ? { ...prev, isPublic: checked } : prev))
                 }
               />
             </div>
@@ -180,8 +185,8 @@ export default function DepotSettingsPage() {
         <CardHeader>
           <CardTitle className="text-base">Sharing</CardTitle>
           <CardDescription>
-            Grant specific users access to this private depot.
-            Depot settings and sharing can only be managed by the owner.
+            Grant specific users access to this private depot. Depot settings and sharing can only
+            be managed by the owner.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -199,19 +204,15 @@ export default function DepotSettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button
-            variant="destructive"
-            onClick={handleDelete}
-            disabled={isDeleting}
-          >
+          <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
             {isDeleting
               ? "Deleting..."
               : confirmDelete
-              ? "Click again to confirm delete"
-              : "Delete Depot"}
+                ? "Click again to confirm delete"
+                : "Delete Depot"}
           </Button>
           {confirmDelete && !isDeleting && (
-            <p className="text-xs text-muted-foreground mt-2">
+            <p className="mt-2 text-xs text-muted-foreground">
               Click the button again to permanently delete. This cannot be undone.
             </p>
           )}

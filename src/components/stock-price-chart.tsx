@@ -1,5 +1,6 @@
 "use client";
 
+import { format, parseISO, subMonths, subYears } from "date-fns";
 import { useState, useEffect } from "react";
 import {
   ComposedChart,
@@ -9,12 +10,12 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
-  TooltipProps,
+  type TooltipProps,
 } from "recharts";
-import { format, parseISO, subMonths, subYears } from "date-fns";
-import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
-import { Skeleton } from "@/components/ui/skeleton";
+
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 
 interface StockPriceChartProps {
   ticker: string;
@@ -59,7 +60,7 @@ interface ChartDataPoint {
 
 function computeRangeChange(
   data: ChartDataPoint[],
-  currency: string | null
+  currency: string | null,
 ): { label: string; isPositive: boolean } | null {
   if (data.length < 2) return null;
 
@@ -72,9 +73,7 @@ function computeRangeChange(
   const pctDiff = (absDiff / first) * 100;
   const isPositive = absDiff >= 0;
   const sign = isPositive ? "+" : "";
-  const formattedAbs = currency
-    ? formatCurrency(absDiff, currency)
-    : formatNumber(absDiff);
+  const formattedAbs = currency ? formatCurrency(absDiff, currency) : formatNumber(absDiff);
   const formattedPct = formatPercent(pctDiff);
 
   return {
@@ -104,17 +103,15 @@ function StockTooltip({ active, payload, label, currency }: StockTooltipProps) {
   }
 
   return (
-    <div className="bg-popover border border-border rounded-md p-3 shadow-md">
-      <p className="text-xs text-muted-foreground mb-1">{formattedDate}</p>
+    <div className="rounded-md border border-border bg-popover p-3 shadow-md">
+      <p className="mb-1 text-xs text-muted-foreground">{formattedDate}</p>
       {price != null && (
         <p className="text-sm font-medium">
           {currency ? formatCurrency(price, currency) : formatNumber(price)}
         </p>
       )}
       {volume != null && (
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Vol: {formatNumber(volume, 0)}
-        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">Vol: {formatNumber(volume, 0)}</p>
       )}
     </div>
   );
@@ -131,7 +128,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
       const to = new Date().toISOString().slice(0, 10);
       const from = subYears(new Date(), 1).toISOString().slice(0, 10);
       fetch(`/api/stocks/${ticker}/price-history?from=${from}&to=${to}`)
-        .then((r) => r.ok ? r.json() : null)
+        .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
           if (json?.data?.length) setChartData(json.data);
         })
@@ -156,9 +153,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
     const from = fromDate ? fromDate.toISOString().slice(0, 10) : "1900-01-01";
 
     try {
-      const res = await fetch(
-        `/api/stocks/${ticker}/price-history?from=${from}&to=${to}`
-      );
+      const res = await fetch(`/api/stocks/${ticker}/price-history?from=${from}&to=${to}`);
       if (res.ok) {
         const json = await res.json();
         setChartData(json.data ?? []);
@@ -176,12 +171,14 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
   return (
     <div className="space-y-3">
       {/* Chart header row */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         {/* Range change summary */}
         {rangeChange && (
           <span
             className={
-              rangeChange.isPositive ? "text-emerald-500 font-medium text-sm" : "text-red-500 font-medium text-sm"
+              rangeChange.isPositive
+                ? "text-sm font-medium text-emerald-500"
+                : "text-sm font-medium text-red-500"
             }
           >
             {rangeChange.label}
@@ -189,7 +186,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
         )}
 
         {/* Range selectors */}
-        <div className="flex gap-1 flex-wrap">
+        <div className="flex flex-wrap gap-1">
           {RANGES.map((range) => (
             <Button
               key={range}
@@ -210,22 +207,11 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
         <Skeleton className="h-[400px] w-full" />
       ) : (
         <ResponsiveContainer width="100%" height={400}>
-          <ComposedChart
-            data={chartData}
-            margin={{ top: 4, right: 8, left: 8, bottom: 4 }}
-          >
+          <ComposedChart data={chartData} margin={{ top: 4, right: 8, left: 8, bottom: 4 }}>
             <defs>
               <linearGradient id="priceGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="5%"
-                  stopColor="var(--chart-1)"
-                  stopOpacity={0.3}
-                />
-                <stop
-                  offset="95%"
-                  stopColor="var(--chart-1)"
-                  stopOpacity={0}
-                />
+                <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.3} />
+                <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <XAxis
@@ -251,10 +237,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
               axisLine={false}
               tickLine={false}
             />
-            <YAxis
-              yAxisId="volume"
-              hide={true}
-            />
+            <YAxis yAxisId="volume" hide={true} />
             <Tooltip
               content={<StockTooltip currency={currency} />}
               cursor={{ stroke: "hsl(var(--border))", strokeWidth: 1 }}

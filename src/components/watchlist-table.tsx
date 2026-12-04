@@ -1,7 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { X, Tag, Plus } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+
+import { PriceSparkline } from "@/components/price-sparkline";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -10,19 +22,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { X, Tag, Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { formatKpi } from "@/lib/format-kpi";
 import { TAG_COLORS, getTagColor } from "@/lib/tag-colors";
-import { Skeleton } from "@/components/ui/skeleton";
-import { PriceSparkline } from "@/components/price-sparkline";
 
 export interface WatchlistRow {
   id: string;
@@ -31,8 +32,8 @@ export interface WatchlistRow {
   tags: Array<{ id: string; name: string; color: string | null }>;
   currentPrice: string | null;
   currency: string | null;
-  peRatio: string | null;        // toFixed(2) or null
-  dividendYield: string | null;  // toFixed(6) or null — display layer x100 for %
+  peRatio: string | null; // toFixed(2) or null
+  dividendYield: string | null; // toFixed(6) or null — display layer x100 for %
   kpisLoading?: boolean; // true while POST cache warm is in progress for this row
   sparklineData: Array<{ close: number }>; // empty array = no history; renders — in PriceSparkline
 }
@@ -42,14 +43,19 @@ interface WatchlistTableProps {
   allTags: Array<{ id: string; name: string; color: string | null }>;
   ownedTickers: string[];
   onRemove: (id: string) => void;
-  onTagsUpdated: (entryId: string, newTags: Array<{ id: string; name: string; color: string | null }>) => void;
+  onTagsUpdated: (
+    entryId: string,
+    newTags: Array<{ id: string; name: string; color: string | null }>,
+  ) => void;
   onTagCreated: (tag: { id: string; name: string; color: string | null }) => void;
 }
 
 function TagBadge({ tag }: { tag: { name: string; color: string | null } }) {
   const c = getTagColor(tag.color);
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${c.bg} ${c.text}`}>
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${c.bg} ${c.text}`}
+    >
       <span className={`inline-block h-1.5 w-1.5 rounded-full ${c.dot}`} />
       {tag.name}
     </span>
@@ -60,7 +66,10 @@ interface TagEditorProps {
   entryId: string;
   entryTags: Array<{ id: string; name: string; color: string | null }>;
   allTags: Array<{ id: string; name: string; color: string | null }>;
-  onTagsUpdated: (entryId: string, newTags: Array<{ id: string; name: string; color: string | null }>) => void;
+  onTagsUpdated: (
+    entryId: string,
+    newTags: Array<{ id: string; name: string; color: string | null }>,
+  ) => void;
   onTagCreated: (tag: { id: string; name: string; color: string | null }) => void;
 }
 
@@ -98,7 +107,7 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
     });
     setCreating(false);
     if (res.ok) {
-      const tag = await res.json() as { id: string; name: string; color: string | null };
+      const tag = (await res.json()) as { id: string; name: string; color: string | null };
       onTagCreated(tag);
       setSelectedIds((prev) => new Set([...prev, tag.id]));
       setNewTagName("");
@@ -127,7 +136,7 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
   return (
     <DropdownMenu open={open} onOpenChange={handleOpenChange}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-6 w-6 p-0 ml-1 flex-shrink-0">
+        <Button variant="ghost" size="sm" className="ml-1 h-6 w-6 flex-shrink-0 p-0">
           <Tag className="h-3 w-3" />
           <span className="sr-only">Edit tags</span>
         </Button>
@@ -137,10 +146,10 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
         className="w-60 p-2"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        <p className="text-xs font-medium text-muted-foreground mb-2 px-1">Assign tags</p>
-        <div className="space-y-1 max-h-36 overflow-y-auto mb-2">
+        <p className="mb-2 px-1 text-xs font-medium text-muted-foreground">Assign tags</p>
+        <div className="mb-2 max-h-36 space-y-1 overflow-y-auto">
           {allTags.length === 0 && (
-            <p className="text-xs text-muted-foreground px-1">No tags yet. Create one below.</p>
+            <p className="px-1 text-xs text-muted-foreground">No tags yet. Create one below.</p>
           )}
           {allTags.map((tag) => {
             const c = getTagColor(tag.color);
@@ -149,23 +158,27 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
                 key={tag.id}
                 type="button"
                 onClick={() => toggleTag(tag.id)}
-                className="flex items-center gap-2 w-full text-left px-1 py-1 rounded hover:bg-accent text-sm"
+                className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-accent"
               >
                 <span
-                  className={`inline-block w-3 h-3 rounded-sm border flex-shrink-0 ${
-                    selectedIds.has(tag.id) ? `${c.dot} border-transparent` : "border-muted-foreground"
+                  className={`inline-block h-3 w-3 flex-shrink-0 rounded-sm border ${
+                    selectedIds.has(tag.id)
+                      ? `${c.dot} border-transparent`
+                      : "border-muted-foreground"
                   }`}
                 />
-                <span className={`flex-1 ${selectedIds.has(tag.id) ? "font-medium" : ""}`}>{tag.name}</span>
+                <span className={`flex-1 ${selectedIds.has(tag.id) ? "font-medium" : ""}`}>
+                  {tag.name}
+                </span>
                 <span className={`inline-block h-2 w-2 rounded-full ${c.dot} opacity-60`} />
               </button>
             );
           })}
         </div>
 
-        <div className="border-t pt-2 mb-2">
-          <p className="text-xs font-medium text-muted-foreground mb-1.5 px-1">New tag</p>
-          <div className="flex gap-1 mb-2 px-1">
+        <div className="mb-2 border-t pt-2">
+          <p className="mb-1.5 px-1 text-xs font-medium text-muted-foreground">New tag</p>
+          <div className="mb-2 flex gap-1 px-1">
             {TAG_COLORS.map((c) => (
               <button
                 key={c.key}
@@ -184,14 +197,17 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
               value={newTagName}
               onChange={(e) => setNewTagName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") { e.preventDefault(); handleCreateTag(); }
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleCreateTag();
+                }
               }}
               className="h-7 text-xs"
             />
             <Button
               size="sm"
               variant="outline"
-              className="h-7 px-2 flex-shrink-0"
+              className="h-7 flex-shrink-0 px-2"
               onClick={handleCreateTag}
               disabled={!newTagName.trim() || creating}
             >
@@ -200,7 +216,7 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
           </div>
         </div>
 
-        <Button size="sm" className="w-full h-7" onClick={handleSave} disabled={saving}>
+        <Button size="sm" className="h-7 w-full" onClick={handleSave} disabled={saving}>
           {saving ? "Saving..." : "Save"}
         </Button>
       </DropdownMenuContent>
@@ -208,7 +224,14 @@ function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }:
   );
 }
 
-export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUpdated, onTagCreated }: WatchlistTableProps) {
+export function WatchlistTable({
+  rows,
+  allTags,
+  ownedTickers,
+  onRemove,
+  onTagsUpdated,
+  onTagCreated,
+}: WatchlistTableProps) {
   const [selectedTagIds, setSelectedTagIds] = useState<Set<string>>(new Set());
 
   function toggleFilter(id: string) {
@@ -232,8 +255,10 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
 
   if (rows.length === 0) {
     return (
-      <div className="text-center py-12">
-        <p className="text-muted-foreground">Your watchlist is empty. Add a stock to get started.</p>
+      <div className="py-12 text-center">
+        <p className="text-muted-foreground">
+          Your watchlist is empty. Add a stock to get started.
+        </p>
       </div>
     );
   }
@@ -242,7 +267,7 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
     <div className="space-y-4">
       {allTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground font-medium">Filter:</span>
+          <span className="text-sm font-medium text-muted-foreground">Filter:</span>
           {allTags.map((tag) => {
             const c = getTagColor(tag.color);
             const active = selectedTagIds.has(tag.id);
@@ -251,10 +276,10 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
                 key={tag.id}
                 type="button"
                 onClick={() => toggleFilter(tag.id)}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium border transition-all ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all ${
                   active
                     ? `${c.bg} ${c.text} border-transparent shadow-sm`
-                    : "bg-background text-muted-foreground border-border hover:border-foreground/30"
+                    : "border-border bg-background text-muted-foreground hover:border-foreground/30"
                 }`}
               >
                 <span className={`inline-block h-1.5 w-1.5 rounded-full ${c.dot}`} />
@@ -266,7 +291,7 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
             <button
               type="button"
               onClick={() => setSelectedTagIds(new Set())}
-              className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
+              className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
             >
               Clear
             </button>
@@ -282,7 +307,7 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
               <TableHead>Name</TableHead>
               <TableHead>Tags</TableHead>
               <TableHead className="text-right">Price</TableHead>
-              <TableHead className="hidden sm:table-cell w-24">Trend</TableHead>
+              <TableHead className="hidden w-24 sm:table-cell">Trend</TableHead>
               <TableHead className="text-right">P/E</TableHead>
               <TableHead className="text-right">Div Yield</TableHead>
               <TableHead className="w-10" />
@@ -291,7 +316,7 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
           <TableBody>
             {visibleRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
+                <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                   No entries match the selected filters.
                 </TableCell>
               </TableRow>
@@ -303,11 +328,16 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
                   <TableRow key={row.id}>
                     <TableCell>
                       <div className="flex items-center gap-1.5">
-                        <Link href={`/stocks/${row.ticker}`} className="font-bold hover:underline hover:text-primary">
+                        <Link
+                          href={`/stocks/${row.ticker}`}
+                          className="font-bold hover:text-primary hover:underline"
+                        >
                           {row.ticker}
                         </Link>
                         {ownedTickers.includes(row.ticker) && (
-                          <Badge variant="secondary" className="text-xs">In Depot</Badge>
+                          <Badge variant="secondary" className="text-xs">
+                            In Depot
+                          </Badge>
                         )}
                       </div>
                     </TableCell>
@@ -330,24 +360,32 @@ export function WatchlistTable({ rows, allTags, ownedTickers, onRemove, onTagsUp
                       </div>
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground tabular-nums">
-                      {row.kpisLoading && row.currentPrice === null
-                        ? <Skeleton className="h-4 w-12 ml-auto" />
-                        : row.currentPrice ? `${row.currentPrice} ${row.currency ?? ""}`.trim() : "—"}
+                      {row.kpisLoading && row.currentPrice === null ? (
+                        <Skeleton className="ml-auto h-4 w-12" />
+                      ) : row.currentPrice ? (
+                        `${row.currentPrice} ${row.currency ?? ""}`.trim()
+                      ) : (
+                        "—"
+                      )}
                     </TableCell>
-                    <TableCell className="hidden sm:table-cell w-24 p-1">
+                    <TableCell className="hidden w-24 p-1 sm:table-cell">
                       <PriceSparkline data={row.sparklineData} />
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground tabular-nums">
-                      {row.kpisLoading && row.peRatio === null
-                        ? <Skeleton className="h-4 w-10 ml-auto" />
-                        : formatKpi(row.peRatio)}
+                      {row.kpisLoading && row.peRatio === null ? (
+                        <Skeleton className="ml-auto h-4 w-10" />
+                      ) : (
+                        formatKpi(row.peRatio)
+                      )}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground tabular-nums">
-                      {row.kpisLoading && row.dividendYield === null
-                        ? <Skeleton className="h-4 w-10 ml-auto" />
-                        : row.dividendYield !== null
-                          ? `${formatKpi(String(parseFloat(row.dividendYield) * 100))}%`
-                          : "N/A"}
+                      {row.kpisLoading && row.dividendYield === null ? (
+                        <Skeleton className="ml-auto h-4 w-10" />
+                      ) : row.dividendYield !== null ? (
+                        `${formatKpi(String(parseFloat(row.dividendYield) * 100))}%`
+                      ) : (
+                        "N/A"
+                      )}
                     </TableCell>
                     <TableCell>
                       <Button

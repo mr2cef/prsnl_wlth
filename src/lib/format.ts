@@ -23,11 +23,11 @@ function getCurrencySymbol(code: string): string {
   if (cached) return cached;
 
   try {
-    const parts = new Intl.NumberFormat('en-US', {
-      style: 'currency',
+    const parts = new Intl.NumberFormat("en-US", {
+      style: "currency",
       currency: code,
     }).formatToParts(0);
-    const symbol = parts.find((p) => p.type === 'currency')?.value ?? code;
+    const symbol = parts.find((p) => p.type === "currency")?.value ?? code;
     currencySymbolCache.set(code, symbol);
     return symbol;
   } catch {
@@ -47,19 +47,19 @@ function getCurrencySymbol(code: string): string {
  * @returns Formatted string, or 'N/A' for non-finite values
  */
 export function formatNumber(value: number, decimals = 2): string {
-  if (value == null || !isFinite(value)) return 'N/A';
+  if (value == null || !isFinite(value)) return "N/A";
 
   const abs = Math.abs(value);
 
   if (abs >= MILLION) {
-    return (value / MILLION).toFixed(1) + 'M';
+    return (value / MILLION).toFixed(1) + "M";
   }
 
   if (abs >= COMPACT_THRESHOLD) {
-    return (value / 1_000).toFixed(1) + 'k';
+    return (value / 1_000).toFixed(1) + "k";
   }
 
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(value);
@@ -75,13 +75,9 @@ export function formatNumber(value: number, decimals = 2): string {
  * @param decimals - Decimal places for non-compact display (default: 2)
  * @returns Formatted string with currency suffix, or 'N/A'
  */
-export function formatCurrency(
-  value: number,
-  currency: string,
-  decimals = 2,
-): string {
+export function formatCurrency(value: number, currency: string, decimals = 2): string {
   const num = formatNumber(value, decimals);
-  if (num === 'N/A') return 'N/A';
+  if (num === "N/A") return "N/A";
   return num + getCurrencySymbol(currency);
 }
 
@@ -95,7 +91,7 @@ export function formatCurrency(
  * @returns Formatted string with sign and %, or 'N/A'
  */
 export function formatPercent(value: number, decimals = 2): string {
-  if (!isFinite(value)) return 'N/A';
-  const sign = value >= 0 ? '+' : '';
+  if (!isFinite(value)) return "N/A";
+  const sign = value >= 0 ? "+" : "";
   return `${sign}${value.toFixed(decimals)}%`;
 }

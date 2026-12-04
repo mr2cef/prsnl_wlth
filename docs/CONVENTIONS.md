@@ -1,165 +1,123 @@
-# Conventions: Depot Manager
+# Coding Standards
 
-Established patterns and conventions across the codebase. Follow these when adding or modifying code.
+Verbindliche Regeln für den Code. Alles Visuelle (Tokens, Layout, Komponenten-Styling) steht in [`STYLE-GUIDE.md`](./STYLE-GUIDE.md).
 
-## Numbers & Financial Figures
+Regeln mit einem Issue-Verweis beschreiben den **Zielzustand** von v0.2.0. Neuer Code folgt ihnen sofort, bestehender Code wird im genannten Issue umgestellt.
 
-### tabular-nums (MANDATORY)
+## Werkzeuge
 
-All financial figures **must** use the `tabular-nums` Tailwind class for digit alignment. This applies to:
+| Befehl              | Zweck                                                                     |
+| ------------------- | ------------------------------------------------------------------------- |
+| `npm run check`     | Typecheck, Lint, Format-Check und Tests. **Muss vor jedem PR grün sein.** |
+| `npm run format`    | Prettier auf alles anwenden                                               |
+| `npm run lint:fix`  | Automatisch behebbare ESLint-Fehler korrigieren                           |
+| `npm run typecheck` | `tsc --noEmit`                                                            |
 
-- Currency amounts (prices, market values, P&L, cost basis)
-- Percentages (returns, yields, margins)
-- Ratios (P/E, P/B, D/E, EV/EBITDA)
-- Quantities (shares, counts in financial context)
+- **Prettier** entscheidet über die Formatierung (doppelte Anführungszeichen, Semikolons, Zeilenbreite 100, sortierte Tailwind-Klassen). Formatierung wird nicht von Hand diskutiert.
+- **ESLint** prüft unter anderem Import-Reihenfolge, `import type`, `eqeqeq`, `no-console` und `no-explicit-any`. Ausnahmen per `eslint-disable` nur mit Begründung im selben Kommentar.
+- Reine Formatierungs-Commits kommen in `.git-blame-ignore-revs`.
 
-```tsx
-// Correct
-<TableCell className="text-right tabular-nums">$1,234.56</TableCell>
-<p className="text-2xl font-bold tabular-nums">{formatCurrency(value)}</p>
+## Schichten: Wo gehört welcher Code hin?
 
-// WRONG — does nothing (arbitrary font-family syntax, not font-variant-numeric)
-<p className="font-[tabular-nums]">...</p>
+```
+src/
+  app/              Routen: Seiten und API-Handler. Dünn, nur orchestrieren.
+  components/       React-Komponenten. Darstellung und UI-Zustand.
+  components/ui/    shadcn/ui. Nicht von Hand umbauen, nur über die shadcn-CLI.
+  lib/              Logik: Berechnungen, Datenzugriff, Hilfsfunktionen.
+  lib/stock/        Externe Kursdaten (Yahoo/Finnhub), Caches.
+  jobs/             Hintergrundjobs (croner).
+  generated/        Prisma-Client. Generiert, nie bearbeiten.
 ```
 
-**Where applied:**
-- Table cells with numeric data
-- KPI card values
-- Inline financial figures
-- Sensitivity table cells
+1. **Seiten und Routen enthalten keine Geschäftslogik.** Sie holen Session und Daten über `lib/`-Funktionen, rufen eine Berechnung auf und rendern bzw. antworten. Was über das Zusammenstecken hinausgeht, gehört nach `lib/`.
+2. **Berechnungen sind reine Funktionen ohne I/O** (keine Prisma- oder Netzwerkaufrufe) und haben Unit-Tests. Beispiele: `holdings.ts`, `dcf.ts`, `fx.ts`.
+3. **Datenzugriff** (Prisma) liegt in `lib/`-Funktionen und nicht verstreut in Komponenten.
+4. Was mindestens zweimal gebraucht wird, wird eine gemeinsame Funktion oder Komponente. Kopieren mit Anpassen ist kein Muster.
 
-### Number Formatting
+## API-Routen ([#17](https://github.com/mr2cef/prsnl_wlth/issues/17))
 
-- Use `formatCurrency()`, `formatNumber()`, `formatCompact()` from `src/lib/format.ts`
-- Use `formatKpi()` from `src/lib/format-kpi.ts` for nullable KPI values (returns "N/A" for null/undefined)
-- Never show `0` or blank for missing data — use "N/A"
-- Prisma `Decimal` values serialized as strings across RSC boundary — wrap with `Number()` before calling `.toFixed()`
+- Jede Route nutzt den gemeinsamen Handler-Wrapper. Session, Zod-Validierung, Fehlerbehandlung und Serialisierung baut keine Route selbst.
+- Request-Daten werden **immer** mit Zod validiert. Typen werden aus dem Schema abgeleitet (`z.infer<typeof Schema>`), nicht doppelt gepflegt.
+- Fehlerantwort ist immer `{ error: string, details?: unknown }` mit passendem HTTP-Status. Fehler werden als Fehlerklassen geworfen (`NotFound`, `Forbidden`, `BadRequest`) statt Responses von Hand zu bauen.
+- Server-Seiten holen den eingeloggten User über `requireUser()` (leitet sonst auf `/login` um).
 
-### Gain/Loss Colors
+## Zugriffsrechte ([#8](https://github.com/mr2cef/prsnl_wlth/issues/8))
 
-| State | Class |
-|-------|-------|
-| Positive / gain | `text-green-500` or `text-emerald-500` |
-| Negative / loss | `text-red-500` |
-| Neutral / unknown | `text-muted-foreground` |
+- Ob ein User ein Depot lesen oder schreiben darf, prüft **ausschließlich** der zentrale Helper (`getDepotForUser(id, userId, "read" | "write")`). Keine eigenen `OR: [{ ownerId }, { isPublic }, { shares }]`-Abfragen.
 
-## Typography
+## Client-Datenzugriff ([#18](https://github.com/mr2cef/prsnl_wlth/issues/18))
 
-### Font Stack
+- Komponenten rufen keine rohen `fetch("/api/...")` auf, sondern typisierte Funktionen aus der Client-API-Schicht.
+- Polling und Refresh laufen über den gemeinsamen Hook, keine eigenen `setTimeout`/`setInterval`-Konstrukte.
 
-- Sans: `--font-geist-sans` (variable)
-- Mono: `--font-geist-mono` (variable)
+## Geld und Zahlen
 
-### Text Sizes
+- **Gerechnet wird mit `Prisma.Decimal`**, von der Datenbank bis zum Ergebnis. Kein `parseFloat`/`Number()` mitten in einer Geldrechnung.
+- **Serialisiert wird einmal, an der Grenze**: Decimal kann weder die RSC-Grenze noch JSON überqueren. Die Umwandlung in String oder Zahl passiert an genau einer Stelle (Serialisierungs-Helper bzw. DTO-Mapper), nicht verteilt über die Seite.
+- Angezeigt wird nur über `lib/format.ts` und `formatKpi()`. Fehlende Werte erscheinen als „N/A“, nie als 0 oder leer.
+- Wechselkurse: Der aktuelle Wert wird zum aktuellen Kurs umgerechnet, der Einstand zum historischen Kurs (`Transaction.fxRate`). Fehlt ein Kurs, wird der Betrag **nicht** still in Fremdwährung mitaddiert.
 
-| Context | Size | Weight | Extra |
-|---------|------|--------|-------|
-| KPI card values | `text-2xl` | `font-bold` | `tabular-nums` |
-| Section headings | `text-lg` | `font-semibold` | — |
-| Table headers | `text-sm` | `font-medium` | — |
-| Table data | `text-sm` | normal | `tabular-nums` on numbers |
-| Labels / captions | `text-xs` | `font-medium` | `text-muted-foreground` |
-| Body text | `text-sm` | normal | — |
+## TypeScript
 
-## Components
+- Kein `any`. Für Unbekanntes `unknown` verwenden und danach eingrenzen.
+- Keine Non-Null-Assertions (`!`), wenn sich der Fall sauber prüfen lässt.
+- `import type` bzw. `import { type X }` für reine Typen (wird automatisch korrigiert).
+- Typen ableiten statt wiederholen: `z.infer`, Prisma-Typen, `ReturnType<…>`.
 
-### Card Structure
+## React / Next.js
 
-```tsx
-<Card>                          {/* rounded-xl border shadow-sm py-6 */}
-  <CardHeader>                  {/* px-6 gap-2 */}
-    <CardTitle>Title</CardTitle> {/* font-semibold leading-none */}
-  </CardHeader>
-  <CardContent>                 {/* px-6 */}
-    {/* content */}
-  </CardContent>
-</Card>
+- **Server Components sind der Standard.** `"use client"` nur, wenn State, Effekte oder Browser-APIs nötig sind, und dann so weit unten im Baum wie möglich.
+- Hooks nie bedingt aufrufen. Kein synchrones `setState` in `useEffect`. Abgeleitete Werte werden berechnet und nicht in State gespiegelt.
+- React Hook Form: `useWatch` statt `form.watch()`.
+- Async-Bestätigung in einem AlertDialog über einen normalen `Button`, nicht über `AlertDialogAction` (Radix schließt den Dialog sonst, bevor der Handler fertig ist).
+- Komponenten über ~250 Zeilen sind ein Signal zum Aufteilen: Logik nach `lib/`, Teile in eigene Komponenten.
+
+## Prisma
+
+- Optionale Felder bei Upsert/Update bedingt spreaden (`...(x != null && { x })`), weil Prisma `undefined`-Keys als vorhanden behandelt.
+- Mehrere zusammengehörige Writes in `prisma.$transaction`.
+- Schemaänderungen nur über `npx prisma migrate dev --name <beschreibung>`.
+
+## Benennung
+
+| Was                   | Konvention                                 | Beispiel                         |
+| --------------------- | ------------------------------------------ | -------------------------------- |
+| Dateien               | kebab-case                                 | `holdings-table.tsx`             |
+| Komponenten           | PascalCase                                 | `HoldingsTable`                  |
+| Hooks                 | `use…`                                     | `usePolling`                     |
+| Funktionen, Variablen | camelCase, Verb für Aktionen               | `computeHoldings`, `fxRate`      |
+| Konstanten            | UPPER_SNAKE_CASE nur für echte Konstanten  | `CACHE_TTL_MS`                   |
+| Tests                 | `__tests__/<datei>.test.ts` neben dem Code | `lib/__tests__/holdings.test.ts` |
+
+- Code, Bezeichner und Kommentare auf **Englisch**, UI-Texte ebenfalls auf Englisch. Doku (`docs/`, `CLAUDE.md`) auf Deutsch.
+- Fachbegriff „Depot“ statt „Portfolio“, überall.
+
+## Kommentare
+
+- Kommentare erklären das **Warum**, nicht das Was. Was der Code tut, soll er selbst zeigen.
+- Keine Verweise auf alte Planungsartefakte („Phase 3“, „Decision [03-03]“, Requirement-IDs). Wenn der Grund wichtig ist, steht er direkt im Kommentar.
+- `TODO` nur mit Issue-Nummer: `// TODO(#6): …`.
+
+## Tests
+
+- Vitest. Jede reine Berechnung in `lib/` hat Tests, vor allem alles rund um Geld.
+- Tests prüfen Verhalten (Eingabe → Ausgabe), nicht Implementierungsdetails.
+- Ein Bugfix bringt einen Test mit, der den Bug reproduziert.
+
+## Git
+
+```
+main ← feat/v0.2.0 (Sammel-Branch pro Milestone) ← refactor/17-api-wrapper (pro Issue)
 ```
 
-### Icon Sizing
-
-| Context | Size |
-|---------|------|
-| Small (badges, inline) | `h-3 w-3` |
-| Standard (buttons, nav) | `h-4 w-4` |
-| Large (dialogs, empty states) | `h-8 w-8` |
-
-### Rounding
-
-| Element | Class |
-|---------|-------|
-| Cards | `rounded-xl` (Card default) |
-| Containers, inputs, buttons | `rounded-md` |
-| Badges, pills, avatars | `rounded-full` |
-| Smaller elements | `rounded-sm` |
-
-## Layout
-
-### Responsive Breakpoints
-
-- Mobile-first: base styles for 375px+
-- `sm:` — tablet adjustments (e.g., show hidden columns: `hidden sm:table-cell`)
-- `md:` — desktop layout (e.g., page padding: `p-4 md:p-6`)
-- `lg:` — wide desktop (e.g., multi-column grids)
-
-### Common Grid Patterns
-
-```tsx
-// KPI cards — 2-col mobile, flex desktop
-<div className="grid grid-cols-2 gap-3 md:flex md:gap-3">
-
-// Holdings metrics — responsive 2→4 cols
-<div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-
-// Fundamentals — responsive 2→3→5 cols
-<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-```
-
-### Spacing Scale
-
-Most common values:
-- Gaps: `gap-2`, `gap-3`, `gap-4`
-- Padding: `px-3`/`px-4`, `py-2`/`py-3`
-- Vertical stacks: `space-y-4`, `space-y-2`, `space-y-1.5`
-
-## Color System
-
-- OKLch color space with full light/dark mode
-- CSS custom properties defined in `src/app/globals.css`
-- shadcn/ui semantic tokens: `background`, `foreground`, `primary`, `secondary`, `muted`, `accent`, `destructive`
-- Charts: `chart-1` through `chart-5`
-- Dark mode is default
-
-## Data Patterns
-
-### Prisma Decimal Serialization
-
-Prisma `Decimal` values cannot cross the RSC boundary. Always convert in server components:
-
-```tsx
-// Server component — convert before passing to client
-const value = row.close.toNumber();
-```
-
-In client-side API responses, Decimal values arrive as strings. Always wrap with `Number()`:
-
-```tsx
-// Client component — API response has string values
-Number(data.peRatio).toFixed(2)
-```
-
-### SWR-Style Caching
-
-- `getCachedQuoteSWR()` — never blocks renders; returns stale data + triggers background refresh
-- Skeleton loading states during refresh
-- Pattern: stale → skeleton → fresh data
-
-### Null Handling for KPIs
-
-```tsx
-formatKpi(value)  // Returns "N/A" for null/undefined, formatted string otherwise
-```
-
----
-
-*Last updated: 2026-03-11*
+- **`main` enthält nur fertige Versionen.** Jeder Stand auf `main` ist getaggt und released.
+- **Pro Milestone ein Sammel-Branch** `feat/v<version>`, abgezweigt von `main`.
+- **Pro Issue ein Branch** vom Sammel-Branch: `refactor/<nr>-kurz`, `fix/<nr>-kurz`, `feat/<nr>-kurz`. Der PR geht in den Sammel-Branch, nicht nach `main`.
+- `Closes #<nr>` schließt Issues nur beim Merge nach `main`. Nach dem Merge in den Sammel-Branch wird das Issue deshalb von Hand geschlossen (`gh issue close <nr> --comment "Erledigt in #<pr>, kommt mit v<version>"`).
+- **Conventional Commits**: `feat:`, `fix:`, `refactor:`, `style:`, `test:`, `docs:`, `build:`, `chore:`, mit `Refs #<nr>` im Commit-Text.
+- Formatierung, Refactoring und Verhaltensänderungen kommen in getrennte Commits.
+- **Release**, sobald der Milestone fertig und `npm run check` grün ist:
+  1. Version in `package.json` anheben und `CHANGELOG.md` ergänzen (auf dem Sammel-Branch)
+  2. PR Sammel-Branch → `main`, mergen
+  3. Tag `vX.Y.Z` auf `main`, `gh release create`
