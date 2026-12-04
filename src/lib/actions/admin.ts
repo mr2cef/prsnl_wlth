@@ -33,23 +33,16 @@ export async function adminCreateUser(
   const tempPassword = randomBytes(9).toString("base64url");
 
   try {
-    const result = await auth.api.createUser({
+    // Set the flag on creation, so a user can never exist without it
+    await auth.api.createUser({
       body: {
         email,
         name,
         password: tempPassword,
         role: "user",
+        data: { mustChangePassword: true },
       },
     });
-
-    const userId = (result as any)?.user?.id ?? (result as any)?.id;
-
-    if (userId) {
-      await prisma.user.update({
-        where: { id: userId },
-        data: { mustChangePassword: true },
-      });
-    }
 
     revalidatePath("/admin/users");
     return { success: true, tempPassword };
