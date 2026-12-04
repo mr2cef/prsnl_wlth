@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api-client";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 interface StockPriceChartProps {
   ticker: string;
@@ -171,11 +172,10 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
         {/* Range change summary */}
         {rangeChange && (
           <span
-            className={
-              rangeChange.isPositive
-                ? "text-sm font-medium text-emerald-500"
-                : "text-sm font-medium text-red-500"
-            }
+            className={cn(
+              "text-sm font-medium",
+              rangeChange.isPositive ? "text-green-500" : "text-red-500",
+            )}
           >
             {rangeChange.label}
           </span>

@@ -3,6 +3,7 @@
 import { Copy, Check } from "lucide-react";
 import { useState, useRef } from "react";
 
+import { FormError } from "@/components/form-message";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -91,11 +92,7 @@ export function AdminCreateUserDialog({ open, onOpenChange }: AdminCreateUserDia
                   autoComplete="off"
                 />
               </div>
-              {error && (
-                <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  {error}
-                </div>
-              )}
+              <FormError message={error} />
               <DialogFooter>
                 <Button
                   type="button"

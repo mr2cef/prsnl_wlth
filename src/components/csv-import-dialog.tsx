@@ -4,6 +4,7 @@ import { UploadIcon, AlertCircleIcon, CheckCircle2Icon, XCircleIcon } from "luci
 import Papa from "papaparse";
 import { useState, useRef } from "react";
 
+import { FormError } from "@/components/form-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -275,11 +276,7 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
               Date format: YYYY-MM-DD. Type must be one of: BUY, SELL, CASH_IN, CASH_OUT, DIVIDEND.
               Use the Export CSV button to download a template.
             </p>
-            {importError && (
-              <div className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {importError}
-              </div>
-            )}
+            <FormError message={importError} />
             <div>
               <input
                 ref={fileInputRef}
@@ -324,11 +321,7 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
               )}
             </div>
 
-            {importError && (
-              <div className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {importError}
-              </div>
-            )}
+            <FormError message={importError} />
 
             {/* Preview table */}
             <div className="overflow-x-auto rounded-md border">

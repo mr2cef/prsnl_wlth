@@ -5,6 +5,7 @@ import { PlusIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
+import { FormError, FormSuccess } from "@/components/form-message";
 import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
 import { Button } from "@/components/ui/button";
 import {
@@ -171,11 +172,7 @@ export function AddTransactionDialog({
           <DialogTitle>{isEdit ? "Edit Transaction" : "Add Transaction"}</DialogTitle>
         </DialogHeader>
 
-        {quickAddSuccess && (
-          <div className="rounded-md bg-green-500/10 px-3 py-2 text-sm text-green-600">
-            Transaction added! Add another or close.
-          </div>
-        )}
+        <FormSuccess message={quickAddSuccess && "Transaction added! Add another or close."} />
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -389,10 +386,7 @@ export function AddTransactionDialog({
               )}
             />
 
-            {/* Root error */}
-            {form.formState.errors.root && (
-              <p className="text-sm text-destructive">{form.formState.errors.root.message}</p>
-            )}
+            <FormError message={form.formState.errors.root?.message} />
 
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting

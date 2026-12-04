@@ -23,6 +23,8 @@ export interface HoldingValuation {
   pnlPct: Prisma.Decimal | null;
   /** Listing currency → depot currency; null when the rate is missing. */
   fxRate: Prisma.Decimal | null;
+  /** Price × quantity in the listing currency; null without a price. */
+  nativeMarketValue: Prisma.Decimal | null;
   /** In the depot currency; null when price or FX rate is missing. */
   marketValue: Prisma.Decimal | null;
   convertedPnl: Prisma.Decimal | null;
@@ -101,6 +103,7 @@ export function valueDepot(
       pnl,
       pnlPct: pnl ? percentOf(pnl, h.totalCost) : null,
       fxRate,
+      nativeMarketValue: price ? price.times(h.quantity) : null,
       marketValue: price && fxRate ? price.times(h.quantity).times(fxRate) : null,
       // TODO(#1): convert the cost part at the trade-day rate instead of today's
       convertedPnl: pnl && fxRate ? pnl.times(fxRate) : null,
@@ -147,6 +150,7 @@ export interface HoldingDto {
   unrealizedPnlPct: string | null;
   /** Listing currency, "N/A" when unknown. */
   currency: string;
+  nativeMarketValue: string | null;
   /** Depot currency. */
   convertedMarketValue: string | null;
   convertedPnl: string | null;
@@ -163,6 +167,7 @@ export function toHoldingDto(h: HoldingValuation): HoldingDto {
     unrealizedPnl: h.pnl?.toFixed(2) ?? null,
     unrealizedPnlPct: h.pnlPct?.toFixed(2) ?? null,
     currency: h.currency ?? "N/A",
+    nativeMarketValue: h.nativeMarketValue?.toFixed(2) ?? null,
     convertedMarketValue: h.marketValue?.toFixed(2) ?? null,
     convertedPnl: h.convertedPnl?.toFixed(2) ?? null,
     fxRate: h.fxRate?.toNumber() ?? null,

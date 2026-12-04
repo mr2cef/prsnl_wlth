@@ -1,4 +1,5 @@
-import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
+import { SectionHeader } from "@/components/page-header";
+import { formatCurrency, formatNumber, formatPercent, gainLossClass } from "@/lib/format";
 
 export interface DepotPosition {
   depotId: string;
@@ -26,7 +27,7 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
     const pos = positions[0];
     return (
       <div className="rounded-lg border border-border p-4">
-        <h2 className="mb-3 text-lg font-semibold">Your Position</h2>
+        <SectionHeader title="Your Position" className="mb-3" />
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
             <p className="mb-1 text-xs text-muted-foreground">Quantity</p>
@@ -46,11 +47,7 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
           </div>
           <div>
             <p className="mb-1 text-xs text-muted-foreground">P&L</p>
-            <p
-              className={`text-sm font-medium tabular-nums ${
-                pos.pnl >= 0 ? "text-emerald-500" : "text-red-500"
-              }`}
-            >
+            <p className={`text-sm font-medium tabular-nums ${gainLossClass(pos.pnl)}`}>
               {formatCurrency(pos.pnl, displayCurrency)}{" "}
               <span className="text-xs">({formatPercent(pos.pnlPercent)})</span>
             </p>
@@ -66,7 +63,7 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
 
   return (
     <div className="rounded-lg border border-border p-4">
-      <h2 className="mb-3 text-lg font-semibold">Your Position</h2>
+      <SectionHeader title="Your Position" className="mb-3" />
 
       {/* Total quantity header */}
       <p className="mb-3 text-sm text-muted-foreground">
@@ -101,11 +98,7 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
               </div>
               <div>
                 <p className="mb-0.5 text-xs text-muted-foreground">P&L</p>
-                <p
-                  className={`text-sm tabular-nums ${
-                    pos.pnl >= 0 ? "text-emerald-500" : "text-red-500"
-                  }`}
-                >
+                <p className={`text-sm tabular-nums ${gainLossClass(pos.pnl)}`}>
                   {formatCurrency(pos.pnl, pos.depotCurrency)}{" "}
                   <span className="text-xs">({formatPercent(pos.pnlPercent)})</span>
                 </p>

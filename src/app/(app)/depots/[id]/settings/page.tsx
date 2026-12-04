@@ -4,6 +4,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 
 import { DepotShareManager } from "@/components/depot-share-manager";
+import { FormError, FormSuccess } from "@/components/form-message";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -92,10 +94,7 @@ export default function DepotSettingsPage() {
 
   return (
     <div className="w-full max-w-lg space-y-4 p-4 md:space-y-6 md:p-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Depot Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{settings.name}</p>
-      </div>
+      <PageHeader title="Depot Settings" description={settings.name} />
 
       <Card>
         <CardHeader>
@@ -103,16 +102,8 @@ export default function DepotSettingsPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSave} className="space-y-4">
-            {error && (
-              <div className="rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3">
-                <p className="text-sm text-destructive">{error}</p>
-              </div>
-            )}
-            {success && (
-              <div className="rounded-md border border-green-500/20 bg-green-500/10 px-4 py-3">
-                <p className="text-sm text-green-500">{success}</p>
-              </div>
-            )}
+            <FormError message={error} />
+            <FormSuccess message={success} />
             <div className="space-y-2">
               <Label htmlFor="name">Name</Label>
               <Input id="name" name="name" defaultValue={settings.name} required maxLength={100} />

@@ -1,5 +1,6 @@
 import { DcfCalculator } from "@/components/dcf-calculator";
 import { ExpandableText } from "@/components/expandable-text";
+import { SectionHeader } from "@/components/page-header";
 import { StockFundamentalsCard } from "@/components/stock-fundamentals-card";
 import { StockHeaderActions } from "@/components/stock-header-actions";
 import { StockPositionCard, type DepotPosition } from "@/components/stock-position-card";
@@ -10,6 +11,7 @@ import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 import { computeHoldings } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { cn } from "@/lib/utils";
 
 export default async function StockPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker } = await params;
@@ -215,9 +217,10 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
             )}
             {dailyChangeLabel && (
               <span
-                className={`text-sm font-medium tabular-nums ${
-                  dailyChangePositive ? "text-emerald-500" : "text-red-500"
-                }`}
+                className={cn(
+                  "text-sm font-medium tabular-nums",
+                  dailyChangePositive ? "text-green-500" : "text-red-500",
+                )}
               >
                 {dailyChangeLabel}
               </span>
@@ -249,7 +252,7 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
       {/* COMPANY INFO SECTION */}
       {(description || stockRow?.sector || stockRow?.industry) && (
         <div>
-          <h2 className="mb-3 text-lg font-semibold">About</h2>
+          <SectionHeader title="About" className="mb-3" />
           <div className="space-y-3 rounded-lg border border-border p-4">
             {(stockRow?.sector || stockRow?.industry) && (
               <div className="flex flex-wrap gap-2">
@@ -273,7 +276,7 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
 
       {/* DCF CALCULATOR SECTION */}
       <div>
-        <h2 className="mb-3 text-lg font-semibold">DCF Valuation</h2>
+        <SectionHeader title="DCF Valuation" className="mb-3" />
         <DcfCalculator
           ticker={upper}
           apiDefaults={apiDefaults}

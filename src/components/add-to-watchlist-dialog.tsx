@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 
+import { FormError } from "@/components/form-message";
 import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -98,7 +99,7 @@ export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
           <Button className="w-full" onClick={handleAdd} disabled={!selectedStock || loading}>
             {loading ? "Adding..." : "Add to Watchlist"}
           </Button>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          <FormError message={error} />
         </div>
       </DialogContent>
     </Dialog>
