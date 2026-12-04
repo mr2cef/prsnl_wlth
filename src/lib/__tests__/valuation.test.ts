@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+
+import { computeCashFlows } from "../holdings";
+import { toHoldingDto, valueDepot, type QuoteInput } from "../valuation";
+import { cash, trade } from "./fixtures";
+
+const quotes = (entries: Record<string, QuoteInput | null>) => new Map(Object.entries(entries));
+const rates = (entries: Record<string, number | null> = {}) => new Map(Object.entries(entries));
+
+describe("computeCashFlows", () => {
+  it("counts deposits as invested when the depot has deposits", () => {
+    const flows = computeCashFlows([
+      cash("CASH_IN", 1000),
+      trade("BUY", "AAPL", 2, 100, 1),
+      cash("DIVIDEND", 5, "AAPL"),
+      cash("CASH_OUT", 100),
+    ]);
+    expect(flows.cash.toString()).toBe("704");
+    expect(flows.invested.toString()).toBe("900");
+    expect(flows.dividends.toString()).toBe("5");
+  });
+
+  it("counts net purchase cost as invested when there are no deposits", () => {
+    const flows = computeCashFlows([
+      trade("BUY", "AAPL", 2, 100, 1),
+      trade("SELL", "AAPL", 1, 120, 1),
+    ]);
+    expect(flows.invested.toString()).toBe("82"); // 201 - (120 - 1)
+    expect(flows.cash.toString()).toBe("-82");
+  });
+});
+
+describe("valueDepot", () => {
+  it("values a single-currency depot", () => {
+    const v = valueDepot(
+      [cash("CASH_IN", 1000), trade("BUY", "SAP", 10, 50), cash("DIVIDEND", 20, "SAP")],
+      quotes({ SAP: { price: 60, currency: "EUR" } }),
+      rates(),
+      "EUR",
+    );
+    expect(v.stockValue.toString()).toBe("600");
+    expect(v.cash.toString()).toBe("520");
+    expect(v.totalValue.toString()).toBe("1120");
+    expect(v.pnl.toString()).toBe("120");
+    expect(v.pnlPct?.toString()).toBe("12");
+    const [sap] = v.holdings;
+    expect(sap.pnl?.toString()).toBe("120"); // (60 - 50) * 10 + 20 dividends
+    expect(sap.pnlPct?.toString()).toBe("24");
+    expect(v.foreignCurrencies).toEqual([]);
+  });
+
+  it("converts foreign holdings with the current FX rate", () => {
+    const v = valueDepot(
+      [cash("CASH_IN", 2000), trade("BUY", "AAPL", 10, 100)],
+      quotes({ AAPL: { price: 110, currency: "USD" } }),
+      rates({ USD: 0.9 }),
+      "EUR",
+    );
+    const [aapl] = v.holdings;
+    expect(aapl.marketValue?.toString()).toBe("990");
+    expect(aapl.convertedPnl?.toString()).toBe("90");
+    expect(v.totalValue.toString()).toBe("1990"); // 990 + 1000 cash
+    expect(v.foreignCurrencies).toEqual(["USD"]);
+    expect(v.missingFxRates).toBe(false);
+  });
+
+  it("leaves holdings without FX rate out of the totals instead of adding them unconverted", () => {
+    const v = valueDepot(
+      [trade("BUY", "AAPL", 10, 100), trade("BUY", "SAP", 1, 50)],
+      quotes({ AAPL: { price: 110, currency: "USD" }, SAP: { price: 60, currency: "EUR" } }),
+      rates({ USD: null }),
+      "EUR",
+    );
+    expect(v.holdings.find((h) => h.ticker === "AAPL")?.marketValue).toBeNull();
+    expect(v.stockValue.toString()).toBe("60");
+    expect(v.missingFxRates).toBe(true);
+    expect(v.missingPrices).toBe(false);
+  });
+
+  it("flags holdings without a quote", () => {
+    const v = valueDepot([trade("BUY", "XYZ", 1, 10)], quotes({ XYZ: null }), rates(), "EUR");
+    expect(v.missingPrices).toBe(true);
+    expect(v.holdings[0].pnl).toBeNull();
+    expect(toHoldingDto(v.holdings[0])).toMatchObject({ currency: "N/A", currentPrice: null });
+  });
+
+  it("does not count negative cash as value", () => {
+    // Bought without a deposit: value is the stock, invested is its cost
+    const v = valueDepot(
+      [trade("BUY", "SAP", 10, 50)],
+      quotes({ SAP: { price: 55, currency: "EUR" } }),
+      rates(),
+      "EUR",
+    );
+    expect(v.cash.toString()).toBe("-500");
+    expect(v.totalValue.toString()).toBe("550");
+    expect(v.pnl.toString()).toBe("50");
+  });
+});
+
+describe("toHoldingDto", () => {
+  it("serializes Decimals as fixed-point strings", () => {
+    const v = valueDepot(
+      [trade("BUY", "AAPL", 3, 100)],
+      quotes({ AAPL: { price: 110, currency: "USD" } }),
+      rates({ USD: 0.9 }),
+      "EUR",
+    );
+    expect(toHoldingDto(v.holdings[0])).toEqual({
+      ticker: "AAPL",
+      quantity: "3.000000",
+      avgCost: "100.0000",
+      totalCost: "300.00",
+      currentPrice: "110.0000",
+      unrealizedPnl: "30.00",
+      unrealizedPnlPct: "10.00",
+      currency: "USD",
+      convertedMarketValue: "297.00",
+      convertedPnl: "27.00",
+      fxRate: 0.9,
+    });
+  });
+});

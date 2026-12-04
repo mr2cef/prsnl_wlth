@@ -1,0 +1,158 @@
+import { Prisma } from "@/generated/prisma/client";
+import { computeCashFlows, computeHoldings, type TxnInput } from "@/lib/holdings";
+
+const ZERO = new Prisma.Decimal(0);
+
+export interface QuoteInput {
+  price: number | null;
+  currency: string | null;
+}
+
+export interface HoldingValuation {
+  ticker: string;
+  quantity: Prisma.Decimal;
+  /** Cost basis in the listing currency. */
+  avgCost: Prisma.Decimal;
+  totalCost: Prisma.Decimal;
+  /** Listing currency, null when no quote is known. */
+  currency: string | null;
+  price: Prisma.Decimal | null;
+  dividends: Prisma.Decimal;
+  /** Unrealized gain plus dividends, in the listing currency. */
+  pnl: Prisma.Decimal | null;
+  pnlPct: Prisma.Decimal | null;
+  /** Listing currency → depot currency; null when the rate is missing. */
+  fxRate: Prisma.Decimal | null;
+  /** In the depot currency; null when price or FX rate is missing. */
+  marketValue: Prisma.Decimal | null;
+  convertedPnl: Prisma.Decimal | null;
+}
+
+export interface DepotValuation {
+  currency: string;
+  holdings: HoldingValuation[];
+  cash: Prisma.Decimal;
+  invested: Prisma.Decimal;
+  dividends: Prisma.Decimal;
+  /** Sum of the holdings that could be valued, in the depot currency. */
+  stockValue: Prisma.Decimal;
+  /** Stock value plus cash; negative cash (purchases without deposit) counts as 0. */
+  totalValue: Prisma.Decimal;
+  pnl: Prisma.Decimal;
+  pnlPct: Prisma.Decimal | null;
+  /** Foreign listing currencies held. */
+  foreignCurrencies: string[];
+  /** Some holdings are left out of the totals for lack of a price or FX rate. */
+  missingPrices: boolean;
+  missingFxRates: boolean;
+}
+
+const percentOf = (part: Prisma.Decimal, whole: Prisma.Decimal) =>
+  whole.isZero() ? null : part.dividedBy(whole).times(100);
+
+/**
+ * Values a depot at current prices: holdings (WACB), cash, invested capital and P&L,
+ * all in the depot currency. Pure: quotes and FX rates are passed in.
+ *
+ * Holdings without a price or FX rate are left out of the totals instead of being
+ * added unconverted, and flagged via `missingPrices` / `missingFxRates`.
+ *
+ * @param transactions sorted by date ascending
+ * @param fxRates listing currency → rate to the depot currency (null if unavailable)
+ */
+export function valueDepot(
+  transactions: TxnInput[],
+  quotes: Map<string, QuoteInput | null>,
+  fxRates: Map<string, number | null>,
+  depotCurrency: string,
+): DepotValuation {
+  const flows = computeCashFlows(transactions);
+
+  const dividendsByTicker = new Map<string, Prisma.Decimal>();
+  for (const t of transactions) {
+    if (t.type === "DIVIDEND" && t.ticker != null) {
+      dividendsByTicker.set(t.ticker, (dividendsByTicker.get(t.ticker) ?? ZERO).plus(t.price));
+    }
+  }
+
+  const holdings = [...computeHoldings(transactions).values()].map((h): HoldingValuation => {
+    const quote = quotes.get(h.ticker) ?? null;
+    const currency = quote?.currency ?? null;
+    const price = quote?.price != null ? new Prisma.Decimal(quote.price) : null;
+    const dividends = dividendsByTicker.get(h.ticker) ?? ZERO;
+    const pnl = price ? price.minus(h.avgCost).times(h.quantity).plus(dividends) : null;
+    const rate =
+      currency === depotCurrency ? 1 : currency != null ? (fxRates.get(currency) ?? null) : null;
+    const fxRate = rate != null ? new Prisma.Decimal(rate) : null;
+    return {
+      ...h,
+      currency,
+      price,
+      dividends,
+      pnl,
+      pnlPct: pnl ? percentOf(pnl, h.totalCost) : null,
+      fxRate,
+      marketValue: price && fxRate ? price.times(h.quantity).times(fxRate) : null,
+      convertedPnl: pnl && fxRate ? pnl.times(fxRate) : null,
+    };
+  });
+
+  const stockValue = holdings.reduce((sum, h) => sum.plus(h.marketValue ?? ZERO), ZERO);
+  const totalValue = stockValue.plus(Prisma.Decimal.max(flows.cash, 0));
+  const pnl = totalValue.minus(flows.invested);
+
+  return {
+    currency: depotCurrency,
+    holdings,
+    cash: flows.cash,
+    invested: flows.invested,
+    dividends: flows.dividends,
+    stockValue,
+    totalValue,
+    pnl,
+    pnlPct: flows.invested.isPositive() ? percentOf(pnl, flows.invested) : null,
+    foreignCurrencies: [
+      ...new Set(
+        holdings.flatMap((h) => (h.currency && h.currency !== depotCurrency ? [h.currency] : [])),
+      ),
+    ],
+    missingPrices: holdings.some((h) => h.price == null),
+    missingFxRates: holdings.some((h) => h.price != null && h.fxRate == null),
+  };
+}
+
+// ─── Serialization for the RSC boundary ───────────────────────────────────────
+
+/** A holding as sent to client components: Decimals become fixed-point strings. */
+export interface HoldingDto {
+  ticker: string;
+  quantity: string;
+  avgCost: string;
+  totalCost: string;
+  currentPrice: string | null;
+  /** Unrealized gain plus dividends, listing currency. */
+  unrealizedPnl: string | null;
+  unrealizedPnlPct: string | null;
+  /** Listing currency, "N/A" when unknown. */
+  currency: string;
+  /** Depot currency. */
+  convertedMarketValue: string | null;
+  convertedPnl: string | null;
+  fxRate: number | null;
+}
+
+export function toHoldingDto(h: HoldingValuation): HoldingDto {
+  return {
+    ticker: h.ticker,
+    quantity: h.quantity.toFixed(6),
+    avgCost: h.avgCost.toFixed(4),
+    totalCost: h.totalCost.toFixed(2),
+    currentPrice: h.price?.toFixed(4) ?? null,
+    unrealizedPnl: h.pnl?.toFixed(2) ?? null,
+    unrealizedPnlPct: h.pnlPct?.toFixed(2) ?? null,
+    currency: h.currency ?? "N/A",
+    convertedMarketValue: h.marketValue?.toFixed(2) ?? null,
+    convertedPnl: h.convertedPnl?.toFixed(2) ?? null,
+    fxRate: h.fxRate?.toNumber() ?? null,
+  };
+}
