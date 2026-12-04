@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusIcon } from "lucide-react";
 import { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
@@ -164,7 +164,7 @@ export function AddTransactionDialog({
   }, [isOpen, isEdit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { isSubmitting } = form.formState;
-  const transactionType = form.watch("type");
+  const transactionType = useWatch({ control: form.control, name: "type" });
 
   // Field visibility derived values
   const showTickerField =

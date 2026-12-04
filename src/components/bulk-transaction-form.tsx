@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
@@ -110,6 +110,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
     control: form.control,
     name: "rows",
   });
+  const watchedRows = useWatch({ control: form.control, name: "rows" });
 
   const { isSubmitting } = form.formState;
 
@@ -216,7 +217,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
 
           {/* Rows */}
           {fields.map((field, i) => {
-            const type = form.watch(`rows.${i}.type`);
+            const type = watchedRows[i]?.type;
             const showTicker = type === "BUY" || type === "SELL" || type === "DIVIDEND";
             const showQty = type === "BUY" || type === "SELL";
             const showPrice = type === "BUY" || type === "SELL";
@@ -231,7 +232,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                 {/* Type */}
                 <div>
                   <Select
-                    value={form.watch(`rows.${i}.type`)}
+                    value={type}
                     onValueChange={(v) =>
                       form.setValue(`rows.${i}.type`, v as BulkFormValues["rows"][0]["type"], {
                         shouldValidate: true,
