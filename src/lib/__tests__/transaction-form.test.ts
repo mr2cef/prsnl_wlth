@@ -6,6 +6,8 @@ import {
   toTransactionPayload,
   toTransactionUpdatePayload,
   TransactionFormSchema,
+  transactionFields,
+  withThousandSeparators,
 } from "../transaction-form";
 import { TransactionInputSchema } from "../transactions";
 
@@ -108,4 +110,23 @@ describe("toTransactionUpdatePayload", () => {
     expect(payload).not.toHaveProperty("ticker");
     expect(payload.notes).toBeNull();
   });
+});
+
+describe("transactionFields", () => {
+  it.each([
+    ["BUY", { ticker: true, quantity: true, price: true, amount: false, fees: true }],
+    ["DIVIDEND", { ticker: true, quantity: false, price: false, amount: true, fees: true }],
+    ["CASH_IN", { ticker: false, quantity: false, price: false, amount: true, fees: false }],
+  ] as const)("%s", (type, expected) => expect(transactionFields(type)).toEqual(expected));
+});
+
+describe("withThousandSeparators", () => {
+  it.each([
+    ["1234567.891", "1,234,567.891"],
+    ["1,234", "1,234"],
+    ["12", "12"],
+    ["", ""],
+    ["abc", "abc"],
+    ["1.2.3", "1.2.3"],
+  ])("%s → %s", (input, expected) => expect(withThousandSeparators(input)).toBe(expected));
 });
