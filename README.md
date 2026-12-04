@@ -5,7 +5,7 @@ A personal portfolio tracker for value investors. Track your holdings, calculate
 ## Prerequisites
 
 - Node.js 18+ (required by Next.js 16)
-- npm (this project uses npm — the `pnpm-lock.yaml` file is a leftover artifact; use npm exclusively)
+- npm (the only supported package manager)
 
 ## Quick Start
 
@@ -121,6 +121,6 @@ npm run lint         # ESLint
 
 5. **`prisma migrate reset` destroys all data** — This command drops and recreates the database from scratch. Never run it on a database with real data. Use `prisma migrate deploy` to apply new migrations without touching existing data.
 
-6. **Using pnpm or yarn instead of npm** — The lockfile (`pnpm-lock.yaml`) is a leftover artifact. Installing with pnpm will produce version mismatches. Use `npm install` exclusively.
+6. **Using pnpm or yarn instead of npm** — Only `package-lock.json` is maintained. Other package managers resolve different versions. Use `npm install` exclusively.
 
 7. **`FINNHUB_API_KEY` set to the placeholder value** — Setting `FINNHUB_API_KEY=your_finnhub_api_key_here` causes API calls to fail with authentication errors. Either get a real key from [finnhub.io](https://finnhub.io) or remove the variable entirely; the app handles its absence gracefully.
