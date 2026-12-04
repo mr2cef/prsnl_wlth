@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { api, errorMessage, type DepotDto } from "@/lib/api-client";
+import { api, errorMessage, formText, type DepotDto } from "@/lib/api-client";
 
 export default function DepotSettingsPage() {
   const params = useParams<{ id: string }>();
@@ -41,14 +41,13 @@ export default function DepotSettingsPage() {
     setIsSaving(true);
 
     const formData = new FormData(event.currentTarget);
-    const field = (name: string) => String(formData.get(name) ?? "");
     try {
       setSettings(
         await api.depots.update(depotId, {
-          name: field("name"),
-          description: field("description") || null,
+          name: formText(formData, "name"),
+          description: formText(formData, "description") || null,
           isPublic: settings?.isPublic ?? false,
-          currency: field("currency"),
+          currency: formText(formData, "currency"),
         }),
       );
       setSuccess("Depot settings saved");

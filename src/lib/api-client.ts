@@ -51,7 +51,10 @@ export type WatchlistEntryDto = {
   name: string | null;
   currency: string | null;
 };
-export type StockDto = { quote: StockQuote | null; fundamentals: StockFundamentals | null };
+export type StockDto = {
+  quote: StockQuote | null;
+  fundamentals: Serialized<StockFundamentals> | null;
+};
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -60,14 +63,20 @@ interface RequestOptions {
 }
 
 async function request<T>(path: string, { method = "GET", body, signal }: RequestOptions = {}) {
-  const res = await fetch(`/api${path}`, {
-    method,
-    signal,
-    ...(body !== undefined && {
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      signal,
+      ...(body !== undefined && {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiError(0, "Network error. Please check your connection and try again.");
+  }
   if (res.status === 204) return undefined as T;
 
   const data: unknown = await res.json().catch(() => null);
@@ -168,9 +177,15 @@ export const api = {
   },
 };
 
-/** Message for an error caught from an `api` call. */
+/** Message for an error caught from an `api` call: the server's message, else the fallback. */
 export function errorMessage(error: unknown, fallback = "Something went wrong"): string {
-  return error instanceof Error && error.message ? error.message : fallback;
+  return error instanceof ApiError && error.message ? error.message : fallback;
+}
+
+/** A text field of a submitted form, "" if missing. */
+export function formText(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
 }
 
 /**

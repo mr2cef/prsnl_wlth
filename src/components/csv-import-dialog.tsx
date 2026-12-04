@@ -25,7 +25,9 @@ import { api, errorMessage } from "@/lib/api-client";
 import {
   emptyTransactionForm,
   isTransactionType,
+  parseAmount,
   toTransactionPayload,
+  TRANSACTION_TYPES,
 } from "@/lib/transaction-form";
 
 // Row as parsed from CSV (all string values from papaparse)
@@ -58,8 +60,6 @@ interface ExistingTransaction {
   quantity: string | null;
 }
 
-const VALID_TYPES = ["BUY", "SELL", "CASH_IN", "CASH_OUT", "DIVIDEND"];
-
 function validateRow(row: CsvRow): string[] {
   const errors: string[] = [];
 
@@ -68,21 +68,25 @@ function validateRow(row: CsvRow): string[] {
   }
 
   const type = row.type?.toUpperCase();
-  if (!VALID_TYPES.includes(type)) {
-    errors.push(`Invalid type: "${row.type}" (must be one of: ${VALID_TYPES.join(", ")})`);
+  if (!type || !isTransactionType(type)) {
+    errors.push(`Invalid type: "${row.type}" (must be one of: ${TRANSACTION_TYPES.join(", ")})`);
   }
 
   if (!row.currency || row.currency.length !== 3) {
     errors.push("Currency must be exactly 3 letters");
   }
 
-  if (!row.price || isNaN(parseFloat(row.price)) || parseFloat(row.price) <= 0) {
+  if (!(parseAmount(row.price) > 0)) {
     errors.push("Price/amount is required and must be a positive number");
+  }
+
+  if (row.fees?.trim() && !(parseAmount(row.fees) >= 0)) {
+    errors.push("Fees must be a number >= 0");
   }
 
   if (type === "BUY" || type === "SELL") {
     if (!row.ticker?.trim()) errors.push("Ticker required for BUY/SELL");
-    if (!row.quantity?.trim() || isNaN(parseFloat(row.quantity)) || parseFloat(row.quantity) <= 0) {
+    if (!(parseAmount(row.quantity) > 0)) {
       errors.push("Quantity required for BUY/SELL (must be positive)");
     }
   }
@@ -98,8 +102,8 @@ function checkDuplicate(csvRow: CsvRow, existing: ExistingTransaction[]): boolea
   const csvDate = csvRow.date;
   const csvType = csvRow.type.toUpperCase();
   const csvTicker = csvRow.ticker?.trim().toUpperCase() || null;
-  const csvPrice = parseFloat(csvRow.price) || 0;
-  const csvQty = csvRow.quantity?.trim() ? parseFloat(csvRow.quantity) : null;
+  const csvPrice = parseAmount(csvRow.price) || 0;
+  const csvQty = csvRow.quantity?.trim() ? parseAmount(csvRow.quantity) : null;
 
   return existing.some((t) => {
     const tDate = t.date.split("T")[0];

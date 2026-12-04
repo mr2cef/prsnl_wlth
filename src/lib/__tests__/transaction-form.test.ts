@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   emptyTransactionForm,
+  parseAmount,
   toTransactionPayload,
   toTransactionUpdatePayload,
   TransactionFormSchema,
@@ -31,7 +32,33 @@ describe("TransactionFormSchema", () => {
   });
 });
 
+describe("parseAmount", () => {
+  it.each([
+    ["1234.5", 1234.5],
+    ["1,234.5", 1234.5],
+    [" 12 ", 12],
+  ])("parses %j", (input, expected) => expect(parseAmount(input)).toBe(expected));
+
+  it.each(["12,50", "1,00", "abc", "", undefined])("rejects %j", (input) =>
+    expect(parseAmount(input)).toBeNaN(),
+  );
+});
+
+describe("TransactionFormSchema, hidden fields", () => {
+  it("ignores values left in fields the type does not use", () => {
+    const values = form({ type: "CASH_IN", amount: "100", quantity: "0", price: "abc" });
+    expect(TransactionFormSchema.safeParse(values).success).toBe(true);
+  });
+});
+
 describe("toTransactionPayload", () => {
+  it("keeps fees for dividends", () => {
+    const payload = toTransactionPayload(
+      form({ type: "DIVIDEND", ticker: "AAPL", amount: "10", fees: "1.5" }),
+    );
+    expect(payload).toMatchObject({ price: 10, fees: 1.5 });
+  });
+
   it("maps a trade and strips formatting", () => {
     const payload = toTransactionPayload(
       form({

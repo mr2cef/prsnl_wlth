@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { api, errorMessage } from "@/lib/api-client";
+import { api, errorMessage, formText } from "@/lib/api-client";
 
 export default function NewDepotPage() {
   const router = useRouter();
@@ -24,12 +24,11 @@ export default function NewDepotPage() {
 
     const formData = new FormData(event.currentTarget);
 
-    const field = (name: string) => String(formData.get(name) ?? "");
     try {
       const depot = await api.depots.create({
-        name: field("name"),
-        description: field("description") || undefined,
-        currency: field("currency") || "EUR",
+        name: formText(formData, "name"),
+        description: formText(formData, "description") || undefined,
+        currency: formText(formData, "currency") || "EUR",
         isPublic,
       });
       router.push(`/depots/${depot.id}`);

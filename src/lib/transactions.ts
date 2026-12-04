@@ -3,8 +3,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { TickerSchema } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
-
-export const TRANSACTION_TYPES = ["BUY", "SELL", "CASH_IN", "CASH_OUT", "DIVIDEND"] as const;
+import { TRANSACTION_TYPES } from "@/lib/transaction-form";
 
 const currency = z
   .string()

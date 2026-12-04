@@ -31,13 +31,19 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
   const searchable = query.length >= MIN_SEARCH_LENGTH;
   useEffect(() => {
     if (!searchable) return;
+    let stale = false; // a newer query replaced this one
     const timer = setTimeout(() => {
       api.users
         .search(query)
-        .then((users) => setResults({ query, users }))
-        .catch(() => setResults({ query, users: [] }));
+        .catch(() => [])
+        .then((users) => {
+          if (!stale) setResults({ query, users });
+        });
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
   }, [query, searchable]);
 
   const isSearching = searchable && results?.query !== query;

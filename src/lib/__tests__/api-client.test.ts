@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, ApiError, pollUntil } from "../api-client";
+import { api, ApiError, errorMessage, pollUntil } from "../api-client";
 
 function mockFetch(status: number, body?: unknown) {
   const fetchMock = vi.fn(async () =>
@@ -57,6 +57,24 @@ describe("api", () => {
       status: 500,
       message: "Request failed (500)",
     });
+  });
+});
+
+describe("errors", () => {
+  it("turns a network failure into an ApiError with a readable message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    const error = await api.depots.get("d1").catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 0 });
+    expect(errorMessage(error, "Failed to load")).toMatch(/^Network error/);
+  });
+
+  it("uses the fallback for errors that are not from the API", () => {
+    expect(errorMessage(new TypeError("x is undefined"), "Failed to save")).toBe("Failed to save");
   });
 });
 
