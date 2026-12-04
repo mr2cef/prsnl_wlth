@@ -21,8 +21,6 @@ export const TAG_COLORS = [
   { key: "pink", label: "Pink", bg: "bg-pink-100", text: "text-pink-700", dot: "bg-pink-500" },
 ] as const;
 
-export type TagColorKey = (typeof TAG_COLORS)[number]["key"];
-
 export function getTagColor(color: string | null | undefined) {
   return TAG_COLORS.find((c) => c.key === color) ?? TAG_COLORS[0];
 }

@@ -12,7 +12,7 @@ paths:
 - `src/app/`: Seiten und API-Routen. Sie holen Session und Daten über Funktionen aus `src/lib/`, rufen eine Berechnung auf und rendern oder antworten. Geschäftslogik gehört nach `src/lib/`.
 - Berechnungen in `src/lib/` sind reine Funktionen ohne Prisma- oder Netzwerkaufrufe und haben Tests (Vorbild: `holdings.ts`, `valuation.ts`, `dcf.ts`).
 - Prisma-Abfragen liegen in `src/lib/`, nicht in Komponenten.
-- `src/components/ui/` ist shadcn: nur über die shadcn-CLI ändern. `src/generated/` ist generiert: nie bearbeiten.
+- `src/components/ui/` ist shadcn: nur über die shadcn-CLI ändern. Ungenutzte Komponenten von Hand löschen (die CLI kann nicht entfernen). `src/generated/` ist generiert: nie bearbeiten.
 
 ## Kein doppelter Code
 

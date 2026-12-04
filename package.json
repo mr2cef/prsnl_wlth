@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=20.9"
+    "node": ">=20.19"
   },
   "scripts": {
     "dev": "next dev",
@@ -16,8 +16,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
-    "postinstall": "prisma generate"
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run knip && npm test",
+    "postinstall": "prisma generate",
+    "knip": "knip"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -44,17 +45,17 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@noble/hashes": "^2.0.1",
     "@tailwindcss/postcss": "^4",
-    "@types/bcryptjs": "^3.0.0",
     "@types/node": "^20",
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "bcryptjs": "^3.0.3",
     "dotenv": "^17.3.1",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "eslint-config-prettier": "^10.1.9",
+    "knip": "^5.88.1",
     "prettier": "^3.10.2",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "prisma": "^7.4.1",

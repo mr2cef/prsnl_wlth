@@ -364,27 +364,25 @@ On mobile, the sidebar is replaced by a Sheet (slide-in drawer from the left) tr
 
 Installed components in `src/components/ui/`:
 
-| Component     | File                | Primary usage                           |
-| ------------- | ------------------- | --------------------------------------- |
-| Alert Dialog  | `alert-dialog.tsx`  | Destructive confirmation dialogs        |
-| Avatar        | `avatar.tsx`        | User avatars (admin page)               |
-| Badge         | `badge.tsx`         | Status labels, currency tags            |
-| Button        | `button.tsx`        | All interactive buttons                 |
-| Card          | `card.tsx`          | Data containers, KPI cards              |
-| Chart         | `chart.tsx`         | Recharts wrapper with theme integration |
-| Dialog        | `dialog.tsx`        | Modal dialogs (password change, etc.)   |
-| Dropdown Menu | `dropdown-menu.tsx` | Context menus, action menus             |
-| Form          | `form.tsx`          | React Hook Form integration             |
-| Input         | `input.tsx`         | Text inputs                             |
-| Label         | `label.tsx`         | Form labels                             |
-| Select        | `select.tsx`        | Dropdown selects                        |
-| Separator     | `separator.tsx`     | Horizontal dividers                     |
-| Sheet         | `sheet.tsx`         | Slide-in panels (mobile nav)            |
-| Skeleton      | `skeleton.tsx`      | Loading placeholders                    |
-| Switch        | `switch.tsx`        | Toggle inputs                           |
-| Table         | `table.tsx`         | Data tables                             |
-| Textarea      | `textarea.tsx`      | Multi-line text inputs                  |
+| Component     | File                | Primary usage                         |
+| ------------- | ------------------- | ------------------------------------- |
+| Alert Dialog  | `alert-dialog.tsx`  | Destructive confirmation dialogs      |
+| Badge         | `badge.tsx`         | Status labels, currency tags          |
+| Button        | `button.tsx`        | All interactive buttons               |
+| Card          | `card.tsx`          | Data containers, KPI cards            |
+| Dialog        | `dialog.tsx`        | Modal dialogs (password change, etc.) |
+| Dropdown Menu | `dropdown-menu.tsx` | Context menus, action menus           |
+| Form          | `form.tsx`          | React Hook Form integration           |
+| Input         | `input.tsx`         | Text inputs                           |
+| Label         | `label.tsx`         | Form labels                           |
+| Select        | `select.tsx`        | Dropdown selects                      |
+| Separator     | `separator.tsx`     | Horizontal dividers                   |
+| Sheet         | `sheet.tsx`         | Slide-in panels (mobile nav)          |
+| Skeleton      | `skeleton.tsx`      | Loading placeholders                  |
+| Switch        | `switch.tsx`        | Toggle inputs                         |
+| Table         | `table.tsx`         | Data tables                           |
+| Textarea      | `textarea.tsx`      | Multi-line text inputs                |
 
-**Chart component note:** `chart.tsx` is a custom shadcn/ui chart wrapper that injects CSS chart token variables into a `ChartContainer`. All Recharts charts in the app go through this component to receive the correct `chart-1`…`chart-5` token colours.
+**Chart colours:** the Recharts charts read the `--chart-1`…`--chart-5` variables from `src/app/globals.css` directly.
 
 ---

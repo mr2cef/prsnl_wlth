@@ -7,7 +7,7 @@ Selbst gehosteter Portfolio-Tracker für eine kleine Gruppe von Value-Investoren
 ```bash
 npm install                       # postinstall generiert den Prisma-Client
 npm run dev                       # http://localhost:3000
-npm run check                     # typecheck + lint + format:check + test
+npm run check                     # typecheck + lint + format:check + knip + test
 npx vitest run src/lib/__tests__/holdings.test.ts   # einzelne Testdatei
 npm run lint:fix && npm run format
 npx prisma migrate dev --name <beschreibung>        # Schemaänderung

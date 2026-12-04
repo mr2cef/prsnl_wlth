@@ -13,7 +13,7 @@ paths:
 
 - Jede Route ist `export const GET = apiRoute({ params, body, query }, async ({ user, params, body }) => …)` aus `src/lib/api/handler.ts`. Session, Zod-Validierung, Fehler und Serialisierung (inkl. BigInt) übernimmt der Wrapper.
 - Request-Daten immer mit einem Zod-Schema validieren. Typen aus dem Schema ableiten.
-- Fehler werfen statt Responses bauen: `notFound()`, `badRequest()`, `conflict()`, `forbidden()` aus `src/lib/api/errors.ts`. Antwortformat ist `{ error, details? }`.
+- Fehler werfen statt Responses bauen: `notFound()`, `badRequest()`, `conflict()` aus `src/lib/api/errors.ts`. Antwortformat ist `{ error, details? }`.
 - Rückgabe `undefined` ergibt 204. Andere Statuscodes über die Option `status`.
 
 ## Session
