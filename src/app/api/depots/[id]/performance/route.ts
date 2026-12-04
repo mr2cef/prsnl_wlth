@@ -1,18 +1,14 @@
-import { z } from "zod";
-
 import { notFound } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
+import { DateRangeQuery, IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
 import { computePerformanceTimeline } from "@/lib/performance";
 import { prisma } from "@/lib/prisma";
 
 export const GET = apiRoute(
   {
-    params: z.object({ id: z.string() }),
-    query: z.object({
-      from: z.coerce.date().optional(),
-      to: z.coerce.date().optional(),
-    }),
+    params: IdParams,
+    query: DateRangeQuery,
   },
   async ({ user, params, query }) => {
     const depot = await findDepotForUser(params.id, user.id, "read");

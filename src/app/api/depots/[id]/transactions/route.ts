@@ -1,21 +1,18 @@
-import { z } from "zod";
-
 import { notFound } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
+import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
 import { warmTickerCacheOnAdd } from "@/lib/stock/service";
 import { TransactionInputSchema, ensureStocks, toTransactionCreateData } from "@/lib/transactions";
 
-const Params = z.object({ id: z.string() });
-
-export const GET = apiRoute({ params: Params }, async ({ user, params }) => {
+export const GET = apiRoute({ params: IdParams }, async ({ user, params }) => {
   if (!(await findDepotForUser(params.id, user.id, "read"))) throw notFound();
   return prisma.transaction.findMany({ where: { depotId: params.id }, orderBy: { date: "asc" } });
 });
 
 export const POST = apiRoute(
-  { params: Params, body: TransactionInputSchema, status: 201 },
+  { params: IdParams, body: TransactionInputSchema, status: 201 },
   async ({ user, params, body }) => {
     if (!(await findDepotForUser(params.id, user.id, "write"))) throw notFound();
 

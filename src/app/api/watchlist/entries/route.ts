@@ -2,17 +2,12 @@ import { z } from "zod";
 
 import { conflict, isUniqueViolation } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
+import { TickerSchema } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
 import { warmTickerCacheOnAdd } from "@/lib/stock/service";
 import { ensureStocks } from "@/lib/transactions";
 
-const AddEntrySchema = z.object({
-  ticker: z
-    .string()
-    .min(1)
-    .max(20)
-    .transform((s) => s.toUpperCase().trim()),
-});
+const AddEntrySchema = z.object({ ticker: TickerSchema });
 
 export const POST = apiRoute(
   { body: AddEntrySchema, status: 201 },

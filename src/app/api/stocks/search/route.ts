@@ -1,11 +1,7 @@
-import { z } from "zod";
-
 import { apiRoute } from "@/lib/api/handler";
+import { MIN_SEARCH_LENGTH, SearchQuery } from "@/lib/api/schemas";
 import { searchTickers } from "@/lib/stock/search";
 
-const MIN_QUERY_LENGTH = 2;
-
-export const GET = apiRoute(
-  { query: z.object({ q: z.string().default("") }) },
-  async ({ query: { q } }) => (q.length < MIN_QUERY_LENGTH ? [] : searchTickers(q)),
+export const GET = apiRoute({ query: SearchQuery }, async ({ query: { q } }) =>
+  q.length < MIN_SEARCH_LENGTH ? [] : searchTickers(q),
 );

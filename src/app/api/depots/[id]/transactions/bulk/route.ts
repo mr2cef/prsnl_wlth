@@ -2,13 +2,14 @@ import { z } from "zod";
 
 import { notFound } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
+import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
 import { TransactionInputSchema, ensureStocks, toTransactionCreateData } from "@/lib/transactions";
 
 export const POST = apiRoute(
   {
-    params: z.object({ id: z.string() }),
+    params: IdParams,
     body: z.object({ rows: z.array(TransactionInputSchema).min(1).max(500) }),
     status: 201,
   },
