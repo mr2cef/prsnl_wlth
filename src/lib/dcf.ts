@@ -31,16 +31,16 @@ export interface DcfError {
 }
 
 export const DCF_DEFAULTS = {
-  growthRate1: 0.10,
+  growthRate1: 0.1,
   growthRate2: 0.07,
   terminalGrowthRate: 0.03,
-  discountRate: 0.10,
+  discountRate: 0.1,
   stage1Years: 5,
   stage2Years: 5,
 } as const;
 
 export function isDcfError(result: DcfResult | DcfError): result is DcfError {
-  return 'error' in result;
+  return "error" in result;
 }
 
 export function computeDcf(inputs: DcfInputs): DcfResult | DcfError {
@@ -56,11 +56,11 @@ export function computeDcf(inputs: DcfInputs): DcfResult | DcfError {
   } = inputs;
 
   if (discountRate <= terminalGrowthRate) {
-    return { error: 'invalid_rates' };
+    return { error: "invalid_rates" };
   }
 
   if (sharesOutstanding <= 0) {
-    return { error: 'invalid_shares' };
+    return { error: "invalid_shares" };
   }
 
   let pvTotal = 0;
@@ -98,7 +98,7 @@ export function computeDcf(inputs: DcfInputs): DcfResult | DcfError {
 
 export function computeMarginOfSafety(
   intrinsicValue: number,
-  marketPrice: number
+  marketPrice: number,
 ): { marginPct: number; marginDollar: number } {
   const marginDollar = intrinsicValue - marketPrice;
   const marginPct = marketPrice > 0 ? (marginDollar / marketPrice) * 100 : 0;

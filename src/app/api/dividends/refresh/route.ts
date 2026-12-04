@@ -1,14 +1,14 @@
-import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { NextRequest } from 'next/server';
-import { fetchAndUpsertCalendarEvents } from '@/lib/stock/dividend-events';
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { NextRequest } from "next/server";
+import { fetchAndUpsertCalendarEvents } from "@/lib/stock/dividend-events";
 
 export async function POST(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { "Content-Type": "application/json" },
     });
   }
 
@@ -21,10 +21,8 @@ export async function POST(request: NextRequest) {
   const tickers = [
     ...new Set(
       transactions
-        .filter(
-          (t) => t.ticker && (t.type === 'BUY' || t.type === 'SELL')
-        )
-        .map((t) => t.ticker as string)
+        .filter((t) => t.ticker && (t.type === "BUY" || t.type === "SELL"))
+        .map((t) => t.ticker as string),
     ),
   ];
 

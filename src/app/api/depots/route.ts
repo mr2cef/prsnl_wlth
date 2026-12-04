@@ -20,10 +20,10 @@ export async function GET(request: NextRequest) {
   const depots = await prisma.depot.findMany({
     where: {
       OR: [
-        { ownerId: session.user.id },             // All own depots (public or private)
+        { ownerId: session.user.id }, // All own depots (public or private)
         {
           isPublic: true,
-          NOT: { ownerId: session.user.id },       // Other users' public depots only
+          NOT: { ownerId: session.user.id }, // Other users' public depots only
         },
         {
           isPublic: false,
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
   if (!result.success) {
     return NextResponse.json(
       { error: "Validation failed", details: result.error.flatten() },
-      { status: 400 }
+      { status: 400 },
     );
   }
 

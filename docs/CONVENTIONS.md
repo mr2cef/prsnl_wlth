@@ -23,6 +23,7 @@ All financial figures **must** use the `tabular-nums` Tailwind class for digit a
 ```
 
 **Where applied:**
+
 - Table cells with numeric data
 - KPI card values
 - Inline financial figures
@@ -37,11 +38,11 @@ All financial figures **must** use the `tabular-nums` Tailwind class for digit a
 
 ### Gain/Loss Colors
 
-| State | Class |
-|-------|-------|
-| Positive / gain | `text-green-500` or `text-emerald-500` |
-| Negative / loss | `text-red-500` |
-| Neutral / unknown | `text-muted-foreground` |
+| State             | Class                                  |
+| ----------------- | -------------------------------------- |
+| Positive / gain   | `text-green-500` or `text-emerald-500` |
+| Negative / loss   | `text-red-500`                         |
+| Neutral / unknown | `text-muted-foreground`                |
 
 ## Typography
 
@@ -52,25 +53,31 @@ All financial figures **must** use the `tabular-nums` Tailwind class for digit a
 
 ### Text Sizes
 
-| Context | Size | Weight | Extra |
-|---------|------|--------|-------|
-| KPI card values | `text-2xl` | `font-bold` | `tabular-nums` |
-| Section headings | `text-lg` | `font-semibold` | — |
-| Table headers | `text-sm` | `font-medium` | — |
-| Table data | `text-sm` | normal | `tabular-nums` on numbers |
-| Labels / captions | `text-xs` | `font-medium` | `text-muted-foreground` |
-| Body text | `text-sm` | normal | — |
+| Context           | Size       | Weight          | Extra                     |
+| ----------------- | ---------- | --------------- | ------------------------- |
+| KPI card values   | `text-2xl` | `font-bold`     | `tabular-nums`            |
+| Section headings  | `text-lg`  | `font-semibold` | —                         |
+| Table headers     | `text-sm`  | `font-medium`   | —                         |
+| Table data        | `text-sm`  | normal          | `tabular-nums` on numbers |
+| Labels / captions | `text-xs`  | `font-medium`   | `text-muted-foreground`   |
+| Body text         | `text-sm`  | normal          | —                         |
 
 ## Components
 
 ### Card Structure
 
 ```tsx
-<Card>                          {/* rounded-xl border shadow-sm py-6 */}
-  <CardHeader>                  {/* px-6 gap-2 */}
+<Card>
+  {" "}
+  {/* rounded-xl border shadow-sm py-6 */}
+  <CardHeader>
+    {" "}
+    {/* px-6 gap-2 */}
     <CardTitle>Title</CardTitle> {/* font-semibold leading-none */}
   </CardHeader>
-  <CardContent>                 {/* px-6 */}
+  <CardContent>
+    {" "}
+    {/* px-6 */}
     {/* content */}
   </CardContent>
 </Card>
@@ -78,20 +85,20 @@ All financial figures **must** use the `tabular-nums` Tailwind class for digit a
 
 ### Icon Sizing
 
-| Context | Size |
-|---------|------|
-| Small (badges, inline) | `h-3 w-3` |
-| Standard (buttons, nav) | `h-4 w-4` |
+| Context                       | Size      |
+| ----------------------------- | --------- |
+| Small (badges, inline)        | `h-3 w-3` |
+| Standard (buttons, nav)       | `h-4 w-4` |
 | Large (dialogs, empty states) | `h-8 w-8` |
 
 ### Rounding
 
-| Element | Class |
-|---------|-------|
-| Cards | `rounded-xl` (Card default) |
-| Containers, inputs, buttons | `rounded-md` |
-| Badges, pills, avatars | `rounded-full` |
-| Smaller elements | `rounded-sm` |
+| Element                     | Class                       |
+| --------------------------- | --------------------------- |
+| Cards                       | `rounded-xl` (Card default) |
+| Containers, inputs, buttons | `rounded-md`                |
+| Badges, pills, avatars      | `rounded-full`              |
+| Smaller elements            | `rounded-sm`                |
 
 ## Layout
 
@@ -118,6 +125,7 @@ All financial figures **must** use the `tabular-nums` Tailwind class for digit a
 ### Spacing Scale
 
 Most common values:
+
 - Gaps: `gap-2`, `gap-3`, `gap-4`
 - Padding: `px-3`/`px-4`, `py-2`/`py-3`
 - Vertical stacks: `space-y-4`, `space-y-2`, `space-y-1.5`
@@ -145,7 +153,7 @@ In client-side API responses, Decimal values arrive as strings. Always wrap with
 
 ```tsx
 // Client component — API response has string values
-Number(data.peRatio).toFixed(2)
+Number(data.peRatio).toFixed(2);
 ```
 
 ### SWR-Style Caching
@@ -157,9 +165,9 @@ Number(data.peRatio).toFixed(2)
 ### Null Handling for KPIs
 
 ```tsx
-formatKpi(value)  // Returns "N/A" for null/undefined, formatted string otherwise
+formatKpi(value); // Returns "N/A" for null/undefined, formatted string otherwise
 ```
 
 ---
 
-*Last updated: 2026-03-11*
+_Last updated: 2026-03-11_

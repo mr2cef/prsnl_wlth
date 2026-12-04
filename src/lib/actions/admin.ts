@@ -7,7 +7,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
 export async function adminCreateUser(
-  formData: FormData
+  formData: FormData,
 ): Promise<{ success: true; tempPassword: string }> {
   // Server-side admin check
   const session = await auth.api.getSession({ headers: await headers() });
@@ -52,14 +52,12 @@ export async function adminCreateUser(
     revalidatePath("/admin/users");
     return { success: true, tempPassword };
   } catch (err) {
-    throw new Error(
-      err instanceof Error ? err.message : "Failed to create user"
-    );
+    throw new Error(err instanceof Error ? err.message : "Failed to create user");
   }
 }
 
 export async function adminGetUserDataCounts(
-  userId: string
+  userId: string,
 ): Promise<{ depotCount: number; transactionCount: number; watchlistCount: number }> {
   const session = await auth.api.getSession({ headers: await headers() });
 
@@ -80,9 +78,7 @@ export async function adminGetUserDataCounts(
   return { depotCount, transactionCount, watchlistCount };
 }
 
-export async function adminDeleteUser(
-  userId: string
-): Promise<{ success: true }> {
+export async function adminDeleteUser(userId: string): Promise<{ success: true }> {
   const session = await auth.api.getSession({ headers: await headers() });
 
   if (!session) {
@@ -115,9 +111,7 @@ export async function adminDeleteUser(
   return { success: true };
 }
 
-export async function adminResetUserPassword(
-  userId: string
-): Promise<{ tempPassword: string }> {
+export async function adminResetUserPassword(userId: string): Promise<{ tempPassword: string }> {
   const session = await auth.api.getSession({ headers: await headers() });
 
   if (!session) {

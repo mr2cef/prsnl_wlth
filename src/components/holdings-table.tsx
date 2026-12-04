@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
+import Link from "next/link";
 import {
   Table,
   TableBody,
@@ -8,41 +8,41 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { formatKpi } from '@/lib/format-kpi';
-import { formatNumber, formatCurrency, formatPercent } from '@/lib/format';
-import { Skeleton } from '@/components/ui/skeleton';
-import { PriceSparkline } from '@/components/price-sparkline';
+} from "@/components/ui/table";
+import { formatKpi } from "@/lib/format-kpi";
+import { formatNumber, formatCurrency, formatPercent } from "@/lib/format";
+import { Skeleton } from "@/components/ui/skeleton";
+import { PriceSparkline } from "@/components/price-sparkline";
 
 export interface HoldingRow {
   ticker: string;
-  quantity: string;         // serialized from Decimal.toFixed(6)
-  avgCost: string;          // Decimal.toFixed(4)
-  totalCost: string;        // Decimal.toFixed(2)
+  quantity: string; // serialized from Decimal.toFixed(6)
+  avgCost: string; // Decimal.toFixed(4)
+  totalCost: string; // Decimal.toFixed(2)
   currentPrice: string | null;
-  unrealizedPnl: string | null;     // total P&L incl dividends: (marketValue - totalCost + dividendsReceived)
-  unrealizedPnlPct: string | null;  // total return % incl dividends
+  unrealizedPnl: string | null; // total P&L incl dividends: (marketValue - totalCost + dividendsReceived)
+  unrealizedPnlPct: string | null; // total return % incl dividends
   currency: string;
-  dividendsReceived: string;        // Decimal.toFixed(2), "0.00" if none
-  totalReturnPct: string | null;    // total return % incl dividends, null if no price
+  dividendsReceived: string; // Decimal.toFixed(2), "0.00" if none
+  totalReturnPct: string | null; // total return % incl dividends, null if no price
   // KPI fields — null means no data available (FundamentalsCache miss or null field)
   peRatio: string | null;
   pbRatio: string | null;
-  dividendYield: string | null;  // stored as decimal fraction e.g. 0.023 = 2.3%
+  dividendYield: string | null; // stored as decimal fraction e.g. 0.023 = 2.3%
   debtEquity: string | null;
   evEbitda: string | null;
   sparklineData: Array<{ close: number }>; // empty array = no history; renders — in PriceSparkline
   // FX conversion fields — added by Plan 17-02
-  convertedMarketValue: string | null;  // market value in depot base currency
-  convertedPnl: string | null;          // P&L amount in depot base currency
-  depotCurrency: string;                // depot's base currency for display
-  fxRate: number | null;                // applied FX rate, for tooltip
+  convertedMarketValue: string | null; // market value in depot base currency
+  convertedPnl: string | null; // P&L amount in depot base currency
+  depotCurrency: string; // depot's base currency for display
+  fxRate: number | null; // applied FX rate, for tooltip
 }
 
 interface HoldingsTableProps {
   holdings: HoldingRow[];
-  cashBalance: string;    // Decimal.toFixed(2), "0.00" when no cash
-  depotCurrency: string;  // from depot.currency (e.g. "EUR")
+  cashBalance: string; // Decimal.toFixed(2), "0.00" when no cash
+  depotCurrency: string; // from depot.currency (e.g. "EUR")
   isLoading?: boolean;
   fxUnavailable?: boolean;
   fxTimestamp?: string | null;
@@ -51,15 +51,23 @@ interface HoldingsTableProps {
 
 /** Strip trailing zeros from a fixed-decimal string e.g. "10.000000" -> "10" */
 function stripTrailingZeros(value: string): string {
-  if (!value.includes('.')) return value;
-  return value.replace(/\.?0+$/, '');
+  if (!value.includes(".")) return value;
+  return value.replace(/\.?0+$/, "");
 }
 
-export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading, fxUnavailable, fxTimestamp, hasForeignCurrencies }: HoldingsTableProps) {
-  if (holdings.length === 0 && cashBalance === '0.00') {
+export function HoldingsTable({
+  holdings,
+  cashBalance,
+  depotCurrency,
+  isLoading,
+  fxUnavailable,
+  fxTimestamp,
+  hasForeignCurrencies,
+}: HoldingsTableProps) {
+  if (holdings.length === 0 && cashBalance === "0.00") {
     return (
       <div className="py-12 text-center">
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           No holdings yet. Add your first transaction above.
         </p>
       </div>
@@ -69,12 +77,12 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading,
   return (
     <div className="overflow-x-auto">
       {fxUnavailable && (
-        <div className="text-sm text-muted-foreground bg-muted/50 rounded px-3 py-2 mb-2">
+        <div className="mb-2 rounded bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
           FX rates unavailable — showing native currencies
         </div>
       )}
       {hasForeignCurrencies && fxTimestamp && !fxUnavailable && (
-        <p className="text-xs text-muted-foreground mb-2">FX rates as of {fxTimestamp}</p>
+        <p className="mb-2 text-xs text-muted-foreground">FX rates as of {fxTimestamp}</p>
       )}
       <Table>
         <TableHeader>
@@ -83,7 +91,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading,
             <TableHead>Qty</TableHead>
             <TableHead>Avg Cost</TableHead>
             <TableHead>Current Price</TableHead>
-            <TableHead className="hidden sm:table-cell w-24">Trend</TableHead>
+            <TableHead className="hidden w-24 sm:table-cell">Trend</TableHead>
             <TableHead>Market Value</TableHead>
             <TableHead>Total P&amp;L</TableHead>
             <TableHead>Total Return</TableHead>
@@ -96,20 +104,21 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading,
         </TableHeader>
         <TableBody>
           {holdings.map((row) => {
-            const pnlIsPositive =
-              row.unrealizedPnl !== null && !row.unrealizedPnl.startsWith('-');
-            const pnlIsNegative =
-              row.unrealizedPnl !== null && row.unrealizedPnl.startsWith('-');
+            const pnlIsPositive = row.unrealizedPnl !== null && !row.unrealizedPnl.startsWith("-");
+            const pnlIsNegative = row.unrealizedPnl !== null && row.unrealizedPnl.startsWith("-");
             const pnlClass = pnlIsPositive
-              ? 'text-green-500'
+              ? "text-green-500"
               : pnlIsNegative
-                ? 'text-red-500'
-                : 'text-muted-foreground';
+                ? "text-red-500"
+                : "text-muted-foreground";
 
             return (
               <TableRow key={row.ticker}>
                 <TableCell className="font-medium">
-                  <Link href={`/stocks/${row.ticker}`} className="hover:underline hover:text-primary">
+                  <Link
+                    href={`/stocks/${row.ticker}`}
+                    className="hover:text-primary hover:underline"
+                  >
                     {row.ticker}
                   </Link>
                 </TableCell>
@@ -118,15 +127,15 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading,
                   {formatCurrency(parseFloat(row.avgCost), row.currency)}
                 </TableCell>
                 <TableCell className="tabular-nums">
-                  {isLoading && row.currentPrice === null
-                    ? <Skeleton className="h-4 w-20" />
-                    : row.currentPrice !== null ? (
-                        formatCurrency(parseFloat(row.currentPrice), row.currency)
-                      ) : (
-                        <span className="text-muted-foreground">N/A</span>
-                      )}
+                  {isLoading && row.currentPrice === null ? (
+                    <Skeleton className="h-4 w-20" />
+                  ) : row.currentPrice !== null ? (
+                    formatCurrency(parseFloat(row.currentPrice), row.currency)
+                  ) : (
+                    <span className="text-muted-foreground">N/A</span>
+                  )}
                 </TableCell>
-                <TableCell className="hidden sm:table-cell w-24 p-1">
+                <TableCell className="hidden w-24 p-1 sm:table-cell">
                   <PriceSparkline data={row.sparklineData} />
                 </TableCell>
                 {/* Market Value — dual-currency cell */}
@@ -134,9 +143,12 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading,
                   {row.currentPrice !== null ? (
                     <div>
                       {row.convertedMarketValue !== null ? (
-                        <span title={row.currency !== depotCurrency && row.fxRate != null
-                          ? `1 ${row.currency} = ${row.fxRate.toFixed(4)} ${depotCurrency}`
-                          : undefined}
+                        <span
+                          title={
+                            row.currency !== depotCurrency && row.fxRate != null
+                              ? `1 ${row.currency} = ${row.fxRate.toFixed(4)} ${depotCurrency}`
+                              : undefined
+                          }
                         >
                           {formatCurrency(parseFloat(row.convertedMarketValue), depotCurrency)}
                         </span>
@@ -144,7 +156,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading,
                         <span>
                           {formatCurrency(
                             parseFloat(row.currentPrice) * parseFloat(row.quantity),
-                            row.currency
+                            row.currency,
                           )}
                         </span>
                       )}
@@ -152,7 +164,7 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading,
                         <div className="text-xs text-muted-foreground">
                           {formatCurrency(
                             parseFloat(row.currentPrice) * parseFloat(row.quantity),
-                            row.currency
+                            row.currency,
                           )}
                         </div>
                       )}
@@ -166,9 +178,12 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading,
                   {row.unrealizedPnl !== null ? (
                     <div>
                       {row.convertedPnl !== null ? (
-                        <span title={row.currency !== depotCurrency && row.fxRate != null
-                          ? `1 ${row.currency} = ${row.fxRate.toFixed(4)} ${depotCurrency}`
-                          : undefined}
+                        <span
+                          title={
+                            row.currency !== depotCurrency && row.fxRate != null
+                              ? `1 ${row.currency} = ${row.fxRate.toFixed(4)} ${depotCurrency}`
+                              : undefined
+                          }
                         >
                           {formatCurrency(parseFloat(row.convertedPnl), depotCurrency)}
                         </span>
@@ -192,37 +207,57 @@ export function HoldingsTable({ holdings, cashBalance, depotCurrency, isLoading,
                     <span className="text-muted-foreground">N/A</span>
                   )}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground text-sm tabular-nums">
-                  {isLoading && row.peRatio === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.peRatio)}
+                <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
+                  {isLoading && row.peRatio === null ? (
+                    <Skeleton className="ml-auto h-4 w-10" />
+                  ) : (
+                    formatKpi(row.peRatio)
+                  )}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground text-sm tabular-nums">
-                  {isLoading && row.pbRatio === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.pbRatio)}
+                <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
+                  {isLoading && row.pbRatio === null ? (
+                    <Skeleton className="ml-auto h-4 w-10" />
+                  ) : (
+                    formatKpi(row.pbRatio)
+                  )}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground text-sm tabular-nums">
-                  {isLoading && row.dividendYield === null
-                    ? <Skeleton className="h-4 w-10 ml-auto" />
-                    : row.dividendYield !== null
-                      ? `${formatKpi(String(parseFloat(row.dividendYield) * 100))}%`
-                      : <span className="text-muted-foreground">N/A</span>}
+                <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
+                  {isLoading && row.dividendYield === null ? (
+                    <Skeleton className="ml-auto h-4 w-10" />
+                  ) : row.dividendYield !== null ? (
+                    `${formatKpi(String(parseFloat(row.dividendYield) * 100))}%`
+                  ) : (
+                    <span className="text-muted-foreground">N/A</span>
+                  )}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground text-sm tabular-nums">
-                  {isLoading && row.debtEquity === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.debtEquity)}
+                <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
+                  {isLoading && row.debtEquity === null ? (
+                    <Skeleton className="ml-auto h-4 w-10" />
+                  ) : (
+                    formatKpi(row.debtEquity)
+                  )}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground text-sm tabular-nums">
-                  {isLoading && row.evEbitda === null ? <Skeleton className="h-4 w-10 ml-auto" /> : formatKpi(row.evEbitda)}
+                <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
+                  {isLoading && row.evEbitda === null ? (
+                    <Skeleton className="ml-auto h-4 w-10" />
+                  ) : (
+                    formatKpi(row.evEbitda)
+                  )}
                 </TableCell>
               </TableRow>
             );
           })}
-          {cashBalance !== '0.00' && (
+          {cashBalance !== "0.00" && (
             <TableRow className="border-t border-border/50">
               <TableCell className="font-medium text-muted-foreground italic">CASH</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
-              <TableCell className={`tabular-nums ${parseFloat(cashBalance) < 0 ? 'text-red-500' : ''}`}>
+              <TableCell
+                className={`tabular-nums ${parseFloat(cashBalance) < 0 ? "text-red-500" : ""}`}
+              >
                 {formatCurrency(parseFloat(cashBalance), depotCurrency)}
               </TableCell>
-              <TableCell className="hidden sm:table-cell text-muted-foreground">—</TableCell>
+              <TableCell className="hidden text-muted-foreground sm:table-cell">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>
               <TableCell className="text-muted-foreground">—</TableCell>

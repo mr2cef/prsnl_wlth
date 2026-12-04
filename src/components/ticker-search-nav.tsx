@@ -9,7 +9,10 @@ interface TickerSearchNavProps {
   className?: string;
 }
 
-export function TickerSearchNav({ placeholder = "Jump to ticker...", className }: TickerSearchNavProps) {
+export function TickerSearchNav({
+  placeholder = "Jump to ticker...",
+  className,
+}: TickerSearchNavProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
 

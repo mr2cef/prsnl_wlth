@@ -9,7 +9,7 @@
  * finnhub on throw) → write to cache → return. Never throws to caller.
  */
 
-import { after } from 'next/server';
+import { after } from "next/server";
 import {
   isPriceStale,
   isFundamentalsStale,
@@ -17,16 +17,14 @@ import {
   readFundamentals,
   writePriceCache,
   writeFundamentalsCache,
-} from './cache';
-import { yahooProvider } from './yahoo-provider';
-import { finnhubProvider } from './finnhub-provider';
-import type { StockFundamentals, StockQuote } from './provider';
+} from "./cache";
+import { yahooProvider } from "./yahoo-provider";
+import { finnhubProvider } from "./finnhub-provider";
+import type { StockFundamentals, StockQuote } from "./provider";
 
 // Maps a PriceCache DB row to StockQuote. PriceCache stores price as `close`
 // (date-series schema); StockQuote exposes it as `price`.
-function priceCacheToQuote(
-  row: Awaited<ReturnType<typeof readLatestPrice>>
-): StockQuote | null {
+function priceCacheToQuote(row: Awaited<ReturnType<typeof readLatestPrice>>): StockQuote | null {
   if (!row) return null;
   return {
     ticker: row.ticker,
@@ -63,9 +61,7 @@ export async function getCachedQuote(ticker: string): Promise<StockQuote | null>
  * getCachedFundamentals — returns the latest StockFundamentals for ticker, from cache if fresh.
  * Returns null if both providers fail. Never throws.
  */
-export async function getCachedFundamentals(
-  ticker: string
-): Promise<StockFundamentals | null> {
+export async function getCachedFundamentals(ticker: string): Promise<StockFundamentals | null> {
   // Cache hit
   const stale = await isFundamentalsStale(ticker);
   if (!stale) {
@@ -140,9 +136,7 @@ async function fetchQuoteWithFallback(ticker: string): Promise<StockQuote | null
   }
 }
 
-async function fetchFundamentalsWithFallback(
-  ticker: string
-): Promise<StockFundamentals | null> {
+async function fetchFundamentalsWithFallback(ticker: string): Promise<StockFundamentals | null> {
   try {
     const result = await yahooProvider.getFundamentals(ticker);
     if (result !== null) return result;

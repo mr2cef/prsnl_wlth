@@ -1,7 +1,7 @@
-import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { NextRequest } from 'next/server';
-import { z } from 'zod';
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { NextRequest } from "next/server";
+import { z } from "zod";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -12,9 +12,9 @@ const AssignTagsSchema = z.object({
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { "Content-Type": "application/json" },
     });
   }
 
@@ -26,25 +26,25 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     select: { id: true },
   });
   if (!entry) {
-    return new Response(JSON.stringify({ error: 'Not found' }), {
+    return new Response(JSON.stringify({ error: "Not found" }), {
       status: 404,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { "Content-Type": "application/json" },
     });
   }
 
   const body = await request.json().catch(() => null);
   if (!body) {
-    return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
+    return new Response(JSON.stringify({ error: "Invalid JSON" }), {
       status: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { "Content-Type": "application/json" },
     });
   }
 
   const result = AssignTagsSchema.safeParse(body);
   if (!result.success) {
     return new Response(
-      JSON.stringify({ error: 'Validation failed', details: result.error.flatten() }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } }
+      JSON.stringify({ error: "Validation failed", details: result.error.flatten() }),
+      { status: 400, headers: { "Content-Type": "application/json" } },
     );
   }
 
@@ -57,9 +57,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       select: { id: true },
     });
     if (ownedTags.length !== tagIds.length) {
-      return new Response(JSON.stringify({ error: 'Invalid tag IDs' }), {
+      return new Response(JSON.stringify({ error: "Invalid tag IDs" }), {
         status: 400,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       });
     }
   }
@@ -68,7 +68,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   await prisma.$transaction([
     prisma.watchlistTag.deleteMany({ where: { entryId: id } }),
     prisma.watchlistTag.createMany({
-      data: tagIds.map(tagId => ({ entryId: id, tagId })),
+      data: tagIds.map((tagId) => ({ entryId: id, tagId })),
     }),
   ]);
 

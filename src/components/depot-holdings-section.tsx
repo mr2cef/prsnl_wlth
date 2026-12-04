@@ -63,7 +63,7 @@ export function DepotHoldingsSection({
       try {
         const res = await fetch(`/api/stocks/${ticker.toUpperCase()}`);
         if (!res.ok) return;
-        const data = await res.json() as {
+        const data = (await res.json()) as {
           fundamentals?: { peRatio: number | null; pbRatio: number | null } | null;
         };
         if (data.fundamentals?.peRatio != null || data.fundamentals?.pbRatio != null) {
@@ -111,7 +111,7 @@ export function DepotHoldingsSection({
         hasForeignCurrencies={hasForeignCurrencies}
       />
       {totalMarketValue !== null && (
-        <div className="flex justify-end text-sm text-muted-foreground pt-1">
+        <div className="flex justify-end pt-1 text-sm text-muted-foreground">
           <span>
             Total:{" "}
             <span className="font-medium text-foreground tabular-nums">

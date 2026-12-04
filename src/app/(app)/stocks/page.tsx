@@ -15,23 +15,18 @@ export default function StocksLandingPage() {
 
   return (
     <div className="p-4 md:p-6">
-      <div className="max-w-lg mx-auto mt-12 md:mt-24">
-        <div className="flex flex-col items-center gap-4 mb-8">
-          <div className="h-12 w-12 rounded-lg bg-accent flex items-center justify-center">
+      <div className="mx-auto mt-12 max-w-lg md:mt-24">
+        <div className="mb-8 flex flex-col items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-accent">
             <BarChart2 className="h-6 w-6 text-accent-foreground" />
           </div>
           <h1 className="text-2xl font-semibold text-foreground">Stock Analysis</h1>
-          <p className="text-muted-foreground text-center">
+          <p className="text-center text-muted-foreground">
             Search for any stock to view price chart, fundamentals, and DCF analysis.
           </p>
         </div>
 
-        <TickerSearchInput
-          value={query}
-          onChange={setQuery}
-          onSelect={handleSelect}
-          mode="BUY"
-        />
+        <TickerSearchInput value={query} onChange={setQuery} onSelect={handleSelect} mode="BUY" />
       </div>
     </div>
   );

@@ -34,13 +34,13 @@ Open [http://localhost:3000](http://localhost:3000) and log in with `admin@depot
 
 All five variables are required. Copy `.env.example` to `.env` and set each one.
 
-| Variable | Purpose | How to get it | Example | Required |
-|---|---|---|---|---|
-| `DATABASE_URL` | Path to the SQLite database file | Use the default for local dev | `file:./dev.db` | Yes |
-| `BETTER_AUTH_SECRET` | Signs session tokens and cookies | Run `openssl rand -base64 32` | `dK9...` (32+ chars) | Yes |
-| `BETTER_AUTH_URL` | Base URL for auth redirects | Your app's URL | `http://localhost:3000` | Yes |
-| `NEXT_PUBLIC_APP_URL` | Client-visible base URL | Matches `BETTER_AUTH_URL` locally; may differ behind a reverse proxy | `http://localhost:3000` | Yes |
-| `FINNHUB_API_KEY` | Fetches live stock prices and fundamentals | Free key at [finnhub.io](https://finnhub.io) | `d1abc...` | No* |
+| Variable              | Purpose                                    | How to get it                                                        | Example                 | Required |
+| --------------------- | ------------------------------------------ | -------------------------------------------------------------------- | ----------------------- | -------- |
+| `DATABASE_URL`        | Path to the SQLite database file           | Use the default for local dev                                        | `file:./dev.db`         | Yes      |
+| `BETTER_AUTH_SECRET`  | Signs session tokens and cookies           | Run `openssl rand -base64 32`                                        | `dK9...` (32+ chars)    | Yes      |
+| `BETTER_AUTH_URL`     | Base URL for auth redirects                | Your app's URL                                                       | `http://localhost:3000` | Yes      |
+| `NEXT_PUBLIC_APP_URL` | Client-visible base URL                    | Matches `BETTER_AUTH_URL` locally; may differ behind a reverse proxy | `http://localhost:3000` | Yes      |
+| `FINNHUB_API_KEY`     | Fetches live stock prices and fundamentals | Free key at [finnhub.io](https://finnhub.io)                         | `d1abc...`              | No*      |
 
 *The app starts and runs without `FINNHUB_API_KEY`, but live market data will not be available.
 
@@ -89,6 +89,7 @@ npx tsx scripts/seed-admin.ts
 ```
 
 This creates:
+
 - Email: `admin@depot.local`
 - Password: `admin1234`
 - Role: `admin`

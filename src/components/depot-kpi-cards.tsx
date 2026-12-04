@@ -23,8 +23,7 @@ export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
 
   // CAGR: (totalDepotValue / investedCapital)^(1/years) - 1
   const daysBetween =
-    (new Date(last.date).getTime() - new Date(first.date).getTime()) /
-    (1000 * 60 * 60 * 24);
+    (new Date(last.date).getTime() - new Date(first.date).getTime()) / (1000 * 60 * 60 * 24);
   const years = daysBetween / 365.25;
   const cagr =
     years > 0 && totalInvested > 0
@@ -69,12 +68,8 @@ export function DepotKpiCards({ data, currency }: DepotKpiCardsProps) {
           <CardContent className="px-4 py-0">
             <p className="text-xs text-muted-foreground">{kpi.label}</p>
             <p
-              className={`text-2xl font-bold tabular-nums mt-0.5 ${
-                kpi.colored
-                  ? kpi.positive
-                    ? "text-green-500"
-                    : "text-red-500"
-                  : "text-foreground"
+              className={`mt-0.5 text-2xl font-bold tabular-nums ${
+                kpi.colored ? (kpi.positive ? "text-green-500" : "text-red-500") : "text-foreground"
               }`}
             >
               {kpi.value}

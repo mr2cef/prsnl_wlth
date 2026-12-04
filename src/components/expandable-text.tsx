@@ -9,11 +9,7 @@ interface ExpandableTextProps {
   className?: string;
 }
 
-export function ExpandableText({
-  text,
-  maxLength = 300,
-  className,
-}: ExpandableTextProps) {
+export function ExpandableText({ text, maxLength = 300, className }: ExpandableTextProps) {
   const [expanded, setExpanded] = useState(false);
 
   if (text.length <= maxLength) {
@@ -22,9 +18,7 @@ export function ExpandableText({
 
   return (
     <div>
-      <p className={className}>
-        {expanded ? text : text.slice(0, maxLength) + "..."}
-      </p>
+      <p className={className}>{expanded ? text : text.slice(0, maxLength) + "..."}</p>
       <Button
         variant="ghost"
         size="sm"

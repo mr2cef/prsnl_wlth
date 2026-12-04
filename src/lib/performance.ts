@@ -1,15 +1,15 @@
-import { Prisma } from '@/generated/prisma/client';
-import { prisma } from '@/lib/prisma';
-import YahooFinance from 'yahoo-finance2';
-import { eachDayOfInterval, format } from 'date-fns';
+import { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+import YahooFinance from "yahoo-finance2";
+import { eachDayOfInterval, format } from "date-fns";
 
 const yf = new YahooFinance();
 
 export interface ChartPoint {
-  date: string;           // ISO date string "YYYY-MM-DD"
+  date: string; // ISO date string "YYYY-MM-DD"
   investedCapital: number; // Decimal -> number at serialization
-  stockHoldings: number;   // Current market value of stock positions
-  cashBalance: number;     // Running cash balance (clamped >= 0 for chart rendering)
+  stockHoldings: number; // Current market value of stock positions
+  cashBalance: number; // Running cash balance (clamped >= 0 for chart rendering)
   totalDepotValue: number; // stockHoldings + cashBalance
   dividendAccumulated: number; // Running total of dividend income received
 }
@@ -56,7 +56,7 @@ export async function computePerformanceTimeline(
   const allTickers = [
     ...new Set(
       transactions
-        .filter((t) => (t.type === 'BUY' || t.type === 'SELL') && t.ticker != null)
+        .filter((t) => (t.type === "BUY" || t.type === "SELL") && t.ticker != null)
         .map((t) => t.ticker as string),
     ),
   ];
@@ -77,7 +77,7 @@ export async function computePerformanceTimeline(
     // Build price map: "TICKER:YYYY-MM-DD" -> close price as number
     for (const p of cachedPrices) {
       if (p.close != null) {
-        const dateStr = format(p.date, 'yyyy-MM-dd');
+        const dateStr = format(p.date, "yyyy-MM-dd");
         priceMap.set(`${p.ticker}:${dateStr}`, p.close.toNumber());
       }
     }
@@ -87,7 +87,7 @@ export async function computePerformanceTimeline(
       // Check coverage for this ticker — backfill if less than 80% of trading days
       // (weekends/holidays mean ~70% of calendar days have prices normally)
       const coveredDays = days.filter((d) =>
-        priceMap.has(`${ticker}:${format(d, 'yyyy-MM-dd')}`),
+        priceMap.has(`${ticker}:${format(d, "yyyy-MM-dd")}`),
       ).length;
       const coverageRatio = days.length > 0 ? coveredDays / days.length : 1;
 
@@ -96,7 +96,7 @@ export async function computePerformanceTimeline(
           const historical = await yf.historical(ticker, {
             period1: rangeStart,
             period2: rangeEnd,
-            interval: '1d',
+            interval: "1d",
           });
 
           if (historical.length > 0) {
@@ -127,7 +127,7 @@ export async function computePerformanceTimeline(
             // Add to the in-memory price map
             for (const row of historical) {
               if (row.close != null) {
-                const dateStr = format(new Date(row.date), 'yyyy-MM-dd');
+                const dateStr = format(new Date(row.date), "yyyy-MM-dd");
                 priceMap.set(`${ticker}:${dateStr}`, row.close);
               }
             }
@@ -141,12 +141,10 @@ export async function computePerformanceTimeline(
 
   // Step 3: Incremental replay loop
   // Sort transactions by date ASC (should already be, but ensure)
-  const sortedTxns = [...transactions].sort(
-    (a, b) => a.date.getTime() - b.date.getTime(),
-  );
+  const sortedTxns = [...transactions].sort((a, b) => a.date.getTime() - b.date.getTime());
 
   // Determine if depot uses explicit cash tracking (has CASH_IN transactions)
-  const hasCashInTxns = sortedTxns.some((t) => t.type === 'CASH_IN');
+  const hasCashInTxns = sortedTxns.some((t) => t.type === "CASH_IN");
 
   const runningHoldings = new Map<string, Prisma.Decimal>();
   let investedCapital = new Prisma.Decimal(0);
@@ -165,13 +163,13 @@ export async function computePerformanceTimeline(
       const txn = sortedTxns[txnIdx];
       const fxRate = txn.fxRate;
 
-      if (txn.type === 'CASH_IN') {
+      if (txn.type === "CASH_IN") {
         cashBalance = cashBalance.plus(txn.price.times(fxRate));
         investedCapital = investedCapital.plus(txn.price.times(fxRate));
-      } else if (txn.type === 'CASH_OUT') {
+      } else if (txn.type === "CASH_OUT") {
         cashBalance = cashBalance.minus(txn.price.times(fxRate));
         investedCapital = investedCapital.minus(txn.price.times(fxRate));
-      } else if (txn.type === 'BUY' && txn.ticker != null && txn.quantity != null) {
+      } else if (txn.type === "BUY" && txn.ticker != null && txn.quantity != null) {
         // Add to holdings quantity
         const current = runningHoldings.get(txn.ticker) ?? new Prisma.Decimal(0);
         runningHoldings.set(txn.ticker, current.plus(txn.quantity));
@@ -185,7 +183,7 @@ export async function computePerformanceTimeline(
             .plus(txn.quantity.times(txn.price).times(fxRate))
             .plus(txn.fees.times(fxRate));
         }
-      } else if (txn.type === 'SELL' && txn.ticker != null && txn.quantity != null) {
+      } else if (txn.type === "SELL" && txn.ticker != null && txn.quantity != null) {
         // Reduce holdings quantity
         const current = runningHoldings.get(txn.ticker) ?? new Prisma.Decimal(0);
         const newQty = current.minus(txn.quantity);
@@ -204,7 +202,7 @@ export async function computePerformanceTimeline(
             .minus(txn.quantity.times(txn.price).times(fxRate))
             .plus(txn.fees.times(fxRate));
         }
-      } else if (txn.type === 'DIVIDEND') {
+      } else if (txn.type === "DIVIDEND") {
         // Accumulate dividend income: price field holds the total dividend amount
         dividendAccumulated = dividendAccumulated.plus(txn.price.times(fxRate));
         // Dividends add to cash balance
@@ -215,7 +213,7 @@ export async function computePerformanceTimeline(
     }
 
     // Compute stock market value for this day
-    const dateStr = format(day, 'yyyy-MM-dd');
+    const dateStr = format(day, "yyyy-MM-dd");
     let allPricesAvailable = true;
     let marketValue = new Prisma.Decimal(0);
 

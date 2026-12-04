@@ -73,7 +73,7 @@ export function ForcedPasswordChangeModal() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="forced-current-password">Temporary password</Label>
-            <p className="text-xs text-muted-foreground -mt-1">
+            <p className="-mt-1 text-xs text-muted-foreground">
               Enter the temporary password you were given.
             </p>
             <Input

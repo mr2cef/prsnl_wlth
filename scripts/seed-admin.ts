@@ -33,7 +33,10 @@ async function main() {
     const saltBytes = crypto.getRandomValues(new Uint8Array(16));
     const salt = bytesToHex(saltBytes);
     const key = await scryptAsync("admin1234".normalize("NFKC"), salt, {
-      N: 16384, r: 16, p: 1, dkLen: 64,
+      N: 16384,
+      r: 16,
+      p: 1,
+      dkLen: 64,
       maxmem: 128 * 16384 * 16 * 2,
     });
     const hashedPassword = `${salt}:${bytesToHex(key)}`;
@@ -51,7 +54,10 @@ async function main() {
   const saltBytes = crypto.getRandomValues(new Uint8Array(16));
   const salt = bytesToHex(saltBytes);
   const key = await scryptAsync("admin1234".normalize("NFKC"), salt, {
-    N: 16384, r: 16, p: 1, dkLen: 64,
+    N: 16384,
+    r: 16,
+    p: 1,
+    dkLen: 64,
     maxmem: 128 * 16384 * 16 * 2,
   });
   const hashedPassword = `${salt}:${bytesToHex(key)}`;

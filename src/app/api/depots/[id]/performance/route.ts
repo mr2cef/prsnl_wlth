@@ -43,18 +43,10 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   });
 
   try {
-    const timeline = await computePerformanceTimeline(
-      transactions,
-      depot.currency,
-      from,
-      to,
-    );
+    const timeline = await computePerformanceTimeline(transactions, depot.currency, from, to);
 
     return Response.json(timeline);
   } catch {
-    return Response.json(
-      { error: "Failed to compute performance data" },
-      { status: 500 },
-    );
+    return Response.json({ error: "Failed to compute performance data" }, { status: 500 });
   }
 }

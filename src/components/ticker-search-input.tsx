@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useState, useEffect, useRef } from 'react';
-import { Input } from '@/components/ui/input';
+import { useState, useEffect, useRef } from "react";
+import { Input } from "@/components/ui/input";
 
 export interface StockSearchResult {
   symbol: string;
@@ -14,7 +14,7 @@ interface TickerSearchInputProps {
   value: string;
   onChange: (value: string) => void;
   onSelect: (result: StockSearchResult) => void;
-  mode: 'BUY' | 'SELL' | 'DIVIDEND';
+  mode: "BUY" | "SELL" | "DIVIDEND";
   sellOptions?: Array<{ symbol: string; quantity: string }>;
   disabled?: boolean;
 }
@@ -37,7 +37,7 @@ export function TickerSearchInput({
     // Always clear debounce timer at top
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
-    if (mode === 'SELL' || mode === 'DIVIDEND') {
+    if (mode === "SELL" || mode === "DIVIDEND") {
       if (value.length < 1) {
         setResults([]);
         setShowDropdown(false);
@@ -50,8 +50,8 @@ export function TickerSearchInput({
         .map((o): StockSearchResult => ({
           symbol: o.symbol,
           name: `${o.quantity} shares`,
-          exchDisp: '',
-          exchange: '',
+          exchDisp: "",
+          exchange: "",
         }));
       setResults(filtered);
       setShowDropdown(true);
@@ -74,7 +74,7 @@ export function TickerSearchInput({
 
     setIsSearching(true);
     debounceRef.current = setTimeout(() => {
-      fetch('/api/stocks/search?q=' + encodeURIComponent(value))
+      fetch("/api/stocks/search?q=" + encodeURIComponent(value))
         .then((r) => r.json())
         .then((data: StockSearchResult[]) => {
           cacheRef.current.set(cacheKey, data);
@@ -117,7 +117,7 @@ export function TickerSearchInput({
                 <li key={r.symbol}>
                   <button
                     type="button"
-                    className="w-full text-left px-4 py-3 hover:bg-accent/50 transition-colors"
+                    className="w-full px-4 py-3 text-left transition-colors hover:bg-accent/50"
                     onMouseDown={(e) => {
                       e.preventDefault();
                       onSelect(r);
@@ -125,7 +125,8 @@ export function TickerSearchInput({
                     }}
                   >
                     <span className="text-sm font-medium text-foreground">
-                      {r.symbol} — {r.name}{r.exchDisp ? ` (${r.exchDisp})` : ''}
+                      {r.symbol} — {r.name}
+                      {r.exchDisp ? ` (${r.exchDisp})` : ""}
                     </span>
                   </button>
                 </li>

@@ -31,10 +31,7 @@ interface DataCounts {
   watchlistCount: number;
 }
 
-export function AdminDeleteUserDialog({
-  user,
-  onClose,
-}: AdminDeleteUserDialogProps) {
+export function AdminDeleteUserDialog({ user, onClose }: AdminDeleteUserDialogProps) {
   const [confirmName, setConfirmName] = useState("");
   const [counts, setCounts] = useState<DataCounts | null>(null);
   const [isLoadingCounts, setIsLoadingCounts] = useState(false);
@@ -96,10 +93,8 @@ export function AdminDeleteUserDialog({
                 <span>
                   This will permanently delete{" "}
                   <strong>{plural(counts.depotCount, "depot", "depots")}</strong>,{" "}
-                  <strong>
-                    {plural(counts.transactionCount, "transaction", "transactions")}
-                  </strong>
-                  , and{" "}
+                  <strong>{plural(counts.transactionCount, "transaction", "transactions")}</strong>,
+                  and{" "}
                   <strong>
                     {plural(counts.watchlistCount, "watchlist entry", "watchlist entries")}
                   </strong>
@@ -128,11 +123,7 @@ export function AdminDeleteUserDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-          <Button
-            onClick={handleDelete}
-            disabled={!canDelete}
-            variant="destructive"
-          >
+          <Button onClick={handleDelete} disabled={!canDelete} variant="destructive">
             {isDeleting ? "Deleting..." : "Delete User"}
           </Button>
         </AlertDialogFooter>

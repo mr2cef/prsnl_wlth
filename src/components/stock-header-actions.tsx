@@ -31,7 +31,7 @@ export function StockHeaderActions({
   const [watchlistId, setWatchlistId] = useState(initialWatchlistId);
   const [watchlistLoading, setWatchlistLoading] = useState(false);
   const [selectedDepotId, setSelectedDepotId] = useState<string>(
-    depots.length === 1 ? depots[0].id : ""
+    depots.length === 1 ? depots[0].id : "",
   );
   const [buyDialogOpen, setBuyDialogOpen] = useState(false);
   const [pendingBuy, setPendingBuy] = useState(false);
@@ -90,7 +90,7 @@ export function StockHeaderActions({
       {watchlistId ? (
         <Badge
           variant="secondary"
-          className="cursor-pointer flex items-center gap-1 px-3 py-1 text-sm hover:bg-muted-foreground/20 transition-colors"
+          className="flex cursor-pointer items-center gap-1 px-3 py-1 text-sm transition-colors hover:bg-muted-foreground/20"
           onClick={toggleWatchlist}
           aria-disabled={watchlistLoading}
         >
@@ -98,13 +98,8 @@ export function StockHeaderActions({
           Watching
         </Badge>
       ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={toggleWatchlist}
-          disabled={watchlistLoading}
-        >
-          <Eye className="h-4 w-4 mr-1.5" />
+        <Button variant="outline" size="sm" onClick={toggleWatchlist} disabled={watchlistLoading}>
+          <Eye className="mr-1.5 h-4 w-4" />
           Add to Watchlist
         </Button>
       )}
@@ -112,7 +107,7 @@ export function StockHeaderActions({
       {/* Buy button — only show if user has depots */}
       {depots.length > 0 && !pendingBuy && (
         <Button size="sm" onClick={handleBuyClick}>
-          <ShoppingCart className="h-4 w-4 mr-1.5" />
+          <ShoppingCart className="mr-1.5 h-4 w-4" />
           Buy
         </Button>
       )}
@@ -132,11 +127,7 @@ export function StockHeaderActions({
               ))}
             </SelectContent>
           </Select>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setPendingBuy(false)}
-          >
+          <Button variant="ghost" size="sm" onClick={() => setPendingBuy(false)}>
             Cancel
           </Button>
         </div>

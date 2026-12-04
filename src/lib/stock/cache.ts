@@ -9,12 +9,12 @@
  * Always upsert Stock first before writing either cache table.
  */
 
-import { prisma } from '@/lib/prisma';
-import type { StockFundamentals, StockQuote } from './provider';
+import { prisma } from "@/lib/prisma";
+import type { StockFundamentals, StockQuote } from "./provider";
 
 // ─── TTL constants ────────────────────────────────────────────────────────────
 
-const PRICE_TTL_MS = 24 * 60 * 60 * 1000;       // 24 hours
+const PRICE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const FUNDAMENTALS_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 // ─── Staleness checks ─────────────────────────────────────────────────────────
@@ -26,7 +26,7 @@ const FUNDAMENTALS_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 export async function isPriceStale(ticker: string): Promise<boolean> {
   const row = await prisma.priceCache.findFirst({
     where: { ticker },
-    orderBy: { date: 'desc' },
+    orderBy: { date: "desc" },
     select: { date: true },
   });
   if (!row) return true;
@@ -56,10 +56,7 @@ export async function isFundamentalsStale(ticker: string): Promise<boolean> {
  * - open = null, high = null, low = null, volume = null  (single-price quote)
  * - currency = quote.currency ?? 'USD'   (PriceCache.currency is NOT NULL)
  */
-export async function writePriceCache(
-  ticker: string,
-  quote: StockQuote
-): Promise<void> {
+export async function writePriceCache(ticker: string, quote: StockQuote): Promise<void> {
   // Upsert parent Stock row to satisfy FK constraint.
   // Write name/currency when available — omit the key entirely when null so Prisma
   // does not overwrite a previously stored non-null value.
@@ -86,11 +83,11 @@ export async function writePriceCache(
       high: null,
       low: null,
       volume: null,
-      currency: quote.currency ?? 'USD',
+      currency: quote.currency ?? "USD",
     },
     update: {
       close: quote.price,
-      currency: quote.currency ?? 'USD',
+      currency: quote.currency ?? "USD",
     },
   });
 }
@@ -101,7 +98,7 @@ export async function writePriceCache(
  */
 export async function writeFundamentalsCache(
   ticker: string,
-  fundamentals: StockFundamentals
+  fundamentals: StockFundamentals,
 ): Promise<void> {
   // Upsert parent Stock row to satisfy FK constraint
   // Write sector/industry when available — use ?? undefined so null values do not
@@ -167,7 +164,7 @@ export async function writeFundamentalsCache(
 export async function readLatestPrice(ticker: string) {
   return prisma.priceCache.findFirst({
     where: { ticker },
-    orderBy: { date: 'desc' },
+    orderBy: { date: "desc" },
   });
 }
 

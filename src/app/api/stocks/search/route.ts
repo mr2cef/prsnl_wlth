@@ -1,21 +1,25 @@
-import { auth } from '@/lib/auth';
-import { NextRequest, NextResponse } from 'next/server';
-import YahooFinance from 'yahoo-finance2';
+import { auth } from "@/lib/auth";
+import { NextRequest, NextResponse } from "next/server";
+import YahooFinance from "yahoo-finance2";
 
 // Instantiate once — the v3 API is instance-based (matches yahoo-provider.ts pattern)
 const yf = new YahooFinance();
 
-const TRADEABLE_QUOTE_TYPES = new Set(['EQUITY', 'ETF', 'MUTUALFUND']);
+const TRADEABLE_QUOTE_TYPES = new Set(["EQUITY", "ETF", "MUTUALFUND"]);
 
 export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const q = request.nextUrl.searchParams.get('q') ?? '';
+  const q = request.nextUrl.searchParams.get("q") ?? "";
   if (q.length < 2) return NextResponse.json([]);
 
   try {
-    const result = await yf.search(q, { quotesCount: 10, newsCount: 0 }, { validateResult: false }) as {
+    const result = (await yf.search(
+      q,
+      { quotesCount: 10, newsCount: 0 },
+      { validateResult: false },
+    )) as {
       quotes?: Array<Record<string, unknown>>;
     };
 
@@ -23,8 +27,8 @@ export async function GET(request: NextRequest) {
       .filter(
         (r) =>
           r.isYahooFinance === true &&
-          typeof r.quoteType === 'string' &&
-          TRADEABLE_QUOTE_TYPES.has(r.quoteType)
+          typeof r.quoteType === "string" &&
+          TRADEABLE_QUOTE_TYPES.has(r.quoteType),
       )
       .slice(0, 5)
       .map((r) => ({

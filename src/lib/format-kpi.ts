@@ -1,4 +1,4 @@
-import { formatNumber } from '@/lib/format';
+import { formatNumber } from "@/lib/format";
 
 /**
  * Format a KPI value for display.
@@ -9,8 +9,8 @@ import { formatNumber } from '@/lib/format';
  * Never returns '0' for missing data — always 'N/A'.
  */
 export function formatKpi(value: string | null | undefined, decimals = 2): string {
-  if (value == null) return 'N/A';
+  if (value == null) return "N/A";
   const num = parseFloat(value);
-  if (!isFinite(num)) return 'N/A';
+  if (!isFinite(num)) return "N/A";
   return formatNumber(num, decimals);
 }

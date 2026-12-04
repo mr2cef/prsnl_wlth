@@ -14,10 +14,7 @@ export async function GET(request: NextRequest) {
       AND: [
         { NOT: { id: session.user.id } }, // Exclude self
         {
-          OR: [
-            { email: { contains: q } },
-            { name: { contains: q } },
-          ],
+          OR: [{ email: { contains: q } }, { name: { contains: q } }],
         },
       ],
     },

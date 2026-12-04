@@ -79,11 +79,9 @@ export function DepotPageClient({
       {/* Transaction history section */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-foreground">
-            Transaction History
-          </h2>
+          <h2 className="text-lg font-semibold text-foreground">Transaction History</h2>
           {canWrite && (
-            <div className="hidden sm:flex items-center gap-3">
+            <div className="hidden items-center gap-3 sm:flex">
               <BulkTransactionForm depotId={depotId} onSubmitted={handleMutation} />
               <CsvImportDialog depotId={depotId} onImported={handleMutation} />
             </div>

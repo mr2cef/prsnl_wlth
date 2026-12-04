@@ -1,85 +1,93 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { useState } from "react";
+import { useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { PlusIcon, Trash2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 
 // Per-row schema (string-based, mirrors add-transaction-dialog pattern)
-const rowSchema = z.object({
-  type: z.enum(['BUY', 'SELL', 'CASH_IN', 'CASH_OUT', 'DIVIDEND']),
-  ticker: z.string().max(20).optional(),
-  date: z.string().min(1, 'Required'),
-  quantity: z.string().optional(),
-  price: z.string().optional(),
-  amount: z.string().optional(),
-  fees: z.string(),
-  currency: z.string().length(3, 'Must be 3 letters'),
-  notes: z.string().max(500).optional(),
-}).superRefine((data, ctx) => {
-  if (data.type === 'BUY' || data.type === 'SELL') {
-    if (!data.ticker?.trim()) ctx.addIssue({ code: 'custom', path: ['ticker'], message: 'Required' });
-    if (!data.quantity?.trim()) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Required' });
-    if (!data.price?.trim()) ctx.addIssue({ code: 'custom', path: ['price'], message: 'Required' });
-  }
-  if (data.type === 'DIVIDEND') {
-    if (!data.ticker?.trim()) ctx.addIssue({ code: 'custom', path: ['ticker'], message: 'Required' });
-    if (!data.amount?.trim()) ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Required' });
-  }
-  if (data.type === 'CASH_IN' || data.type === 'CASH_OUT') {
-    if (!data.amount?.trim()) ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Required' });
-  }
-});
+const rowSchema = z
+  .object({
+    type: z.enum(["BUY", "SELL", "CASH_IN", "CASH_OUT", "DIVIDEND"]),
+    ticker: z.string().max(20).optional(),
+    date: z.string().min(1, "Required"),
+    quantity: z.string().optional(),
+    price: z.string().optional(),
+    amount: z.string().optional(),
+    fees: z.string(),
+    currency: z.string().length(3, "Must be 3 letters"),
+    notes: z.string().max(500).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type === "BUY" || data.type === "SELL") {
+      if (!data.ticker?.trim())
+        ctx.addIssue({ code: "custom", path: ["ticker"], message: "Required" });
+      if (!data.quantity?.trim())
+        ctx.addIssue({ code: "custom", path: ["quantity"], message: "Required" });
+      if (!data.price?.trim())
+        ctx.addIssue({ code: "custom", path: ["price"], message: "Required" });
+    }
+    if (data.type === "DIVIDEND") {
+      if (!data.ticker?.trim())
+        ctx.addIssue({ code: "custom", path: ["ticker"], message: "Required" });
+      if (!data.amount?.trim())
+        ctx.addIssue({ code: "custom", path: ["amount"], message: "Required" });
+    }
+    if (data.type === "CASH_IN" || data.type === "CASH_OUT") {
+      if (!data.amount?.trim())
+        ctx.addIssue({ code: "custom", path: ["amount"], message: "Required" });
+    }
+  });
 
-const bulkSchema = z.object({ rows: z.array(rowSchema).min(1, 'Add at least one row') });
+const bulkSchema = z.object({ rows: z.array(rowSchema).min(1, "Add at least one row") });
 type BulkFormValues = z.infer<typeof bulkSchema>;
 
-function makeEmptyRow(): BulkFormValues['rows'][0] {
+function makeEmptyRow(): BulkFormValues["rows"][0] {
   return {
-    type: 'BUY',
-    ticker: '',
-    date: new Date().toISOString().split('T')[0],
-    quantity: '',
-    price: '',
-    amount: '',
-    fees: '0',
-    currency: 'EUR',
-    notes: '',
+    type: "BUY",
+    ticker: "",
+    date: new Date().toISOString().split("T")[0],
+    quantity: "",
+    price: "",
+    amount: "",
+    fees: "0",
+    currency: "EUR",
+    notes: "",
   };
 }
 
 /** Format a numeric string with thousand separators for display in input fields */
 function formatInputDisplay(val: string): string {
   if (!val) return val;
-  const num = parseFloat(val.replace(/,/g, ''));
+  const num = parseFloat(val.replace(/,/g, ""));
   if (!isFinite(num)) return val;
   // Show full precision with thousand separators (no compact notation in inputs)
-  const parts = val.replace(/,/g, '').split('.');
+  const parts = val.replace(/,/g, "").split(".");
   const intPart = parseInt(parts[0], 10);
-  const formatted = new Intl.NumberFormat('en-US', { useGrouping: true }).format(intPart);
+  const formatted = new Intl.NumberFormat("en-US", { useGrouping: true }).format(intPart);
   return parts.length > 1 ? `${formatted}.${parts[1]}` : formatted;
 }
 
 /** Strip thousand separators back to raw number string */
 function stripFormatting(val: string): string {
-  return val.replace(/,/g, '');
+  return val.replace(/,/g, "");
 }
 
 interface BulkTransactionFormProps {
@@ -99,7 +107,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
 
   const { fields, append, remove } = useFieldArray({
     control: form.control,
-    name: 'rows',
+    name: "rows",
   });
 
   const { isSubmitting } = form.formState;
@@ -109,41 +117,43 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
     setSuccessCount(null);
 
     // Convert string fields to API payload shape (strip commas from formatted values)
-    const rows = data.rows.map(row => {
+    const rows = data.rows.map((row) => {
       const base: Record<string, unknown> = {
         type: row.type,
         date: row.date,
         currency: row.currency.toUpperCase(),
         notes: row.notes || undefined,
       };
-      if (row.type === 'BUY' || row.type === 'SELL') {
+      if (row.type === "BUY" || row.type === "SELL") {
         base.ticker = row.ticker;
-        base.quantity = parseFloat(stripFormatting(row.quantity || '0'));
-        base.price = parseFloat(stripFormatting(row.price || '0'));
-        base.fees = parseFloat(stripFormatting(row.fees || '0'));
-      } else if (row.type === 'DIVIDEND') {
+        base.quantity = parseFloat(stripFormatting(row.quantity || "0"));
+        base.price = parseFloat(stripFormatting(row.price || "0"));
+        base.fees = parseFloat(stripFormatting(row.fees || "0"));
+      } else if (row.type === "DIVIDEND") {
         base.ticker = row.ticker;
-        base.price = parseFloat(stripFormatting(row.amount || '0'));
-        base.fees = parseFloat(stripFormatting(row.fees || '0'));
+        base.price = parseFloat(stripFormatting(row.amount || "0"));
+        base.fees = parseFloat(stripFormatting(row.fees || "0"));
       } else {
         // CASH_IN, CASH_OUT
-        base.price = parseFloat(stripFormatting(row.amount || '0'));
+        base.price = parseFloat(stripFormatting(row.amount || "0"));
       }
       return base;
     });
 
     const response = await fetch(`/api/depots/${depotId}/transactions/bulk`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ rows }),
     });
 
     if (!response.ok) {
-      let message = 'Failed to submit transactions';
+      let message = "Failed to submit transactions";
       try {
         const json = await response.json();
         message = json.error ?? json.message ?? message;
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       setSubmitError(message);
       return;
     }
@@ -169,29 +179,29 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <PlusIcon className="h-4 w-4 mr-2" />
+          <PlusIcon className="mr-2 h-4 w-4" />
           Bulk Entry
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-5xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Bulk Transaction Entry</DialogTitle>
         </DialogHeader>
 
         {successCount !== null && (
-          <div className="bg-green-500/10 text-green-600 text-sm px-3 py-2 rounded-md">
-            {successCount} transaction{successCount !== 1 ? 's' : ''} added. Add more or close.
+          <div className="rounded-md bg-green-500/10 px-3 py-2 text-sm text-green-600">
+            {successCount} transaction{successCount !== 1 ? "s" : ""} added. Add more or close.
           </div>
         )}
         {submitError && (
-          <div className="bg-destructive/10 text-destructive text-sm px-3 py-2 rounded-md">
+          <div className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {submitError}
           </div>
         )}
 
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
           {/* Column headers */}
-          <div className="grid grid-cols-[90px_80px_110px_80px_80px_60px_60px_1fr_32px] gap-1 text-xs text-muted-foreground px-1">
+          <div className="grid grid-cols-[90px_80px_110px_80px_80px_60px_60px_1fr_32px] gap-1 px-1 text-xs text-muted-foreground">
             <span>Type</span>
             <span>Ticker</span>
             <span>Date</span>
@@ -206,24 +216,25 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
           {/* Rows */}
           {fields.map((field, i) => {
             const type = form.watch(`rows.${i}.type`);
-            const showTicker = type === 'BUY' || type === 'SELL' || type === 'DIVIDEND';
-            const showQty = type === 'BUY' || type === 'SELL';
-            const showPrice = type === 'BUY' || type === 'SELL';
-            const showAmount = type === 'CASH_IN' || type === 'CASH_OUT' || type === 'DIVIDEND';
+            const showTicker = type === "BUY" || type === "SELL" || type === "DIVIDEND";
+            const showQty = type === "BUY" || type === "SELL";
+            const showPrice = type === "BUY" || type === "SELL";
+            const showAmount = type === "CASH_IN" || type === "CASH_OUT" || type === "DIVIDEND";
             const errs = form.formState.errors.rows?.[i];
 
             return (
-              <div key={field.id} className="grid grid-cols-[90px_80px_110px_80px_80px_60px_60px_1fr_32px] gap-1 items-start">
+              <div
+                key={field.id}
+                className="grid grid-cols-[90px_80px_110px_80px_80px_60px_60px_1fr_32px] items-start gap-1"
+              >
                 {/* Type */}
                 <div>
                   <Select
                     value={form.watch(`rows.${i}.type`)}
-                    onValueChange={v =>
-                      form.setValue(
-                        `rows.${i}.type`,
-                        v as BulkFormValues['rows'][0]['type'],
-                        { shouldValidate: true }
-                      )
+                    onValueChange={(v) =>
+                      form.setValue(`rows.${i}.type`, v as BulkFormValues["rows"][0]["type"], {
+                        shouldValidate: true,
+                      })
                     }
                   >
                     <SelectTrigger className="h-8 text-xs">
@@ -243,15 +254,13 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                 <div>
                   <Input
                     {...form.register(`rows.${i}.ticker`)}
-                    placeholder={showTicker ? 'AAPL' : '—'}
+                    placeholder={showTicker ? "AAPL" : "—"}
                     disabled={!showTicker}
-                    className={`h-8 text-xs ${errs?.ticker ? 'border-destructive' : ''}`}
-                    onBlur={e =>
-                      form.setValue(`rows.${i}.ticker`, e.target.value.toUpperCase())
-                    }
+                    className={`h-8 text-xs ${errs?.ticker ? "border-destructive" : ""}`}
+                    onBlur={(e) => form.setValue(`rows.${i}.ticker`, e.target.value.toUpperCase())}
                   />
                   {errs?.ticker && (
-                    <p className="text-destructive text-[10px] mt-0.5">{errs.ticker.message}</p>
+                    <p className="mt-0.5 text-[10px] text-destructive">{errs.ticker.message}</p>
                   )}
                 </div>
 
@@ -260,10 +269,10 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                   <Input
                     {...form.register(`rows.${i}.date`)}
                     type="date"
-                    className={`h-8 text-xs ${errs?.date ? 'border-destructive' : ''}`}
+                    className={`h-8 text-xs ${errs?.date ? "border-destructive" : ""}`}
                   />
                   {errs?.date && (
-                    <p className="text-destructive text-[10px] mt-0.5">{errs.date.message}</p>
+                    <p className="mt-0.5 text-[10px] text-destructive">{errs.date.message}</p>
                   )}
                 </div>
 
@@ -273,9 +282,9 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                     {...form.register(`rows.${i}.quantity`)}
                     type="text"
                     inputMode="decimal"
-                    placeholder={showQty ? '0' : '—'}
+                    placeholder={showQty ? "0" : "—"}
                     disabled={!showQty}
-                    className={`h-8 text-xs ${errs?.quantity ? 'border-destructive' : ''}`}
+                    className={`h-8 text-xs ${errs?.quantity ? "border-destructive" : ""}`}
                     onBlur={(e) => {
                       form.setValue(`rows.${i}.quantity`, formatInputDisplay(e.target.value));
                     }}
@@ -284,7 +293,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                     }}
                   />
                   {errs?.quantity && (
-                    <p className="text-destructive text-[10px] mt-0.5">{errs.quantity.message}</p>
+                    <p className="mt-0.5 text-[10px] text-destructive">{errs.quantity.message}</p>
                   )}
                 </div>
 
@@ -297,7 +306,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                         type="text"
                         inputMode="decimal"
                         placeholder="0.00"
-                        className={`h-8 text-xs ${errs?.price ? 'border-destructive' : ''}`}
+                        className={`h-8 text-xs ${errs?.price ? "border-destructive" : ""}`}
                         onBlur={(e) => {
                           form.setValue(`rows.${i}.price`, formatInputDisplay(e.target.value));
                         }}
@@ -306,7 +315,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                         }}
                       />
                       {errs?.price && (
-                        <p className="text-destructive text-[10px] mt-0.5">{errs.price.message}</p>
+                        <p className="mt-0.5 text-[10px] text-destructive">{errs.price.message}</p>
                       )}
                     </>
                   )}
@@ -317,7 +326,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                         type="text"
                         inputMode="decimal"
                         placeholder="0.00"
-                        className={`h-8 text-xs ${errs?.amount ? 'border-destructive' : ''}`}
+                        className={`h-8 text-xs ${errs?.amount ? "border-destructive" : ""}`}
                         onBlur={(e) => {
                           form.setValue(`rows.${i}.amount`, formatInputDisplay(e.target.value));
                         }}
@@ -326,7 +335,7 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                         }}
                       />
                       {errs?.amount && (
-                        <p className="text-destructive text-[10px] mt-0.5">{errs.amount.message}</p>
+                        <p className="mt-0.5 text-[10px] text-destructive">{errs.amount.message}</p>
                       )}
                     </>
                   )}
@@ -355,13 +364,13 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                     {...form.register(`rows.${i}.currency`)}
                     placeholder="EUR"
                     maxLength={3}
-                    className={`h-8 text-xs ${errs?.currency ? 'border-destructive' : ''}`}
-                    onBlur={e =>
+                    className={`h-8 text-xs ${errs?.currency ? "border-destructive" : ""}`}
+                    onBlur={(e) =>
                       form.setValue(`rows.${i}.currency`, e.target.value.toUpperCase())
                     }
                   />
                   {errs?.currency && (
-                    <p className="text-destructive text-[10px] mt-0.5">{errs.currency.message}</p>
+                    <p className="mt-0.5 text-[10px] text-destructive">{errs.currency.message}</p>
                   )}
                 </div>
 
@@ -401,13 +410,13 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
               onClick={() => append(makeEmptyRow())}
               disabled={fields.length >= 20}
             >
-              <PlusIcon className="h-4 w-4 mr-1" />
+              <PlusIcon className="mr-1 h-4 w-4" />
               Add Row
             </Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting
-                ? 'Submitting...'
-                : `Submit ${fields.length} Transaction${fields.length !== 1 ? 's' : ''}`}
+                ? "Submitting..."
+                : `Submit ${fields.length} Transaction${fields.length !== 1 ? "s" : ""}`}
             </Button>
           </div>
         </form>

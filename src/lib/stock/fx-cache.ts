@@ -6,8 +6,8 @@
  * No FK to Stock — FX pairs are currency-level, not stock-level.
  */
 
-import { prisma } from '@/lib/prisma';
-import { Prisma } from '@/generated/prisma/client';
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@/generated/prisma/client";
 
 const FX_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours — same as PriceCache
 
@@ -16,10 +16,7 @@ const FX_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours — same as PriceCache
 /**
  * isFxRateStale — true if no FxRateCache entry for (from, to) OR fetchedAt > 24h.
  */
-export async function isFxRateStale(
-  fromCurrency: string,
-  toCurrency: string
-): Promise<boolean> {
+export async function isFxRateStale(fromCurrency: string, toCurrency: string): Promise<boolean> {
   const row = await prisma.fxRateCache.findUnique({
     where: { fromCurrency_toCurrency: { fromCurrency, toCurrency } },
     select: { fetchedAt: true },
@@ -33,10 +30,7 @@ export async function isFxRateStale(
 /**
  * readFxRate — returns the cached rate as a number, or null if no entry.
  */
-export async function readFxRate(
-  fromCurrency: string,
-  toCurrency: string
-): Promise<number | null> {
+export async function readFxRate(fromCurrency: string, toCurrency: string): Promise<number | null> {
   const row = await prisma.fxRateCache.findUnique({
     where: { fromCurrency_toCurrency: { fromCurrency, toCurrency } },
     select: { rate: true },
@@ -52,7 +46,7 @@ export async function readFxRate(
 export async function writeFxRate(
   fromCurrency: string,
   toCurrency: string,
-  rate: number
+  rate: number,
 ): Promise<void> {
   await prisma.fxRateCache.upsert({
     where: { fromCurrency_toCurrency: { fromCurrency, toCurrency } },
@@ -76,18 +70,18 @@ export async function writeFxRate(
  * or null if none cached. Used for "FX rates as of HH:MM" display.
  */
 export async function getOldestFxTimestamp(
-  pairs: Array<{ from: string; to: string }>
+  pairs: Array<{ from: string; to: string }>,
 ): Promise<Date | null> {
   if (pairs.length === 0) return null;
   const rows = await prisma.fxRateCache.findMany({
     where: {
-      OR: pairs.map(p => ({
+      OR: pairs.map((p) => ({
         fromCurrency: p.from,
         toCurrency: p.to,
       })),
     },
     select: { fetchedAt: true },
-    orderBy: { fetchedAt: 'asc' },
+    orderBy: { fetchedAt: "asc" },
     take: 1,
   });
   return rows.length > 0 ? rows[0].fetchedAt : null;

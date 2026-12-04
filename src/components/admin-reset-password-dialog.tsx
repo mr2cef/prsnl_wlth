@@ -23,10 +23,7 @@ interface AdminResetPasswordDialogProps {
 
 type DialogState = "confirm" | "result";
 
-export function AdminResetPasswordDialog({
-  user,
-  onClose,
-}: AdminResetPasswordDialogProps) {
+export function AdminResetPasswordDialog({ user, onClose }: AdminResetPasswordDialogProps) {
   const [state, setState] = useState<DialogState>("confirm");
   const [tempPassword, setTempPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -71,9 +68,8 @@ export function AdminResetPasswordDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>Reset password</AlertDialogTitle>
               <AlertDialogDescription>
-                Reset password for <strong>{user?.name}</strong>? This will
-                revoke all their sessions and force a password change on next
-                login.
+                Reset password for <strong>{user?.name}</strong>? This will revoke all their
+                sessions and force a password change on next login.
               </AlertDialogDescription>
             </AlertDialogHeader>
             {error && (
@@ -95,8 +91,8 @@ export function AdminResetPasswordDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>Password reset</AlertDialogTitle>
               <AlertDialogDescription>
-                Share this temporary password securely — it will not be shown
-                again. The user will be required to change it on next login.
+                Share this temporary password securely — it will not be shown again. The user will
+                be required to change it on next login.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="flex flex-col gap-2">

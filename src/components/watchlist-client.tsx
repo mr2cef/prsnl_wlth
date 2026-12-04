@@ -10,7 +10,11 @@ interface WatchlistClientProps {
   ownedTickers: string[];
 }
 
-export function WatchlistClient({ initialRows, initialAllTags, ownedTickers }: WatchlistClientProps) {
+export function WatchlistClient({
+  initialRows,
+  initialAllTags,
+  ownedTickers,
+}: WatchlistClientProps) {
   const [rows, setRows] = useState<WatchlistRow[]>(initialRows);
   const [allTags, setAllTags] = useState(initialAllTags);
 
@@ -26,7 +30,7 @@ export function WatchlistClient({ initialRows, initialAllTags, ownedTickers }: W
     const MAX_ATTEMPTS = 20; // 20 × 500ms = 10s max
 
     function clearLoading(id: string) {
-      setRows((prev) => prev.map((r) => r.id === id ? { ...r, kpisLoading: false } : r));
+      setRows((prev) => prev.map((r) => (r.id === id ? { ...r, kpisLoading: false } : r)));
     }
 
     const timer = setInterval(async () => {
@@ -34,36 +38,47 @@ export function WatchlistClient({ initialRows, initialAllTags, ownedTickers }: W
       try {
         const res = await fetch(`/api/stocks/${ticker.toUpperCase()}`);
         if (!res.ok) {
-          if (attempts >= MAX_ATTEMPTS) { clearInterval(timer); clearLoading(entryId); }
+          if (attempts >= MAX_ATTEMPTS) {
+            clearInterval(timer);
+            clearLoading(entryId);
+          }
           return;
         }
-        const data = await res.json() as {
+        const data = (await res.json()) as {
           quote: { price: number | null; currency: string | null } | null;
           fundamentals: { peRatio: number | null; dividendYield: number | null } | null;
         };
 
         if (data.quote?.price != null) {
           clearInterval(timer);
-          setRows((prev) => prev.map((r) => {
-            if (r.id !== entryId) return r;
-            return {
-              ...r,
-              kpisLoading: false,
-              currentPrice: String(data.quote!.price),
-              currency: data.quote!.currency ?? r.currency,
-              peRatio: data.fundamentals?.peRatio != null
-                ? Number(data.fundamentals.peRatio).toFixed(2)
-                : null,
-              dividendYield: data.fundamentals?.dividendYield != null
-                ? Number(data.fundamentals.dividendYield).toFixed(6)
-                : null,
-            };
-          }));
+          setRows((prev) =>
+            prev.map((r) => {
+              if (r.id !== entryId) return r;
+              return {
+                ...r,
+                kpisLoading: false,
+                currentPrice: String(data.quote!.price),
+                currency: data.quote!.currency ?? r.currency,
+                peRatio:
+                  data.fundamentals?.peRatio != null
+                    ? Number(data.fundamentals.peRatio).toFixed(2)
+                    : null,
+                dividendYield:
+                  data.fundamentals?.dividendYield != null
+                    ? Number(data.fundamentals.dividendYield).toFixed(6)
+                    : null,
+              };
+            }),
+          );
         } else if (attempts >= MAX_ATTEMPTS) {
-          clearInterval(timer); clearLoading(entryId);
+          clearInterval(timer);
+          clearLoading(entryId);
         }
       } catch {
-        if (attempts >= MAX_ATTEMPTS) { clearInterval(timer); clearLoading(entryId); }
+        if (attempts >= MAX_ATTEMPTS) {
+          clearInterval(timer);
+          clearLoading(entryId);
+        }
       }
     }, 500);
   }
@@ -72,7 +87,10 @@ export function WatchlistClient({ initialRows, initialAllTags, ownedTickers }: W
     setRows((prev) => prev.filter((r) => r.id !== id));
   }
 
-  function handleTagsUpdated(entryId: string, newTags: Array<{ id: string; name: string; color: string | null }>) {
+  function handleTagsUpdated(
+    entryId: string,
+    newTags: Array<{ id: string; name: string; color: string | null }>,
+  ) {
     setRows((prev) => prev.map((r) => (r.id === entryId ? { ...r, tags: newTags } : r)));
   }
 
@@ -90,7 +108,7 @@ export function WatchlistClient({ initialRows, initialAllTags, ownedTickers }: W
         <AddToWatchlistDialog onAdded={handleAdded} />
       </div>
       {rows.length === 0 ? (
-        <div className="text-center py-12 space-y-4">
+        <div className="space-y-4 py-12 text-center">
           <p className="text-muted-foreground">Your watchlist is empty.</p>
           <AddToWatchlistDialog onAdded={handleAdded} />
         </div>

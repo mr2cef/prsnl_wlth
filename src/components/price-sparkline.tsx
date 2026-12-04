@@ -7,7 +7,7 @@ export interface SparklinePoint {
 }
 
 interface PriceSparklineProps {
-  data: SparklinePoint[];  // chronological, oldest first; empty array = no history
+  data: SparklinePoint[]; // chronological, oldest first; empty array = no history
 }
 
 export function PriceSparkline({ data }: PriceSparklineProps) {
