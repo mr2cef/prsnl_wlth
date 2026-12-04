@@ -22,6 +22,10 @@ export interface TxnInput {
   quantity: Prisma.Decimal | null;
   price: Prisma.Decimal;
   fees: Prisma.Decimal;
+  /** Currency of price and fees. */
+  currency?: string;
+  /** Rate to the depot currency on the trade date. */
+  fxRate?: Prisma.Decimal;
 }
 
 /**
@@ -111,39 +115,71 @@ export function computeHoldings(transactions: TxnInput[]): Map<string, Holding> 
   return holdings;
 }
 
+export interface CashFlows {
+  /** Cash in the depot currency. Negative only if purchases exceed the deposits. */
+  cash: Prisma.Decimal;
+  /** Money put into the depot: net deposits, or net purchase cost if there are no deposits. */
+  invested: Prisma.Decimal;
+  /** All dividends received. */
+  dividends: Prisma.Decimal;
+}
+
+export const NO_CASH_FLOWS: CashFlows = {
+  cash: new Prisma.Decimal(0),
+  invested: new Prisma.Decimal(0),
+  dividends: new Prisma.Decimal(0),
+};
+
 /**
- * Compute the cash balance from all transactions.
- *
- * Cash flow rules:
- * - BUY:      cash -= (qty * price + fees)   [buying stock depletes cash]
- * - SELL:     cash += (qty * price - fees)   [selling stock replenishes cash]
- * - CASH_IN:  cash += price                  [price field stores deposit amount]
- * - CASH_OUT: cash -= price                  [price field stores withdrawal amount]
- * - DIVIDEND: cash += price                  [price field stores dividend amount received]
- *
- * @param transactions - Array of all transactions for a depot (any order).
- * @returns Net cash balance as Prisma.Decimal.
+ * Depots that record deposits (CASH_IN) count deposits as invested capital and pay
+ * trades from cash. Older depots without deposits count each purchase as money put in
+ * and each sale as money taken out; their cash holds only dividends.
  */
-export function computeCashBalance(transactions: TxnInput[]): Prisma.Decimal {
-  let cash = new Prisma.Decimal(0);
+export function investsFromDeposits(transactions: Pick<TxnInput, "type">[]): boolean {
+  return transactions.some((t) => t.type === "CASH_IN");
+}
 
-  for (const txn of transactions) {
-    const qty = txn.quantity ?? new Prisma.Decimal(0);
+/**
+ * Applies one transaction to the cash flows. Amounts are converted with the
+ * transaction's historical `fxRate` (1 when absent).
+ *
+ * - BUY:      cash -= qty * price + fees  (invested += … without deposits)
+ * - SELL:     cash += qty * price - fees  (invested -= … without deposits)
+ * - CASH_IN:  cash += price, CASH_OUT: cash -= price  (price holds the amount)
+ * - DIVIDEND: cash += price
+ */
+export function applyCashFlow(flows: CashFlows, txn: TxnInput, fromDeposits: boolean): CashFlows {
+  const fx = txn.fxRate ?? new Prisma.Decimal(1);
+  const amount = txn.price.times(fx);
+  const fees = txn.fees.times(fx);
+  const tradeValue = (txn.quantity ?? new Prisma.Decimal(0)).times(amount);
 
-    if (txn.type === "BUY") {
-      // Cost = qty * price + fees (subtracted from cash)
-      cash = cash.minus(qty.times(txn.price)).minus(txn.fees);
-    } else if (txn.type === "SELL") {
-      // Proceeds = qty * price - fees (added to cash)
-      cash = cash.plus(qty.times(txn.price)).minus(txn.fees);
-    } else if (txn.type === "CASH_IN" || txn.type === "DIVIDEND") {
-      // price field holds the cash amount received
-      cash = cash.plus(txn.price);
-    } else if (txn.type === "CASH_OUT") {
-      // price field holds the cash amount withdrawn
-      cash = cash.minus(txn.price);
+  switch (txn.type) {
+    case "CASH_IN":
+      return { ...flows, cash: flows.cash.plus(amount), invested: flows.invested.plus(amount) };
+    case "CASH_OUT":
+      return { ...flows, cash: flows.cash.minus(amount), invested: flows.invested.minus(amount) };
+    case "DIVIDEND":
+      return { ...flows, cash: flows.cash.plus(amount), dividends: flows.dividends.plus(amount) };
+    case "BUY":
+    case "SELL": {
+      // Cash spent (BUY) or received (SELL)
+      const outflow = txn.type === "BUY" ? tradeValue.plus(fees) : tradeValue.minus(fees).negated();
+      // Without deposits, a purchase counts as money put in and a sale as money taken out
+      return fromDeposits
+        ? { ...flows, cash: flows.cash.minus(outflow) }
+        : { ...flows, invested: flows.invested.plus(outflow) };
     }
+    default:
+      return flows;
   }
+}
 
-  return cash;
+export function computeCashFlows(transactions: TxnInput[]): CashFlows {
+  const fromDeposits = investsFromDeposits(transactions);
+  return transactions.reduce((flows, t) => applyCashFlow(flows, t, fromDeposits), NO_CASH_FLOWS);
+}
+
+export function computeCashBalance(transactions: TxnInput[]): Prisma.Decimal {
+  return computeCashFlows(transactions).cash;
 }

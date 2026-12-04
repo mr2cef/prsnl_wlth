@@ -14,30 +14,16 @@ import {
 } from "@/components/ui/table";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { formatKpi } from "@/lib/format-kpi";
+import type { HoldingDto } from "@/lib/valuation";
 
-export interface HoldingRow {
-  ticker: string;
-  quantity: string; // serialized from Decimal.toFixed(6)
-  avgCost: string; // Decimal.toFixed(4)
-  totalCost: string; // Decimal.toFixed(2)
-  currentPrice: string | null;
-  unrealizedPnl: string | null; // total P&L incl dividends: (marketValue - totalCost + dividendsReceived)
-  unrealizedPnlPct: string | null; // total return % incl dividends
-  currency: string;
-  dividendsReceived: string; // Decimal.toFixed(2), "0.00" if none
-  totalReturnPct: string | null; // total return % incl dividends, null if no price
-  // KPI fields — null means no data available (FundamentalsCache miss or null field)
+export interface HoldingRow extends HoldingDto {
+  // Fundamentals; null = no data, shown as N/A
   peRatio: string | null;
   pbRatio: string | null;
-  dividendYield: string | null; // stored as decimal fraction e.g. 0.023 = 2.3%
+  dividendYield: string | null; // fraction, e.g. 0.023 = 2.3%
   debtEquity: string | null;
   evEbitda: string | null;
-  sparklineData: Array<{ close: number }>; // empty array = no history; renders — in PriceSparkline
-  // FX conversion fields — added by Plan 17-02
-  convertedMarketValue: string | null; // market value in depot base currency
-  convertedPnl: string | null; // P&L amount in depot base currency
-  depotCurrency: string; // depot's base currency for display
-  fxRate: number | null; // applied FX rate, for tooltip
+  sparklineData: Array<{ close: number }>;
 }
 
 interface HoldingsTableProps {

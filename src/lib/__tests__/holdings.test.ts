@@ -2,39 +2,8 @@ import { describe, it, expect } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
 
-import { computeCashBalance, computeHoldings, type TxnInput } from "../holdings";
-
-type Num = number | string;
-
-function trade(
-  type: "BUY" | "SELL",
-  ticker: string,
-  qty: Num,
-  price: Num,
-  fees: Num = 0,
-): TxnInput {
-  return {
-    type,
-    ticker,
-    quantity: new Prisma.Decimal(qty),
-    price: new Prisma.Decimal(price),
-    fees: new Prisma.Decimal(fees),
-  };
-}
-
-function cash(
-  type: "CASH_IN" | "CASH_OUT" | "DIVIDEND",
-  amount: Num,
-  ticker: string | null = null,
-): TxnInput {
-  return {
-    type,
-    ticker,
-    quantity: null,
-    price: new Prisma.Decimal(amount),
-    fees: new Prisma.Decimal(0),
-  };
-}
+import { computeCashBalance, computeHoldings } from "../holdings";
+import { cash, trade } from "./fixtures";
 
 describe("computeHoldings", () => {
   it("single BUY with fees computes correct quantity, avgCost, totalCost", () => {
@@ -149,16 +118,28 @@ describe("computeCashBalance", () => {
     expect(result).toEqual(new Prisma.Decimal("700"));
   });
 
-  it("subtracts BUY cost (qty * price + fees) from cash balance", () => {
-    // 10 * 150 + 5 = 1505 subtracted from cash
-    const result = computeCashBalance([trade("BUY", "AAPL", "10", "150", "5")]);
-    expect(result).toEqual(new Prisma.Decimal("-1505"));
+  it("pays BUY cost (qty * price + fees) from deposited cash", () => {
+    const result = computeCashBalance([
+      cash("CASH_IN", "2000"),
+      trade("BUY", "AAPL", "10", "150", "5"),
+    ]);
+    expect(result).toEqual(new Prisma.Decimal("495"));
   });
 
-  it("adds SELL proceeds (qty * price - fees) to cash balance", () => {
-    // 10 * 160 - 5 = 1595 added to cash
-    const result = computeCashBalance([trade("SELL", "AAPL", "10", "160", "5")]);
-    expect(result).toEqual(new Prisma.Decimal("1595"));
+  it("adds SELL proceeds (qty * price - fees) to deposited cash", () => {
+    const result = computeCashBalance([
+      cash("CASH_IN", "100"),
+      trade("SELL", "AAPL", "10", "160", "5"),
+    ]);
+    expect(result).toEqual(new Prisma.Decimal("1695"));
+  });
+
+  it("leaves cash untouched by trades in depots without deposits", () => {
+    const result = computeCashBalance([
+      trade("BUY", "AAPL", "10", "150", "5"),
+      cash("DIVIDEND", "20", "AAPL"),
+    ]);
+    expect(result).toEqual(new Prisma.Decimal("20"));
   });
 
   it("adds DIVIDEND amount to cash balance", () => {

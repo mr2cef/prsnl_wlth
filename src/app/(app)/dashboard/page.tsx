@@ -8,13 +8,13 @@ import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
 import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { convertAmount } from "@/lib/fx";
-import { computeHoldings, computeCashBalance } from "@/lib/holdings";
+import { Prisma } from "@/generated/prisma/client";
+import { loadDepotValuation } from "@/lib/depot-valuation";
 import { computePerformanceTimeline } from "@/lib/performance";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-import { getCachedFxRate } from "@/lib/stock/fx-service";
-import { getCachedQuoteSWR } from "@/lib/stock/service";
+
+const ZERO = new Prisma.Decimal(0);
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -22,161 +22,50 @@ export default async function DashboardPage() {
   const myDepots = await prisma.depot.findMany({
     where: { ownerId: user.id },
     orderBy: { createdAt: "desc" },
-    // REMOVED: take: 6 — portfolio totals need ALL owned depots
     include: {
       owner: { select: { id: true, name: true } },
       _count: { select: { transactions: true } },
     },
   });
 
-  // Compute 30-day performance timeline for each owned depot in parallel
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const depotTimelines = await Promise.all(
+  const depots = await Promise.all(
     myDepots.map(async (depot) => {
-      const txns = await prisma.transaction.findMany({
-        where: { depotId: depot.id },
-        orderBy: { date: "asc" },
-        select: {
-          ticker: true,
-          type: true,
-          date: true,
-          quantity: true,
-          price: true,
-          fees: true,
-          fxRate: true,
-        },
-      });
-      const chartPoints = await computePerformanceTimeline(txns, depot.currency, thirtyDaysAgo);
-      const lastPoint = chartPoints.length > 0 ? chartPoints[chartPoints.length - 1] : null;
-      return {
-        depotId: depot.id,
-        depotName: depot.name,
-        currency: depot.currency,
-        lastPoint,
-        chartPoints,
-      };
-    }),
-  );
-
-  // Compute FX-converted totals per depot (for KPI cards and donut chart)
-  const depotFxTotals = await Promise.all(
-    myDepots.map(async (depot) => {
-      const txns = await prisma.transaction.findMany({
-        where: { depotId: depot.id },
-        orderBy: { date: "asc" },
-      });
-
-      // Compute holdings and cash
-      const holdingsMap = computeHoldings(txns);
-      const cashBalance = computeCashBalance(txns).toNumber();
-      const tickers = Array.from(holdingsMap.keys());
-
-      // Fetch current quotes
-      const quotes = await Promise.all(tickers.map((t) => getCachedQuoteSWR(t)));
-      const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
-
-      // Collect unique foreign currencies
-      const stockCurrencies = [
-        ...new Set(
-          tickers
-            .map((t) => quoteMap.get(t)?.currency)
-            .filter((c): c is string => c != null && c !== "N/A" && c !== depot.currency),
-        ),
-      ];
-
-      // Batch fetch FX rates
-      const fxRates = new Map<string, number | null>();
-      fxRates.set(depot.currency, 1);
-      await Promise.all(
-        stockCurrencies.map(async (c) => {
-          const rate = await getCachedFxRate(c, depot.currency);
-          fxRates.set(c, rate);
-        }),
+      const { transactions, valuation } = await loadDepotValuation(depot);
+      const sparklineData = await computePerformanceTimeline(
+        transactions,
+        depot.currency,
+        thirtyDaysAgo,
       );
-
-      // Compute FX-converted total market value and invested capital
-      let totalMarketValue = cashBalance; // cash already in depot base currency
-      let totalInvested = 0;
-
-      for (const [ticker, holding] of holdingsMap) {
-        const quote = quoteMap.get(ticker);
-        const stockCurrency = quote?.currency ?? "N/A";
-        const price = quote?.price ?? null;
-
-        // Market value: convert stock value to depot currency
-        if (price !== null) {
-          const nativeMv = price * holding.quantity.toNumber();
-          const convertedMv = convertAmount(nativeMv, stockCurrency, depot.currency, fxRates);
-          totalMarketValue += convertedMv ?? nativeMv; // fallback to native if no rate
-        }
-
-        // Invested capital: totalCost is in native currency, convert to depot currency
-        const nativeCost = holding.totalCost.toNumber();
-        const convertedCost = convertAmount(nativeCost, stockCurrency, depot.currency, fxRates);
-        totalInvested += convertedCost ?? nativeCost;
-      }
-
-      return {
-        depotId: depot.id,
-        depotName: depot.name,
-        currency: depot.currency,
-        totalMarketValue,
-        totalInvested,
-      };
+      return { depot, valuation, sparklineData };
     }),
   );
 
-  // Aggregate FX-converted totals by currency group
-  const fxByCurrencyMap = new Map<string, typeof depotFxTotals>();
-  for (const dt of depotFxTotals) {
-    const group = fxByCurrencyMap.get(dt.currency) ?? [];
-    group.push(dt);
-    fxByCurrencyMap.set(dt.currency, group);
+  // Depots in different currencies are not added up
+  const byCurrency = new Map<string, typeof depots>();
+  for (const d of depots) {
+    byCurrency.set(d.depot.currency, [...(byCurrency.get(d.depot.currency) ?? []), d]);
   }
-
-  const currencyGroups: CurrencyGroupSummary[] = Array.from(fxByCurrencyMap.entries()).map(
-    ([currency, summaries]) => {
-      const totalMarketValue = summaries.reduce((sum, d) => sum + d.totalMarketValue, 0);
-      const totalInvested = summaries.reduce((sum, d) => sum + d.totalInvested, 0);
-      const pnl = totalMarketValue - totalInvested;
-      const pnlPct = totalInvested > 0 ? (pnl / totalInvested) * 100 : 0;
-      return { currency, totalMarketValue, totalInvested, pnl, pnlPct };
-    },
-  );
-
-  // Build allocation entries per currency group (using FX-converted values)
-  const allocationsByCurrency = new Map<string, AllocationEntry[]>();
-  for (const [currency, summaries] of fxByCurrencyMap.entries()) {
-    const entries: AllocationEntry[] = summaries.map((s) => ({
-      name: s.depotName,
-      value: s.totalMarketValue,
+  const currencyGroups = [...byCurrency].map(([currency, group]) => {
+    const value = group.reduce((sum, d) => sum.plus(d.valuation.totalValue), ZERO);
+    const invested = group.reduce((sum, d) => sum.plus(d.valuation.invested), ZERO);
+    const pnl = value.minus(invested);
+    const summary: CurrencyGroupSummary = {
+      currency,
+      totalMarketValue: value.toNumber(),
+      totalInvested: invested.toNumber(),
+      pnl: pnl.toNumber(),
+      pnlPct: invested.gt(0) ? pnl.dividedBy(invested).times(100).toNumber() : 0,
+    };
+    const allocation: AllocationEntry[] = group.map((d) => ({
+      name: d.depot.name,
+      value: d.valuation.totalValue.toNumber(),
     }));
-    allocationsByCurrency.set(currency, entries);
-  }
-
-  // Build per-depot lookup for DepotCard props (FX-converted market value + sparklines from timeline)
-  const depotSummaryMap = new Map(
-    depotTimelines.map((dt) => {
-      const fxTotal = depotFxTotals.find((f) => f.depotId === dt.depotId);
-      return [
-        dt.depotId,
-        {
-          marketValue: fxTotal?.totalMarketValue ?? dt.lastPoint?.totalDepotValue ?? null,
-          pnlPct:
-            fxTotal && fxTotal.totalInvested > 0
-              ? ((fxTotal.totalMarketValue - fxTotal.totalInvested) / fxTotal.totalInvested) * 100
-              : dt.lastPoint && dt.lastPoint.investedCapital > 0
-                ? ((dt.lastPoint.totalDepotValue - dt.lastPoint.investedCapital) /
-                    dt.lastPoint.investedCapital) *
-                  100
-                : null,
-          sparklineData: dt.chartPoints,
-        },
-      ];
-    }),
-  );
+    const incomplete = group.some((d) => d.valuation.missingPrices || d.valuation.missingFxRates);
+    return { summary, allocation, incomplete };
+  });
 
   return (
     <div className="space-y-4 p-4 md:space-y-6 md:p-6">
@@ -191,21 +80,23 @@ export default async function DashboardPage() {
       {currencyGroups.length > 0 && (
         <section>
           <h2 className="mb-3 text-sm font-medium tracking-wide text-muted-foreground uppercase">
-            Portfolio Summary
+            Depot Summary
           </h2>
           <div className="space-y-6">
-            {currencyGroups.map((group) => (
-              <div key={group.currency}>
+            {currencyGroups.map(({ summary, allocation, incomplete }) => (
+              <div key={summary.currency}>
                 {currencyGroups.length > 1 && (
-                  <p className="mb-2 text-xs text-muted-foreground">{group.currency} Portfolio</p>
+                  <p className="mb-2 text-xs text-muted-foreground">{summary.currency} Depots</p>
                 )}
-                <PortfolioKpiCards group={group} />
-                {/* Allocation donut chart — one per currency group */}
-                {allocationsByCurrency.get(group.currency) && (
-                  <div className="mt-4">
-                    <PortfolioAllocationChart data={allocationsByCurrency.get(group.currency)!} />
-                  </div>
+                <PortfolioKpiCards group={summary} />
+                {incomplete && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Some holdings have no current price or FX rate yet and are not included.
+                  </p>
                 )}
+                <div className="mt-4">
+                  <PortfolioAllocationChart data={allocation} />
+                </div>
               </div>
             ))}
           </div>
@@ -227,25 +118,22 @@ export default async function DashboardPage() {
 
         {myDepots.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {myDepots.map((depot) => {
-              const summary = depotSummaryMap.get(depot.id);
-              return (
-                <DepotCard
-                  key={depot.id}
-                  id={depot.id}
-                  name={depot.name}
-                  description={depot.description}
-                  isPublic={depot.isPublic}
-                  currency={depot.currency}
-                  ownerName={depot.owner.name}
-                  isOwner={true}
-                  transactionCount={depot._count.transactions}
-                  marketValue={summary?.marketValue ?? null}
-                  pnlPct={summary?.pnlPct ?? null}
-                  sparklineData={summary?.sparklineData ?? []}
-                />
-              );
-            })}
+            {depots.map(({ depot, valuation, sparklineData }) => (
+              <DepotCard
+                key={depot.id}
+                id={depot.id}
+                name={depot.name}
+                description={depot.description}
+                isPublic={depot.isPublic}
+                currency={depot.currency}
+                ownerName={depot.owner.name}
+                isOwner={true}
+                transactionCount={depot._count.transactions}
+                marketValue={valuation.totalValue.toNumber()}
+                pnlPct={valuation.pnlPct?.toNumber() ?? null}
+                sparklineData={sparklineData}
+              />
+            ))}
           </div>
         ) : (
           <Card>
