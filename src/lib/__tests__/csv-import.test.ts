@@ -58,6 +58,12 @@ describe("previewCsvRows", () => {
     expect(r.payload).toBeNull();
   });
 
+  it("reports a missing date once", () => {
+    expect(previewCsvRows([row({ date: "" })], [])[0].errors).toEqual([
+      "Invalid date (expected YYYY-MM-DD)",
+    ]);
+  });
+
   it("rejects unknown types", () => {
     expect(previewCsvRows([row({ type: "SWAP" })], [])[0].errors[0]).toMatch(/Invalid type/);
   });

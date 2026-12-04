@@ -10,17 +10,17 @@ Visual design system reference. Documents the UI building blocks, colors, dark m
 
 Use these instead of repeating Tailwind classes. They carry the typography, colors, `tabular-nums` and N/A handling.
 
-| Need                                                  | Use                                                | File                              |
-| ----------------------------------------------------- | -------------------------------------------------- | --------------------------------- |
-| Page title, optional subtitle and actions             | `<PageHeader title description actions />`         | `src/components/page-header.tsx`  |
-| Section title (Holdings, Performance, …) with actions | `<SectionHeader title actions />`                  | `src/components/page-header.tsx`  |
-| Small uppercase label above a group of cards          | `<GroupLabel>My Depots</GroupLabel>`               | `src/components/page-header.tsx`  |
-| Row of KPI cards                                      | `<KpiGrid kpis={[{ label, value, gainLoss? }]} />` | `src/components/kpi-card.tsx`     |
-| Amount with currency                                  | `<Money value currency colored? />`                | `src/components/value.tsx`        |
-| Percentage with sign                                  | `<Percent value colored? />`                       | `src/components/value.tsx`        |
-| Gain/loss color on any element                        | `gainLossClass(value)`                             | `src/lib/format.ts`               |
-| Dividend yield (fraction → %)                         | `formatYield(value)`                               | `src/lib/format-kpi.ts`           |
-| Error / success message in a form or dialog           | `<FormError message />`, `<FormSuccess message />` | `src/components/form-message.tsx` |
+| Need                                                  | Use                                                                           | File                              |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------- |
+| Page title, optional subtitle and actions             | `<PageHeader title description actions />`                                    | `src/components/page-header.tsx`  |
+| Section title (Holdings, Performance, …) with actions | `<SectionHeader title actions />`                                             | `src/components/page-header.tsx`  |
+| Small uppercase label above a group of cards          | `<GroupLabel>My Depots</GroupLabel>`                                          | `src/components/page-header.tsx`  |
+| Row of KPI cards                                      | `<KpiGrid kpis={[{ label, value, gainLoss? }]} />`                            | `src/components/kpi-card.tsx`     |
+| Amount with currency                                  | `<Money value currency colored? />`                                           | `src/components/value.tsx`        |
+| Percentage with sign                                  | `<Percent value colored? />`                                                  | `src/components/value.tsx`        |
+| Gain/loss color on any element                        | `gainLossClass(value)`                                                        | `src/lib/format.ts`               |
+| Dividend yield (fraction → %)                         | `formatYield(value)`                                                          | `src/lib/format-kpi.ts`           |
+| Error / success message in a form or dialog           | `<FormError message />`, `<FormWarning message />`, `<FormSuccess message />` | `src/components/form-message.tsx` |
 
 `Money` and `Percent` accept numbers and the Decimal strings the server sends, and show "N/A" for missing values. `colored` colors by sign: green gain, red loss, muted zero/unknown.
 

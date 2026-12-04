@@ -1,10 +1,10 @@
 import { DcfAmount } from "@/components/dcf-result-column";
 import type { SensitivityTable } from "@/lib/dcf";
-import { formatPercent } from "@/lib/format";
+import { formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const isClose = (a: number, b: number) => Math.abs(a - b) < 0.001;
-const axisLabel = (rate: number) => `${(rate * 100).toFixed(0)}%`;
+const axisLabel = (rate: number) => `${formatNumber(rate * 100, 0)}%`;
 const HEADER_CELL = "border bg-muted/30 p-1.5 font-normal text-muted-foreground tabular-nums";
 
 /** Intrinsic value per share across discount rate × terminal growth rate. */
@@ -30,8 +30,8 @@ export function DcfSensitivityTable({
           <thead>
             <tr>
               <th className={cn(HEADER_CELL, "text-left")}>g \ r</th>
-              {table.discountRates.map((d) => (
-                <th key={d} className={cn(HEADER_CELL, "text-center")}>
+              {table.discountRates.map((d, di) => (
+                <th key={di} className={cn(HEADER_CELL, "text-center")}>
                   {axisLabel(d)}
                 </th>
               ))}
@@ -39,13 +39,13 @@ export function DcfSensitivityTable({
           </thead>
           <tbody>
             {table.terminalGrowthRates.map((g, gi) => (
-              <tr key={g}>
+              <tr key={gi}>
                 <td className={cn(HEADER_CELL, "text-center")}>{axisLabel(g)}</td>
                 {table.values[gi].map((cell, di) => {
                   const undervalued = (cell?.margin?.marginDollar ?? 0) > 0;
                   return (
                     <td
-                      key={table.discountRates[di]}
+                      key={di}
                       className={cn(
                         "border p-1.5 text-center tabular-nums",
                         cell &&

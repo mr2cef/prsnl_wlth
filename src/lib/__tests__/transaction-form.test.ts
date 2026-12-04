@@ -128,5 +128,8 @@ describe("withThousandSeparators", () => {
     ["", ""],
     ["abc", "abc"],
     ["1.2.3", "1.2.3"],
+    ["12,50", "12,50"],
+    ["-0.5", "-0.5"],
+    ["-1234", "-1,234"],
   ])("%s → %s", (input, expected) => expect(withThousandSeparators(input)).toBe(expected));
 });

@@ -40,10 +40,11 @@ export const stripFormatting = (value: string) => value.replace(/,/g, "");
 
 /** Adds thousand separators to a typed number ("1234.5" → "1,234.5"); other text stays. */
 export function withThousandSeparators(value: string): string {
-  const [int, ...fraction] = stripFormatting(value).split(".");
-  if (!/^-?\d+$/.test(int) || fraction.length > 1) return value;
-  const grouped = new Intl.NumberFormat("en-US").format(BigInt(int));
-  return fraction.length ? `${grouped}.${fraction[0]}` : grouped;
+  const trimmed = value.trim();
+  // Anything parseAmount would reject ("12,50") stays as typed, so validation sees it
+  if (!NUMBER.test(trimmed)) return value;
+  const [, sign, int, fraction] = /^(-?)(\d+)(\.\d+)?$/.exec(stripFormatting(trimmed)) ?? [];
+  return `${sign}${new Intl.NumberFormat("en-US").format(BigInt(int))}${fraction ?? ""}`;
 }
 
 // "1234.5" or "1,234.5". A decimal comma ("12,50") is rejected rather than misread.

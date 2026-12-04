@@ -74,6 +74,7 @@ function validate(row: CsvRow): { errors: string[]; payload: TransactionPayload 
   const parsed = TransactionFormSchema.safeParse(form);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
+      if (issue.path[0] === "date" && errors.length) continue; // already reported above
       const column = issue.path[0] === "amount" ? "price" : String(issue.path[0]);
       errors.push(`${column}: ${issue.message}`);
     }

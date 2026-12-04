@@ -18,7 +18,7 @@ Design-Tokens, Farben und Layout-Shell stehen in `docs/STYLE-GUIDE.md` und `src/
 
 ## Zahlen anzeigen
 
-- Bausteine aus `docs/STYLE-GUIDE.md` → „UI Building Blocks“ benutzen: `PageHeader`, `SectionHeader`, `KpiGrid`, `Money`, `Percent`, `FormError`/`FormSuccess`, `gainLossClass()`. Keine kopierten Klassenlisten für diese Fälle.
+- Bausteine aus `docs/STYLE-GUIDE.md` → „UI Building Blocks“ benutzen: `PageHeader`, `SectionHeader`, `KpiGrid`, `Money`, `Percent`, `FormError`/`FormSuccess`/`FormWarning`, `gainLossClass()`. Keine kopierten Klassenlisten für diese Fälle.
 
 - Jede Finanzzahl (Betrag, Prozent, Kennzahl, Stückzahl) bekommt die Klasse `tabular-nums`. `font-[tabular-nums]` wirkt nicht.
 - Formatieren nur mit `formatCurrency()`, `formatNumber()`, `formatPercent()` aus `src/lib/format.ts` sowie `formatKpi()` und `formatYield()` aus `src/lib/format-kpi.ts`.

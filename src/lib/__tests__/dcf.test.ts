@@ -168,9 +168,13 @@ describe("computeSensitivity", () => {
     expect(t.values[4][0]).toBeNull();
   });
 
-  it("never goes below a 0% rate", () => {
-    expect(
-      computeSensitivity({ ...inputs, terminalGrowthRate: 0.01 }, null).terminalGrowthRates[0],
-    ).toBe(0);
+  it("shifts the window instead of going below 0, keeping the input on the axis", () => {
+    const t = computeSensitivity({ ...inputs, terminalGrowthRate: 0.01 }, null);
+    expect(t.terminalGrowthRates).toEqual([0, 0.01, 0.02, 0.03, 0.04]);
+  });
+
+  it("centers on a negative growth rate", () => {
+    const t = computeSensitivity({ ...inputs, terminalGrowthRate: -0.02 }, null);
+    expect(t.terminalGrowthRates).toEqual([-0.04, -0.03, -0.02, -0.01, 0]);
   });
 });

@@ -1,5 +1,5 @@
 import type { DcfValuation } from "@/lib/dcf";
-import { formatAmount, gainLossClass } from "@/lib/format";
+import { formatAmount, formatNumber, formatPercent, gainLossClass } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** An amount in the stock's currency, or a plain number when the currency is unknown. */
@@ -49,13 +49,13 @@ export function DcfResultColumn({
       {margin && (
         <>
           <Metric label="Margin of Safety (%)" className={color}>
-            {margin.marginPct.toFixed(1)}%
+            {formatPercent(margin.marginPct, 1)}
           </Metric>
           <Metric label="Margin of Safety (amount)" className={color}>
             <DcfAmount value={margin.marginDollar} currency={currency} />
           </Metric>
           <Metric label={direction} className={cn("font-semibold", color)}>
-            {Math.abs(margin.marginPct).toFixed(1)}% {direction}
+            {formatNumber(Math.abs(margin.marginPct), 1)}% {direction}
           </Metric>
         </>
       )}

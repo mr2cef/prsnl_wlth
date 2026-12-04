@@ -162,10 +162,17 @@ export interface SensitivityTable {
   values: (DcfValuation | null)[][];
 }
 
-/** Rates around `center`, `steps` either side, never below 0. */
+/**
+ * `steps * 2 + 1` rates around `center`. A non-negative center keeps the axis at or
+ * above 0 by shifting the window up, so the input itself is always on the axis.
+ */
 function rateAxis(center: number, steps: number, stepSize: number): number[] {
-  return Array.from({ length: steps * 2 + 1 }, (_, i) =>
-    Math.max(0, Number((center + (i - steps) * stepSize).toFixed(4))),
+  const lowest = center - steps * stepSize;
+  const start = center >= 0 ? Math.max(lowest, 0) : lowest;
+  // + 0 turns -0 into 0
+  return Array.from(
+    { length: steps * 2 + 1 },
+    (_, i) => Number((start + i * stepSize).toFixed(4)) + 0,
   );
 }
 
