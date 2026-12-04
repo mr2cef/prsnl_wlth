@@ -8,7 +8,6 @@ import { useState } from "react";
 import { AddTransactionDialog } from "@/components/add-transaction-dialog";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -32,7 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api } from "@/lib/api-client";
+import { api, toastError } from "@/lib/api-client";
 
 export interface TransactionRow {
   id: string;
@@ -51,6 +50,8 @@ interface TransactionHistoryProps {
   depotId: string;
   depotName: string;
   sellOptions: Array<{ symbol: string; quantity: string }>;
+  /** Without write access the edit and delete actions are hidden. */
+  canWrite: boolean;
   onMutation?: () => void;
 }
 
@@ -122,6 +123,7 @@ export function TransactionHistory({
   depotId,
   depotName,
   sellOptions,
+  canWrite,
   onMutation,
 }: TransactionHistoryProps) {
   const router = useRouter();
@@ -134,13 +136,14 @@ export function TransactionHistory({
     setIsDeleting(true);
     try {
       await api.transactions.remove(depotId, deleteTarget);
+      setDeleteTarget(null);
       if (onMutation) onMutation();
       else router.refresh();
-    } catch {
-      // The row stays in the list, so the user can try again
+    } catch (err) {
+      // The dialog stays open, so the user can try again
+      toastError(err, "Failed to delete transaction");
     } finally {
       setIsDeleting(false);
-      setDeleteTarget(null);
     }
   }
 
@@ -196,25 +199,27 @@ export function TransactionHistory({
                     {row.notes ? truncate(row.notes, 50) : "\u2014"}
                   </TableCell>
                   <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                          <MoreVertical className="h-4 w-4" />
-                          <span className="sr-only">Actions</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setEditTarget(row)}>
-                          Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-destructive"
-                          onSelect={() => setDeleteTarget(row.id)}
-                        >
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    {canWrite && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                            <MoreVertical className="h-4 w-4" />
+                            <span className="sr-only">Actions</span>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setEditTarget(row)}>
+                            Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-destructive"
+                            onSelect={() => setDeleteTarget(row.id)}
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -263,13 +268,9 @@ export function TransactionHistory({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={handleDelete}
-                  disabled={isDeleting}
-                  className="bg-destructive text-white hover:bg-destructive/90"
-                >
+                <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
                   {isDeleting ? "Deleting..." : "Delete"}
-                </AlertDialogAction>
+                </Button>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>

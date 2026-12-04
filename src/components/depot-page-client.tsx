@@ -17,7 +17,7 @@ interface DepotPageClientProps {
   depotCurrency: string;
   hasTransactions: boolean;
   holdings: HoldingRow[];
-  cashBalance: string;
+  cashBalance: string | null;
   sellOptions: Array<{ symbol: string; quantity: string }>;
   canWrite: boolean;
   totalMarketValue: string | null;
@@ -96,6 +96,7 @@ export function DepotPageClient({
           depotId={depotId}
           depotName={depotName}
           sellOptions={sellOptions}
+          canWrite={canWrite}
           onMutation={handleMutation}
         />
       </div>

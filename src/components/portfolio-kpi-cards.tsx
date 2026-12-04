@@ -3,10 +3,12 @@ import { formatCurrency, formatPercent } from "@/lib/format";
 
 export interface CurrencyGroupSummary {
   currency: string;
-  totalMarketValue: number;
-  totalInvested: number;
-  pnl: number;
-  pnlPct: number;
+  /** Null when a depot's cash is unknown (missing FX rate). */
+  totalMarketValue: number | null;
+  totalInvested: number | null;
+  /** Null while prices or FX rates are missing. */
+  pnl: number | null;
+  pnlPct: number | null;
 }
 
 interface PortfolioKpiCardsProps {

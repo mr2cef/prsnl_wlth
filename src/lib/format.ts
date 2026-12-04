@@ -46,7 +46,7 @@ function getCurrencySymbol(code: string): string {
  * @param decimals - Decimal places for non-compact display (default: 2)
  * @returns Formatted string, or 'N/A' for non-finite values
  */
-export function formatNumber(value: number, decimals = 2): string {
+export function formatNumber(value: number | null | undefined, decimals = 2): string {
   if (value == null || !isFinite(value)) return "N/A";
 
   const abs = Math.abs(value);
@@ -75,7 +75,11 @@ export function formatNumber(value: number, decimals = 2): string {
  * @param decimals - Decimal places for non-compact display (default: 2)
  * @returns Formatted string with currency suffix, or 'N/A'
  */
-export function formatCurrency(value: number, currency: string, decimals = 2): string {
+export function formatCurrency(
+  value: number | null | undefined,
+  currency: string,
+  decimals = 2,
+): string {
   const num = formatNumber(value, decimals);
   if (num === "N/A") return "N/A";
   return num + getCurrencySymbol(currency);
@@ -90,8 +94,8 @@ export function formatCurrency(value: number, currency: string, decimals = 2): s
  * @param decimals - Decimal places (default: 2)
  * @returns Formatted string with sign and %, or 'N/A'
  */
-export function formatPercent(value: number, decimals = 2): string {
-  if (!isFinite(value)) return "N/A";
+export function formatPercent(value: number | null | undefined, decimals = 2): string {
+  if (value == null || !isFinite(value)) return "N/A";
   const sign = value >= 0 ? "+" : "";
   return `${sign}${value.toFixed(decimals)}%`;
 }

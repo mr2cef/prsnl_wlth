@@ -33,14 +33,19 @@ export interface HoldingValuation {
 export interface DepotValuation {
   currency: string;
   holdings: HoldingValuation[];
-  cash: Prisma.Decimal;
-  invested: Prisma.Decimal;
-  dividends: Prisma.Decimal;
+  /**
+   * Cash, invested capital and dividends are null when a transaction's currency has no
+   * FX rate: leaving it out would misstate cash, adding it unconverted is wrong.
+   */
+  cash: Prisma.Decimal | null;
+  invested: Prisma.Decimal | null;
+  dividends: Prisma.Decimal | null;
   /** Sum of the holdings that could be valued, in the depot currency. */
   stockValue: Prisma.Decimal;
-  /** Stock value plus cash. */
-  totalValue: Prisma.Decimal;
-  pnl: Prisma.Decimal;
+  /** Stock value plus cash; null when cash is unknown. */
+  totalValue: Prisma.Decimal | null;
+  /** Null while a holding has no price or FX rate: its cost is in `invested` but its value is not. */
+  pnl: Prisma.Decimal | null;
   pnlPct: Prisma.Decimal | null;
   /** Foreign listing currencies held. */
   foreignCurrencies: string[];
@@ -73,12 +78,15 @@ export function valueDepot(
 
   // TODO(#1): use the stored trade-day Transaction.fxRate once it is recorded; until then
   // foreign trades and dividends are converted at the current rate
-  const flows = computeCashFlows(
-    transactions.map((t) => {
-      const rate = rateTo(t.currency);
-      return rate != null && rate !== 1 ? { ...t, fxRate: new Prisma.Decimal(rate) } : t;
-    }),
-  );
+  const unconvertible = transactions.some((t) => rateTo(t.currency) == null);
+  const flows = unconvertible
+    ? null
+    : computeCashFlows(
+        transactions.map((t) => {
+          const rate = rateTo(t.currency) ?? 1;
+          return rate !== 1 ? { ...t, fxRate: new Prisma.Decimal(rate) } : t;
+        }),
+      );
 
   const dividendsByTicker = new Map<string, Prisma.Decimal>();
   for (const t of transactions) {
@@ -111,28 +119,31 @@ export function valueDepot(
   });
 
   const stockValue = holdings.reduce((sum, h) => sum.plus(h.marketValue ?? ZERO), ZERO);
-  const totalValue = stockValue.plus(flows.cash);
-  const pnl = totalValue.minus(flows.invested);
+  const totalValue = flows ? stockValue.plus(flows.cash) : null;
+  const missingPrices = holdings.some((h) => h.price == null);
+  const missingFxRates = unconvertible || holdings.some((h) => h.price != null && h.fxRate == null);
+  const pnl =
+    flows && totalValue && !missingPrices && !missingFxRates
+      ? totalValue.minus(flows.invested)
+      : null;
 
   return {
     currency: depotCurrency,
     holdings,
-    cash: flows.cash,
-    invested: flows.invested,
-    dividends: flows.dividends,
+    cash: flows?.cash ?? null,
+    invested: flows?.invested ?? null,
+    dividends: flows?.dividends ?? null,
     stockValue,
     totalValue,
     pnl,
-    pnlPct: flows.invested.gt(0) ? percentOf(pnl, flows.invested) : null,
+    pnlPct: pnl && flows?.invested.gt(0) ? percentOf(pnl, flows.invested) : null,
     foreignCurrencies: [
       ...new Set(
         holdings.flatMap((h) => (h.currency && h.currency !== depotCurrency ? [h.currency] : [])),
       ),
     ],
-    missingPrices: holdings.some((h) => h.price == null),
-    missingFxRates:
-      holdings.some((h) => h.price != null && h.fxRate == null) ||
-      transactions.some((t) => rateTo(t.currency) == null),
+    missingPrices,
+    missingFxRates,
   };
 }
 

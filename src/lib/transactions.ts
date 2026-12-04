@@ -1,14 +1,9 @@
 import { z } from "zod";
 
 import { Prisma } from "@/generated/prisma/client";
-import { TickerSchema } from "@/lib/api/schemas";
+import { CurrencySchema, TickerSchema } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
 import { TRANSACTION_TYPES } from "@/lib/transaction-form";
-
-const currency = z
-  .string()
-  .length(3)
-  .transform((s) => s.toUpperCase());
 
 /** A new transaction as sent by the client (single entry, bulk entry, CSV import). */
 export const TransactionInputSchema = z
@@ -20,7 +15,7 @@ export const TransactionInputSchema = z
     // Price per share for BUY/SELL, cash amount for CASH_IN/CASH_OUT/DIVIDEND
     price: z.coerce.number().positive(),
     fees: z.coerce.number().min(0).default(0),
-    currency,
+    currency: CurrencySchema,
     notes: z.string().max(500).optional(),
   })
   .superRefine((data, ctx) => {
@@ -42,7 +37,7 @@ export const TransactionUpdateSchema = z
     quantity: z.coerce.number().positive(),
     price: z.coerce.number().positive(),
     fees: z.coerce.number().min(0),
-    currency,
+    currency: CurrencySchema,
     notes: z.string().max(500).nullable(),
   })
   .partial()

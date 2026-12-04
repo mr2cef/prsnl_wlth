@@ -17,6 +17,11 @@ import { requireUser } from "@/lib/session";
 
 const ZERO = new Prisma.Decimal(0);
 
+/** Sum, or null if any value is unknown. */
+function sumKnown(values: (Prisma.Decimal | null)[]): Prisma.Decimal | null {
+  return values.every((v) => v != null) ? values.reduce((a, b) => a.plus(b), ZERO) : null;
+}
+
 export default async function DashboardPage() {
   const user = await requireUser();
 
@@ -50,21 +55,20 @@ export default async function DashboardPage() {
     byCurrency.set(d.depot.currency, [...(byCurrency.get(d.depot.currency) ?? []), d]);
   }
   const currencyGroups = [...byCurrency].map(([currency, group]) => {
-    const value = group.reduce((sum, d) => sum.plus(d.valuation.totalValue), ZERO);
-    const invested = group.reduce((sum, d) => sum.plus(d.valuation.invested), ZERO);
-    const pnl = value.minus(invested);
+    const value = sumKnown(group.map((d) => d.valuation.totalValue));
+    const invested = sumKnown(group.map((d) => d.valuation.invested));
+    const incomplete = group.some((d) => d.valuation.pnl == null);
+    const pnl = incomplete || !value || !invested ? null : value.minus(invested);
     const summary: CurrencyGroupSummary = {
       currency,
-      totalMarketValue: value.toNumber(),
-      totalInvested: invested.toNumber(),
-      pnl: pnl.toNumber(),
-      pnlPct: invested.gt(0) ? pnl.dividedBy(invested).times(100).toNumber() : 0,
+      totalMarketValue: value?.toNumber() ?? null,
+      totalInvested: invested?.toNumber() ?? null,
+      pnl: pnl?.toNumber() ?? null,
+      pnlPct: pnl && invested?.gt(0) ? pnl.dividedBy(invested).times(100).toNumber() : null,
     };
-    const allocation: AllocationEntry[] = group.map((d) => ({
-      name: d.depot.name,
-      value: d.valuation.totalValue.toNumber(),
-    }));
-    const incomplete = group.some((d) => d.valuation.missingPrices || d.valuation.missingFxRates);
+    const allocation: AllocationEntry[] = group.flatMap(({ depot, valuation }) =>
+      valuation.totalValue ? [{ name: depot.name, value: valuation.totalValue.toNumber() }] : [],
+    );
     return { summary, allocation, incomplete };
   });
 
@@ -124,7 +128,7 @@ export default async function DashboardPage() {
                 ownerName={depot.owner.name}
                 isOwner={true}
                 transactionCount={depot._count.transactions}
-                marketValue={valuation.totalValue.toNumber()}
+                marketValue={valuation.totalValue?.toNumber() ?? null}
                 pnlPct={valuation.pnlPct?.toNumber() ?? null}
                 sparklineData={sparklineData}
               />

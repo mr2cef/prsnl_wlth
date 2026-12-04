@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api } from "@/lib/api-client";
+import { api, toastError } from "@/lib/api-client";
 import {
   buildDcfDraft,
   computeSensitivity,
@@ -95,8 +95,8 @@ export function DcfCalculator({
   function handleReset() {
     clearTimeout(debounceRef.current);
     clearTimeout(fadeRef.current);
-    // Fire and forget: the inputs reset locally either way
-    api.dcf.reset(ticker).catch(() => {});
+    // The inputs reset locally either way; the saved override may survive a failure
+    api.dcf.reset(ticker).catch((err) => toastError(err, "Could not reset the saved inputs"));
     setDraft(buildDcfDraft(apiDefaults, null));
     setHasUserEdited(false);
     setSaveStatus("idle");
