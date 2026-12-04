@@ -18,18 +18,18 @@ interface PortfolioKpiCardsProps {
 export function PortfolioKpiCards({ group }: PortfolioKpiCardsProps) {
   return (
     <KpiGrid
-      className="grid-cols-3"
+      className="sm:grid-cols-3"
       kpis={[
         {
-          label: "Total Market Value",
+          label: "Market value",
           value: formatCurrency(group.totalMarketValue, group.currency),
         },
         {
-          label: "Total P&L",
-          value: formatCurrency(group.pnl, group.currency),
+          label: "Gain / loss",
+          value: formatCurrency(group.pnl, group.currency, { signed: true }),
           gainLoss: group.pnl,
         },
-        { label: "Total Return", value: formatPercent(group.pnlPct), gainLoss: group.pnlPct },
+        { label: "Return", value: formatPercent(group.pnlPct), gainLoss: group.pnlPct },
       ]}
     />
   );

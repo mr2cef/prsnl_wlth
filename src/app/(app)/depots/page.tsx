@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 
 import { DepotCard } from "@/components/depot-card";
+import { EmptyState } from "@/components/empty-state";
 import { GroupLabel, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { depotAccessWhere } from "@/lib/depot-access";
@@ -32,8 +33,8 @@ export default async function DepotsPage() {
         actions={
           <Button asChild>
             <Link href="/depots/new">
-              <Plus className="mr-2 h-4 w-4" />
-              New Depot
+              <Plus className="h-4 w-4" />
+              New depot
             </Link>
           </Button>
         }
@@ -41,7 +42,7 @@ export default async function DepotsPage() {
 
       {myDepots.length > 0 && (
         <section>
-          <GroupLabel className="mb-3">My Depots</GroupLabel>
+          <GroupLabel className="mb-3">My depots</GroupLabel>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {myDepots.map((depot) => (
               <DepotCard
@@ -84,7 +85,7 @@ export default async function DepotsPage() {
 
       {publicDepots.length > 0 && (
         <section>
-          <GroupLabel className="mb-3">Public Depots</GroupLabel>
+          <GroupLabel className="mb-3">Public depots</GroupLabel>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {publicDepots.map((depot) => (
               <DepotCard
@@ -104,12 +105,15 @@ export default async function DepotsPage() {
       )}
 
       {myDepots.length === 0 && publicDepots.length === 0 && sharedDepots.length === 0 && (
-        <div className="py-16 text-center">
-          <p className="text-muted-foreground">No depots yet.</p>
-          <Button asChild className="mt-4">
-            <Link href="/depots/new">Create your first depot</Link>
-          </Button>
-        </div>
+        <EmptyState
+          title="No depots yet"
+          description="A depot holds the transactions of one account or strategy."
+          action={
+            <Button asChild size="sm">
+              <Link href="/depots/new">Create depot</Link>
+            </Button>
+          }
+        />
       )}
     </div>
   );

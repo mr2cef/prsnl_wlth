@@ -4,7 +4,35 @@ Alle nennenswerten Änderungen pro Version. Format angelehnt an [Keep a Changelo
 
 ## [Unreleased]
 
-Geplant für v0.3.0: [Milestone v0.3.0](https://github.com/mr2cef/prsnl_wlth/milestone/2)
+## [0.3.0] - 2026-12-04
+
+Einheitliches Frontend nach einer Design-Referenz (#34, #35).
+
+### Hinzugefügt
+
+- `docs/design/reference.html`: alle UI-Bausteine in den echten Tokens, dunkel und hell
+- Gemeinsame Bausteine `SidebarShell`, `Tag`, `SegmentedControl`, `Sparkline`, `EmptyState`, `KpiGridSkeleton`, Chart-Theme mit `ChartPanel` und `ChartLegend`, `formatDate()`, `formatQuantity()`, `formatCompact()`
+
+### Geändert
+
+- Neue Tokens: warme neutrale Grautöne, ein Ocker-Akzent nur für aktive Navigation, Fokus und Chart-Linie; Grün/Rot nur für Gewinn und Verlust
+- Schrift IBM Plex Sans und Mono statt Inter, Radien 6/4 px, Haarlinien statt Schatten
+- KPIs als eine Leiste, Tabellen ohne Karte, Zahlen rechtsbündig, Summenzeile in den Holdings
+- Beträge in Tabellen und KPIs mit voller Genauigkeit statt gekürzt; Gewinne mit „+“; Transaktionspreise mit gespeicherten Nachkommastellen; Datum überall „04 Dec 2026“
+- Beschriftungen in Satzschreibung
+
+### Behoben
+
+- Chart-Farben waren ungültig (`hsl()` um oklch-Tokens)
+- Cash stand in der Holdings-Tabelle in der Kurs-Spalte; die Depotsumme war unformatiert
+- CAGR wurde aus Zeiträumen unter einem Jahr hochgerechnet
+- Watchlist- und Dividendenbeträge umgingen die Formatierung
+- „Watching“ war per Tastatur nicht erreichbar
+- Gerundete Nullwerte zeigten „-0.00“
+
+### Bekannte Probleme
+
+- Der Performance-Verlauf rechnet Fremdwährungen nicht um, daher weichen Depotseite und Dashboard voneinander ab (#1, #3–#6)
 
 ## [0.2.0] - 2026-12-04
 

@@ -94,8 +94,8 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <PlusIcon className="mr-2 h-4 w-4" />
-          Bulk Entry
+          <PlusIcon className="h-4 w-4" />
+          Bulk entry
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-5xl">
@@ -190,8 +190,8 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                 onClick={() => append(emptyTransactionForm())}
                 disabled={fields.length >= 20}
               >
-                <PlusIcon className="mr-1 h-4 w-4" />
-                Add Row
+                <PlusIcon className="h-4 w-4" />
+                Add row
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting

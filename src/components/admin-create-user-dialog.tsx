@@ -71,7 +71,7 @@ export function AdminCreateUserDialog({ open, onOpenChange }: AdminCreateUserDia
         {state === "form" ? (
           <>
             <DialogHeader>
-              <DialogTitle>Create User</DialogTitle>
+              <DialogTitle>Create user</DialogTitle>
               <DialogDescription>
                 A temporary password will be auto-generated and shown once after creation.
               </DialogDescription>
@@ -103,7 +103,7 @@ export function AdminCreateUserDialog({ open, onOpenChange }: AdminCreateUserDia
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isLoading}>
-                  {isLoading ? "Creating..." : "Create User"}
+                  {isLoading ? "Creating..." : "Create user"}
                 </Button>
               </DialogFooter>
             </form>
@@ -111,7 +111,7 @@ export function AdminCreateUserDialog({ open, onOpenChange }: AdminCreateUserDia
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>User Created</DialogTitle>
+              <DialogTitle>User created</DialogTitle>
               <DialogDescription>
                 Share this temporary password securely — it will not be shown again. The user will
                 be required to change it on first login.
@@ -119,7 +119,7 @@ export function AdminCreateUserDialog({ open, onOpenChange }: AdminCreateUserDia
             </DialogHeader>
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
-                <Label>Temporary Password</Label>
+                <Label>Temporary password</Label>
                 <div className="flex gap-2">
                   <Input
                     value={tempPassword}
@@ -135,7 +135,7 @@ export function AdminCreateUserDialog({ open, onOpenChange }: AdminCreateUserDia
                     title="Copy to clipboard"
                   >
                     {copied ? (
-                      <Check className="h-4 w-4 text-green-600" />
+                      <Check className="h-4 w-4 text-gain" />
                     ) : (
                       <Copy className="h-4 w-4" />
                     )}

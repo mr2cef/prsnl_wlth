@@ -5,8 +5,8 @@ import Papa from "papaparse";
 import { useState, useRef } from "react";
 import { toast } from "sonner";
 
-import { FormError } from "@/components/form-message";
-import { Badge } from "@/components/ui/badge";
+import { FormError, FormSuccess } from "@/components/form-message";
+import { Tag } from "@/components/tag";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -116,7 +116,7 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <UploadIcon className="mr-2 h-4 w-4" />
+          <UploadIcon className="h-4 w-4" />
           Import CSV
         </Button>
       </DialogTrigger>
@@ -151,8 +151,8 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
               <label htmlFor="csv-file-input" className="cursor-pointer">
                 <Button variant="outline" asChild>
                   <span>
-                    <UploadIcon className="mr-2 h-4 w-4" />
-                    Choose CSV File
+                    <UploadIcon className="h-4 w-4" />
+                    Choose CSV file
                   </span>
                 </Button>
               </label>
@@ -165,7 +165,7 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
           <div className="space-y-4">
             {/* Summary counters */}
             <div className="flex flex-wrap gap-3 text-sm">
-              <span className="flex items-center gap-1 text-green-600">
+              <span className="flex items-center gap-1 text-foreground">
                 <CheckCircle2Icon className="h-4 w-4" />
                 {validCount} will import
               </span>
@@ -176,7 +176,7 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
                 </span>
               )}
               {duplicateCount > 0 && (
-                <span className="flex items-center gap-1 text-yellow-600">
+                <span className="flex items-center gap-1 text-warn">
                   <AlertCircleIcon className="h-4 w-4" />
                   {duplicateCount} duplicate (skipped)
                 </span>
@@ -210,7 +210,7 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
                         row.errors.length > 0
                           ? "bg-destructive/5"
                           : row.isDuplicate
-                            ? "bg-yellow-500/5"
+                            ? "bg-warn/5"
                             : ""
                       }
                     >
@@ -218,27 +218,15 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
                       <TableCell>
                         {row.errors.length > 0 ? (
                           <div>
-                            <Badge variant="destructive" className="text-xs">
-                              Invalid
-                            </Badge>
+                            <Tag tone="error">Invalid</Tag>
                             <p className="mt-0.5 text-xs text-destructive">
                               {row.errors.join("; ")}
                             </p>
                           </div>
                         ) : row.isDuplicate ? (
-                          <Badge
-                            variant="outline"
-                            className="border-yellow-600 text-xs text-yellow-600"
-                          >
-                            Duplicate
-                          </Badge>
+                          <Tag tone="warn">Duplicate</Tag>
                         ) : (
-                          <Badge
-                            variant="outline"
-                            className="border-green-600 text-xs text-green-600"
-                          >
-                            OK
-                          </Badge>
+                          <Tag>OK</Tag>
                         )}
                       </TableCell>
                       <TableCell className="text-xs">{row.raw.date}</TableCell>
@@ -260,7 +248,7 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
             {/* Actions */}
             <div className="flex items-center justify-between">
               <Button variant="outline" size="sm" onClick={reset}>
-                Choose Different File
+                Choose different file
               </Button>
               <Button onClick={handleConfirmImport} disabled={validCount === 0}>
                 Import {validCount} Transaction{validCount !== 1 ? "s" : ""}
@@ -279,10 +267,9 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
         {/* Step: Done */}
         {step === "done" && (
           <div className="space-y-4">
-            <div className="flex items-center gap-2 rounded-md bg-green-500/10 px-3 py-3 text-sm text-green-600">
-              <CheckCircle2Icon className="h-5 w-5 flex-shrink-0" />
-              Successfully imported {importedCount} transaction{importedCount !== 1 ? "s" : ""}.
-            </div>
+            <FormSuccess
+              message={`Imported ${importedCount} transaction${importedCount !== 1 ? "s" : ""}.`}
+            />
             <div className="flex justify-end">
               <Button onClick={() => handleOpenChange(false)}>Close</Button>
             </div>

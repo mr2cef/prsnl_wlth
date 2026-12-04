@@ -1,7 +1,6 @@
 import { headers } from "next/headers";
 
 import { AdminUserTable } from "@/components/admin-user-table";
-import { Badge } from "@/components/ui/badge";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
@@ -46,11 +45,7 @@ export default async function AdminUsersPage() {
   }));
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
-      <div className="flex items-center gap-3">
-        <h1 className="text-xl font-semibold text-foreground">Users</h1>
-        <Badge variant="secondary">{users.length}</Badge>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-4 p-4 md:space-y-6 md:p-6">
       <AdminUserTable users={enrichedUsers} currentUserId={admin.id} />
     </div>
   );

@@ -1,10 +1,11 @@
 import { format } from "date-fns";
-import { Settings, Globe, Lock } from "lucide-react";
+import { Settings } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { DepotVisibility } from "@/components/depot-card";
 import { DepotPageClient } from "@/components/depot-page-client";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { findDepotForUser } from "@/lib/depot-access";
 import { loadDepotValuation } from "@/lib/depot-valuation";
@@ -109,40 +110,33 @@ export default async function DepotPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="mx-auto max-w-7xl space-y-4 p-4 md:space-y-6 md:p-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-foreground">{depot.name}</h1>
-            <Badge
-              variant={depot.isPublic ? "outline" : "secondary"}
-              className="flex items-center gap-1"
-            >
-              {depot.isPublic ? (
-                <>
-                  <Globe className="h-3 w-3" /> Public
-                </>
-              ) : (
-                <>
-                  <Lock className="h-3 w-3" /> Private
-                </>
-              )}
-            </Badge>
-          </div>
-          {!isOwner && depot.owner.name && (
-            <p className="mt-1 text-sm text-muted-foreground">by {depot.owner.name}</p>
-          )}
-          {depot.description && <p className="mt-2 text-muted-foreground">{depot.description}</p>}
-        </div>
-
-        {isOwner && (
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/depots/${id}/settings`}>
-              <Settings className="mr-2 h-4 w-4" />
-              Settings
-            </Link>
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {depot.name}
+            <DepotVisibility isPublic={depot.isPublic} isShared={!isOwner && !depot.isPublic} />
+          </span>
+        }
+        description={
+          (!isOwner && depot.owner.name) || depot.description ? (
+            <>
+              {!isOwner && depot.owner.name && <>by {depot.owner.name}</>}
+              {!isOwner && depot.owner.name && depot.description && " · "}
+              {depot.description}
+            </>
+          ) : undefined
+        }
+        actions={
+          isOwner && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/depots/${id}/settings`}>
+                <Settings className="h-4 w-4" />
+                Settings
+              </Link>
+            </Button>
+          )
+        }
+      />
 
       <DepotPageClient
         depotId={id}

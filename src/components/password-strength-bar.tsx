@@ -21,19 +21,19 @@ function getPasswordStrength(password: string): "weak" | "medium" | "strong" {
 
 const strengthConfig = {
   weak: {
-    segments: ["bg-red-500", "bg-muted", "bg-muted"],
+    segments: ["bg-loss", "bg-muted", "bg-muted"],
     label: "Weak",
-    labelClass: "text-red-500",
+    labelClass: "text-loss",
   },
   medium: {
-    segments: ["bg-yellow-500", "bg-yellow-500", "bg-muted"],
+    segments: ["bg-warn", "bg-warn", "bg-muted"],
     label: "Medium",
-    labelClass: "text-yellow-500",
+    labelClass: "text-warn",
   },
   strong: {
-    segments: ["bg-green-500", "bg-green-500", "bg-green-500"],
+    segments: ["bg-gain", "bg-gain", "bg-gain"],
     label: "Strong",
-    labelClass: "text-green-500",
+    labelClass: "text-gain",
   },
 };
 

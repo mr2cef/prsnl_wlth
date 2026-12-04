@@ -1,0 +1,1778 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Depot Manager — Design Reference</title>
+    <!-- Reference only. The app loads the same families through next/font. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ─── Tokens ──────────────────────────────────────────────────────────────
+   One neutral, slightly warm gray scale; one accent (ochre) used sparingly;
+   green and red are reserved for gain and loss. No gradients, no glow. */
+      :root {
+        --radius: 6px;
+        --radius-sm: 4px;
+        --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+        --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
+      }
+      [data-theme="light"] {
+        --bg: oklch(0.985 0.002 90);
+        --surface: oklch(1 0 0);
+        --surface-2: oklch(0.962 0.003 90);
+        --fg: oklch(0.22 0.006 90);
+        --fg-muted: oklch(0.5 0.008 90);
+        --fg-faint: oklch(0.66 0.006 90);
+        --border: oklch(0.9 0.004 90);
+        --border-strong: oklch(0.82 0.005 90);
+        --accent: oklch(0.6 0.13 65);
+        --accent-fg: oklch(0.99 0.01 90);
+        --gain: oklch(0.52 0.13 150);
+        --loss: oklch(0.54 0.19 27);
+        --warn: oklch(0.58 0.12 75);
+        --gain-bg: oklch(0.52 0.13 150 / 9%);
+        --loss-bg: oklch(0.54 0.19 27 / 8%);
+        --warn-bg: oklch(0.7 0.14 75 / 12%);
+        --overlay: oklch(0.2 0.005 90 / 40%);
+      }
+      [data-theme="dark"] {
+        --bg: oklch(0.165 0.004 90);
+        --surface: oklch(0.2 0.004 90);
+        --surface-2: oklch(0.24 0.004 90);
+        --fg: oklch(0.94 0.004 90);
+        --fg-muted: oklch(0.68 0.006 90);
+        --fg-faint: oklch(0.52 0.006 90);
+        --border: oklch(1 0 0 / 8%);
+        --border-strong: oklch(1 0 0 / 15%);
+        --accent: oklch(0.76 0.12 72);
+        --accent-fg: oklch(0.2 0.02 72);
+        --gain: oklch(0.74 0.15 150);
+        --loss: oklch(0.7 0.17 25);
+        --warn: oklch(0.8 0.13 80);
+        --gain-bg: oklch(0.74 0.15 150 / 10%);
+        --loss-bg: oklch(0.7 0.17 25 / 10%);
+        --warn-bg: oklch(0.8 0.13 80 / 10%);
+        --overlay: oklch(0 0 0 / 55%);
+      }
+
+      /* ─── Base ─────────────────────────────────────────────────────────────── */
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html {
+        background: var(--bg);
+        color: var(--fg);
+        font: 14px/1.5 var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+      body {
+        display: grid;
+        grid-template-columns: 220px 1fr;
+        min-height: 100vh;
+      }
+      a {
+        color: inherit;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: "tnum";
+      }
+      .mono {
+        font-family: var(--font-mono);
+        font-size: 0.92em;
+      }
+      .muted {
+        color: var(--fg-muted);
+      }
+      .faint {
+        color: var(--fg-faint);
+      }
+      .gain {
+        color: var(--gain);
+      }
+      .loss {
+        color: var(--loss);
+      }
+      .neutral {
+        color: var(--fg-muted);
+      }
+      .right {
+        text-align: right;
+      }
+
+      /* Reference chrome: table of contents + sections */
+      .toc {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow: auto;
+        border-right: 1px solid var(--border);
+        padding: 20px 16px;
+      }
+      .toc h1 {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      .toc p {
+        font-size: 12px;
+        color: var(--fg-muted);
+        margin: 2px 0 16px;
+      }
+      .toc a {
+        display: block;
+        padding: 4px 8px;
+        margin: 0 -8px;
+        border-radius: var(--radius-sm);
+        text-decoration: none;
+        color: var(--fg-muted);
+        font-size: 13px;
+      }
+      .toc a:hover {
+        background: var(--surface-2);
+        color: var(--fg);
+      }
+      .toc .theme {
+        margin-top: 20px;
+      }
+      main {
+        padding: 32px 40px 96px;
+        max-width: 1120px;
+      }
+      section {
+        padding: 40px 0;
+        border-top: 1px solid var(--border);
+      }
+      section:first-of-type {
+        border-top: 0;
+        padding-top: 0;
+      }
+      .sec-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+      .sec-head h2 {
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .sec-head code {
+        color: var(--fg-faint);
+      }
+      .lead {
+        color: var(--fg-muted);
+        max-width: 68ch;
+        margin-bottom: 20px;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      .spec {
+        color: var(--fg-faint);
+        font-size: 12px;
+        margin-top: 8px;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      .stack {
+        display: grid;
+        gap: 12px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      /* ─── Principles ───────────────────────────────────────────────────────── */
+      .rules {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 32px;
+      }
+      .rules h3 {
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--fg-muted);
+        margin-bottom: 8px;
+      }
+      .rules ul {
+        padding-left: 18px;
+        display: grid;
+        gap: 6px;
+      }
+      .rules li::marker {
+        color: var(--fg-faint);
+      }
+
+      /* ─── Color swatches ───────────────────────────────────────────────────── */
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 12px;
+      }
+      .swatch {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+      .swatch div {
+        height: 48px;
+        border-bottom: 1px solid var(--border);
+      }
+      .swatch p {
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+      .swatch p b {
+        display: block;
+        font-weight: 500;
+      }
+
+      /* ─── Typography ───────────────────────────────────────────────────────── */
+      .type-row {
+        display: grid;
+        grid-template-columns: 180px 1fr;
+        gap: 16px;
+        align-items: baseline;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .type-row:last-child {
+        border-bottom: 0;
+      }
+      .t-page {
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .t-section {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .t-group {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: var(--fg-muted);
+      }
+      .t-body {
+        font-size: 14px;
+      }
+      .t-small {
+        font-size: 12px;
+        color: var(--fg-muted);
+      }
+      .t-kpi {
+        font-size: 24px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+      }
+
+      /* ─── App shell mock ───────────────────────────────────────────────────── */
+      .frame {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow: hidden;
+        background: var(--bg);
+      }
+      .shell {
+        display: grid;
+        grid-template-columns: 224px 1fr;
+        min-height: 300px;
+      }
+      .side {
+        border-right: 1px solid var(--border);
+        padding: 12px 8px;
+        background: var(--surface);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 8px 14px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .brand i {
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        background: var(--fg);
+        display: inline-block;
+      }
+      .nav a {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: var(--radius-sm);
+        color: var(--fg-muted);
+        text-decoration: none;
+        font-size: 13px;
+      }
+      .nav a.on {
+        color: var(--fg);
+        background: var(--surface-2);
+        box-shadow: inset 2px 0 0 var(--accent);
+      }
+      .nav svg {
+        width: 15px;
+        height: 15px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.6;
+      }
+      .page {
+        padding: 20px 24px;
+        display: grid;
+        gap: 20px;
+        align-content: start;
+      }
+
+      /* PageHeader / SectionHeader / GroupLabel */
+      .page-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .page-header h1 {
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        line-height: 1.25;
+      }
+      .page-header p {
+        color: var(--fg-muted);
+        margin-top: 2px;
+      }
+      .section-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .section-header h2 {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .group-label {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: var(--fg-muted);
+      }
+
+      /* ─── Buttons & inputs ─────────────────────────────────────────────────── */
+      .btn {
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: var(--radius-sm);
+        border: 1px solid transparent;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .btn svg {
+        width: 14px;
+        height: 14px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+      }
+      .btn-primary {
+        background: var(--fg);
+        color: var(--bg);
+      }
+      .btn-primary:hover {
+        opacity: 0.88;
+      }
+      .btn-secondary {
+        background: var(--surface);
+        color: var(--fg);
+        border-color: var(--border-strong);
+      }
+      .btn-secondary:hover {
+        background: var(--surface-2);
+      }
+      .btn-ghost {
+        background: transparent;
+        color: var(--fg-muted);
+      }
+      .btn-ghost:hover {
+        background: var(--surface-2);
+        color: var(--fg);
+      }
+      .btn-danger {
+        background: transparent;
+        color: var(--loss);
+        border-color: color-mix(in oklch, var(--loss) 40%, transparent);
+      }
+      .btn-danger:hover {
+        background: var(--loss-bg);
+      }
+      .btn-sm {
+        height: 28px;
+        padding: 0 10px;
+        font-size: 12px;
+      }
+      .btn-icon {
+        width: 32px;
+        padding: 0;
+        justify-content: center;
+      }
+      .btn[disabled] {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .btn:focus-visible,
+      .input:focus-visible,
+      .seg button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+
+      .field {
+        display: grid;
+        gap: 6px;
+      }
+      .field label {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--fg-muted);
+      }
+      .field .hint {
+        font-size: 12px;
+        color: var(--fg-faint);
+      }
+      .field .err {
+        font-size: 12px;
+        color: var(--loss);
+      }
+      .input {
+        font: inherit;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--fg);
+        width: 100%;
+      }
+      .input::placeholder {
+        color: var(--fg-faint);
+      }
+      .input.invalid {
+        border-color: var(--loss);
+      }
+      .input.num {
+        text-align: right;
+      }
+      select.input {
+        appearance: none;
+        background-image:
+          linear-gradient(45deg, transparent 50%, var(--fg-muted) 50%),
+          linear-gradient(135deg, var(--fg-muted) 50%, transparent 50%);
+        background-position:
+          calc(100% - 14px) 14px,
+          calc(100% - 10px) 14px;
+        background-size: 4px 4px;
+        background-repeat: no-repeat;
+        padding-right: 28px;
+      }
+      textarea.input {
+        height: auto;
+        padding: 8px 10px;
+        resize: vertical;
+      }
+
+      /* Segmented control (time ranges) */
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+      }
+      .seg button {
+        font: inherit;
+        font-size: 12px;
+        border: 0;
+        background: transparent;
+        color: var(--fg-muted);
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+      .seg button + button {
+        border-left: 1px solid var(--border);
+      }
+      .seg button.on {
+        background: var(--surface-2);
+        color: var(--fg);
+        font-weight: 500;
+      }
+
+      /* ─── KPI row ─────────────────────────────────────────────────────────── */
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+      }
+      .kpi {
+        padding: 14px 16px;
+      }
+      .kpi + .kpi {
+        border-left: 1px solid var(--border);
+      }
+      .kpi .label {
+        font-size: 12px;
+        color: var(--fg-muted);
+      }
+      .kpi .value {
+        font-size: 24px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        margin-top: 2px;
+      }
+      .kpi .sub {
+        font-size: 12px;
+        margin-top: 2px;
+      }
+
+      /* ─── Tables ───────────────────────────────────────────────────────────── */
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--fg-muted);
+        text-align: left;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border-strong);
+        white-space: nowrap;
+      }
+      td {
+        padding: 0 12px;
+        height: 40px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+      }
+      th.right,
+      td.right {
+        text-align: right;
+      }
+      tbody tr:hover td {
+        background: var(--surface-2);
+      }
+      td .sub {
+        display: block;
+        font-size: 12px;
+        color: var(--fg-muted);
+        line-height: 1.2;
+      }
+      td.two {
+        padding-top: 6px;
+        padding-bottom: 6px;
+      }
+      .ticker {
+        font-family: var(--font-mono);
+        font-weight: 500;
+        font-size: 13px;
+        text-decoration: none;
+      }
+      .ticker:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      tr.cash td {
+        color: var(--fg-muted);
+      }
+      tfoot td {
+        font-weight: 500;
+        border-bottom: 0;
+        border-top: 1px solid var(--border-strong);
+      }
+      .dense td {
+        height: 32px;
+      }
+
+      /* ─── Badges ───────────────────────────────────────────────────────────── */
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 7px;
+        border-radius: var(--radius-sm);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        border: 1px solid var(--border-strong);
+        color: var(--fg-muted);
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+        margin-right: 6px;
+      }
+
+      /* ─── Messages ─────────────────────────────────────────────────────────── */
+      .msg {
+        display: flex;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: var(--radius-sm);
+        font-size: 13px;
+        border: 1px solid;
+      }
+      .msg svg {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+        margin-top: 1px;
+      }
+      .msg b {
+        font-weight: 600;
+      }
+      .msg.error {
+        color: var(--loss);
+        background: var(--loss-bg);
+        border-color: color-mix(in oklch, var(--loss) 25%, transparent);
+      }
+      .msg.warn {
+        color: var(--warn);
+        background: var(--warn-bg);
+        border-color: color-mix(in oklch, var(--warn) 30%, transparent);
+      }
+      .msg.ok {
+        color: var(--gain);
+        background: var(--gain-bg);
+        border-color: color-mix(in oklch, var(--gain) 25%, transparent);
+      }
+      .msg.note {
+        color: var(--fg-muted);
+        background: var(--surface-2);
+        border-color: var(--border);
+      }
+      .toast {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        width: 340px;
+        padding: 12px 14px;
+        border-radius: var(--radius);
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+        box-shadow: 0 8px 24px oklch(0 0 0 / 18%);
+        font-size: 13px;
+      }
+      .toast svg {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        stroke: var(--loss);
+        fill: none;
+        stroke-width: 1.8;
+        margin-top: 1px;
+      }
+      .toast p + p {
+        color: var(--fg-muted);
+        font-size: 12px;
+      }
+
+      /* ─── Dialog ───────────────────────────────────────────────────────────── */
+      .dialog-stage {
+        position: relative;
+        background: var(--overlay);
+        border-radius: var(--radius);
+        padding: 32px;
+        display: grid;
+        place-items: center;
+      }
+      .dialog {
+        width: 440px;
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius);
+        box-shadow: 0 16px 48px oklch(0 0 0 / 25%);
+      }
+      .dialog header {
+        padding: 16px 20px 0;
+      }
+      .dialog header h3 {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .dialog header p {
+        color: var(--fg-muted);
+        font-size: 13px;
+        margin-top: 2px;
+      }
+      .dialog .body {
+        padding: 16px 20px;
+        display: grid;
+        gap: 14px;
+      }
+      .dialog footer {
+        padding: 12px 20px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+      .form-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .form-3 {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 12px;
+      }
+
+      /* ─── Empty & loading ──────────────────────────────────────────────────── */
+      .empty {
+        border: 1px dashed var(--border-strong);
+        border-radius: var(--radius);
+        padding: 32px;
+        text-align: center;
+        display: grid;
+        gap: 6px;
+        justify-items: center;
+      }
+      .empty h4 {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .empty p {
+        color: var(--fg-muted);
+        max-width: 40ch;
+      }
+      .skel {
+        background: var(--surface-2);
+        border-radius: var(--radius-sm);
+        height: 12px;
+        animation: pulse 1.6s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.55;
+        }
+      }
+
+      /* ─── Cards (used sparingly: one card = one object, e.g. a depot) ───────── */
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+      .card {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+        padding: 14px 16px;
+        text-decoration: none;
+        display: grid;
+        gap: 10px;
+      }
+      .card:hover {
+        border-color: var(--border-strong);
+      }
+      .card h3 {
+        font-size: 14px;
+        font-weight: 600;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .card .figures {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+      }
+      .card .figures b {
+        font-size: 18px;
+        font-weight: 500;
+      }
+      .card svg {
+        width: 100%;
+        height: 36px;
+      }
+
+      /* ─── Chart ────────────────────────────────────────────────────────────── */
+      .chart {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+        padding: 14px 16px 8px;
+      }
+      .chart svg {
+        width: 100%;
+        height: 220px;
+        display: block;
+      }
+      .chart .axis {
+        fill: var(--fg-faint);
+        font-size: 11px;
+        font-family: var(--font-sans);
+      }
+      .chart .grid line {
+        stroke: var(--border);
+      }
+      .legend {
+        display: flex;
+        gap: 16px;
+        font-size: 12px;
+        color: var(--fg-muted);
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 2px;
+        vertical-align: middle;
+        margin-right: 6px;
+      }
+
+      @media (max-width: 900px) {
+        body {
+          grid-template-columns: 1fr;
+        }
+        .toc {
+          position: static;
+          height: auto;
+          border-right: 0;
+          border-bottom: 1px solid var(--border);
+        }
+        main {
+          padding: 24px 16px;
+        }
+        .grid-2,
+        .rules,
+        .cards,
+        .shell {
+          grid-template-columns: 1fr;
+        }
+        .side {
+          display: none;
+        }
+        .kpis {
+          grid-template-columns: 1fr 1fr;
+        }
+        .kpi:nth-child(3) {
+          border-left: 0;
+        }
+        .kpi:nth-child(n + 3) {
+          border-top: 1px solid var(--border);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="toc">
+      <h1>Depot Manager</h1>
+      <p>Design reference · v0.3</p>
+      <a href="#principles">Principles</a>
+      <a href="#color">Color</a>
+      <a href="#type">Typography</a>
+      <a href="#numbers">Numbers</a>
+      <a href="#layout">Page layout</a>
+      <a href="#kpis">KPI row</a>
+      <a href="#tables">Tables</a>
+      <a href="#cards">Depot cards</a>
+      <a href="#charts">Charts</a>
+      <a href="#forms">Forms &amp; buttons</a>
+      <a href="#dialog">Dialog</a>
+      <a href="#messages">Messages &amp; toasts</a>
+      <a href="#badges">Badges</a>
+      <a href="#states">Empty &amp; loading</a>
+      <div class="theme">
+        <div class="seg" role="group" aria-label="Theme">
+          <button data-set-theme="dark" class="on">Dark</button>
+          <button data-set-theme="light">Light</button>
+        </div>
+      </div>
+    </nav>
+
+    <main>
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="principles">
+        <div class="sec-head"><h2>Principles</h2></div>
+        <p class="lead">
+          A tool for reading numbers, not a landing page. Every screen should look like it was set
+          by someone who reads balance sheets: quiet, dense where it helps, and exact.
+        </p>
+        <div class="rules">
+          <div>
+            <h3>Do</h3>
+            <ul>
+              <li>
+                Neutral grays; the one accent (ochre) only marks the active item, focus and the main
+                chart line.
+              </li>
+              <li>
+                Green and red only for gain and loss, always with a sign (+/−) so color is never the
+                only cue.
+              </li>
+              <li>
+                Numbers right-aligned with tabular figures; headers aligned like their column.
+              </li>
+              <li>
+                Separate with hairlines and whitespace. A table sits on the page, not in a card.
+              </li>
+              <li>
+                One card = one object you can click (a depot). KPIs share one row with dividers.
+              </li>
+              <li>Missing values read “N/A”, never 0 or empty.</li>
+              <li>
+                Sentence case everywhere; labels say what the number is (“Market value”, not
+                “Value”).
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h3>Don’t</h3>
+            <ul>
+              <li>No gradients, glows, glass, or colored shadows. No blue-purple anything.</li>
+              <li>
+                No emoji or decorative icons; icons only where they carry meaning (actions, nav).
+              </li>
+              <li>No rounded “pill” everything: radius 6 px for surfaces, 4 px for controls.</li>
+              <li>No hero sections, taglines or marketing copy inside the app.</li>
+              <li>No cards inside cards, no big padding around small content.</li>
+              <li>No bold for emphasis in tables; weight is for headings and totals.</li>
+              <li>No animations beyond a skeleton pulse and 150 ms state changes.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="color">
+        <div class="sec-head">
+          <h2>Color</h2>
+          <code>src/app/globals.css</code>
+        </div>
+        <p class="lead">
+          Dark is the default. Grays carry a slight warm tint (hue 90) so the UI does not read as
+          the stock “slate”. Switch the theme in the sidebar to compare.
+        </p>
+        <div class="swatches" id="swatches"></div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="type">
+        <div class="sec-head">
+          <h2>Typography</h2>
+          <code>IBM Plex Sans · IBM Plex Mono</code>
+        </div>
+        <p class="lead">
+          Plex is built for data-heavy interfaces and has true tabular figures. Mono only for
+          tickers and identifiers. Weights: 400 body, 500 numbers and labels, 600 headings — nothing
+          heavier.
+        </p>
+        <div>
+          <div class="type-row">
+            <span class="t-small">Page title · 22/600</span><span class="t-page">Depots</span>
+          </div>
+          <div class="type-row">
+            <span class="t-small">Section title · 16/600</span
+            ><span class="t-section">Holdings</span>
+          </div>
+          <div class="type-row">
+            <span class="t-small">Group label · 11/600 caps</span
+            ><span class="t-group">My depots</span>
+          </div>
+          <div class="type-row">
+            <span class="t-small">KPI value · 24/500</span
+            ><span class="t-kpi num">48,212.40 €</span>
+          </div>
+          <div class="type-row">
+            <span class="t-small">Body · 14/400</span
+            ><span class="t-body">Prices refresh every 15 minutes while the market is open.</span>
+          </div>
+          <div class="type-row">
+            <span class="t-small">Small · 12/400 muted</span
+            ><span class="t-small">FX rates as of 4 Dec 2026, 17:35</span>
+          </div>
+          <div class="type-row">
+            <span class="t-small">Ticker · Mono 13/500</span><span class="ticker">ATS.VI</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="numbers">
+        <div class="sec-head">
+          <h2>Numbers</h2>
+          <code>&lt;Money&gt; · &lt;Percent&gt; · gainLossClass()</code>
+        </div>
+        <p class="lead">
+          Currency as symbol after the amount, thousands with commas, two decimals. Compact form
+          (12.5k €) only in depot cards, chart axes and company figures like market cap; never in
+          tables or KPIs. Gains get “+”, losses “-”; values that round to zero and unknown values
+          are neutral.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Case</th>
+                <th class="right">Rendered</th>
+                <th>Rule</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Amount</td>
+                <td class="right num">1,234.56 €</td>
+                <td class="muted">formatCurrency</td>
+              </tr>
+              <tr>
+                <td>Compact amount</td>
+                <td class="right num">48.2k €</td>
+                <td class="muted">KPIs and cards only</td>
+              </tr>
+              <tr>
+                <td>Gain</td>
+                <td class="right num gain">+2,140.00 €</td>
+                <td class="muted">sign + green</td>
+              </tr>
+              <tr>
+                <td>Loss</td>
+                <td class="right num loss">-312.75 €</td>
+                <td class="muted">sign + red</td>
+              </tr>
+              <tr>
+                <td>Percent</td>
+                <td class="right num gain">+4.62%</td>
+                <td class="muted">formatPercent, two decimals</td>
+              </tr>
+              <tr>
+                <td>Zero</td>
+                <td class="right num neutral">0.00%</td>
+                <td class="muted">neutral, no sign</td>
+              </tr>
+              <tr>
+                <td>Missing</td>
+                <td class="right neutral">N/A</td>
+                <td class="muted">never 0 or “—”</td>
+              </tr>
+              <tr>
+                <td>Quantity</td>
+                <td class="right num">12.5</td>
+                <td class="muted">trailing zeros stripped</td>
+              </tr>
+              <tr>
+                <td>Foreign currency</td>
+                <td class="right num two">1,850.20 €<span class="sub">2,000.00 $</span></td>
+                <td class="muted">depot currency first, listing currency below</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="layout">
+        <div class="sec-head">
+          <h2>Page layout</h2>
+          <code>&lt;PageHeader&gt; · &lt;SectionHeader&gt; · &lt;GroupLabel&gt;</code>
+        </div>
+        <p class="lead">
+          Sidebar 224 px, content padding 24 px (16 px mobile), 20 px between sections. Page actions
+          sit right of the title; section actions right of the section title. The active nav item
+          gets the accent bar, nothing else is colored.
+        </p>
+        <div class="frame">
+          <div class="shell">
+            <aside class="side">
+              <div class="brand"><i></i>Depot Manager</div>
+              <nav class="nav">
+                <a href="#layout"
+                  ><svg viewBox="0 0 24 24"><path d="M3 12l9-8 9 8M5 10v10h14V10" /></svg
+                  >Dashboard</a
+                >
+                <a href="#layout" class="on"
+                  ><svg viewBox="0 0 24 24">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M3 10h18" /></svg
+                  >Depots</a
+                >
+                <a href="#layout"
+                  ><svg viewBox="0 0 24 24">
+                    <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+                    <circle cx="12" cy="12" r="3" /></svg
+                  >Watchlist</a
+                >
+                <a href="#layout"
+                  ><svg viewBox="0 0 24 24">
+                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                    <path d="M16 3v4M8 3v4M3 11h18" /></svg
+                  >Dividends</a
+                >
+              </nav>
+            </aside>
+            <div class="page">
+              <div class="page-header">
+                <div>
+                  <h1>Value Portfolio</h1>
+                  <p>EUR · shared with 2 people</p>
+                </div>
+                <div class="row">
+                  <button class="btn btn-secondary btn-sm">Settings</button
+                  ><button class="btn btn-primary btn-sm">
+                    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Add transaction
+                  </button>
+                </div>
+              </div>
+              <div class="section-header">
+                <h2>Holdings</h2>
+                <button class="btn btn-ghost btn-sm">Export CSV</button>
+              </div>
+              <div class="group-label">My depots</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="kpis">
+        <div class="sec-head">
+          <h2>KPI row</h2>
+          <code>&lt;KpiGrid&gt;</code>
+        </div>
+        <p class="lead">
+          One bordered strip, cells divided by hairlines — not one card per number. Label above,
+          value below. Color only on gain/loss values, which also carry a sign.
+        </p>
+        <div class="kpis">
+          <div class="kpi">
+            <div class="label">Market value</div>
+            <div class="value num">48,212.40 €</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Invested</div>
+            <div class="value num">41,500.00 €</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Gain / loss</div>
+            <div class="value num gain">+6,712.40 €</div>
+          </div>
+          <div class="kpi">
+            <div class="label">CAGR</div>
+            <div class="value num neutral">N/A</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="tables">
+        <div class="sec-head">
+          <h2>Tables</h2>
+          <code>components/ui/table · HoldingsTable</code>
+        </div>
+        <p class="lead">
+          Row height 40 px (32 px for dense lists like transactions). Text columns left, number
+          columns right, header aligned with its column. Ratios are secondary: muted. The cash line
+          closes the table without its own color; totals use the stronger rule above.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ticker</th>
+                <th class="right">Qty</th>
+                <th class="right">Avg cost</th>
+                <th class="right">Price</th>
+                <th class="right">Market value</th>
+                <th class="right">P&amp;L</th>
+                <th class="right">Return</th>
+                <th class="right">P/E</th>
+                <th class="right">Div yield</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><a class="ticker" href="#tables">ATS.VI</a></td>
+                <td class="right num">400</td>
+                <td class="right num">21.30 €</td>
+                <td class="right num">24.85 €</td>
+                <td class="right num">9,940.00 €</td>
+                <td class="right num gain">+1,420.00 €</td>
+                <td class="right num gain">+16.67%</td>
+                <td class="right num muted">14.2</td>
+                <td class="right num muted">2.31%</td>
+              </tr>
+              <tr>
+                <td><a class="ticker" href="#tables">AAPL</a></td>
+                <td class="right num">25</td>
+                <td class="right num">152.10 $</td>
+                <td class="right num">198.40 $</td>
+                <td class="right num two">4,590.80 €<span class="sub">4,960.00 $</span></td>
+                <td class="right num gain two">+1,071.30 €<span class="sub">+1,157.50 $</span></td>
+                <td class="right num gain">+30.44%</td>
+                <td class="right num muted">31.8</td>
+                <td class="right num muted">0.48%</td>
+              </tr>
+              <tr>
+                <td><a class="ticker" href="#tables">BAS.DE</a></td>
+                <td class="right num">60</td>
+                <td class="right num">52.40 €</td>
+                <td class="right num">44.12 €</td>
+                <td class="right num">2,647.20 €</td>
+                <td class="right num loss">-496.80 €</td>
+                <td class="right num loss">-15.80%</td>
+                <td class="right num muted">N/A</td>
+                <td class="right num muted">5.10%</td>
+              </tr>
+              <tr>
+                <td><a class="ticker" href="#tables">VOW3.DE</a></td>
+                <td class="right num">12.5</td>
+                <td class="right num">104.00 €</td>
+                <td class="right">
+                  <span class="skel" style="display: inline-block; width: 64px"></span>
+                </td>
+                <td class="right neutral">N/A</td>
+                <td class="right neutral">N/A</td>
+                <td class="right neutral">N/A</td>
+                <td class="right">
+                  <span class="skel" style="display: inline-block; width: 32px"></span>
+                </td>
+                <td class="right">
+                  <span class="skel" style="display: inline-block; width: 40px"></span>
+                </td>
+              </tr>
+              <tr class="cash">
+                <td>Cash</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td class="right num">1,920.00 €</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Total</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td class="right num">19,098.00 €</td>
+                <td class="right num gain">+1,994.50 €</td>
+                <td class="right num gain">+11.66%</td>
+                <td></td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="spec">
+          Row 4: price still loading (skeleton), value columns read N/A until it arrives. Hover
+          tints the row with surface-2.
+        </p>
+
+        <div style="height: 28px"></div>
+        <div class="section-header" style="margin-bottom: 8px">
+          <h2>Transaction history</h2>
+          <div class="row">
+            <button class="btn btn-ghost btn-sm">Bulk entry</button
+            ><button class="btn btn-ghost btn-sm">Import CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="dense">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Ticker</th>
+                <th class="right">Qty</th>
+                <th class="right">Price</th>
+                <th class="right">Fees</th>
+                <th>Notes</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num muted">02 Dec 2026</td>
+                <td><span class="badge">BUY</span></td>
+                <td class="mono">ATS.VI</td>
+                <td class="right num">100</td>
+                <td class="right num">24.10 €</td>
+                <td class="right num">4.90 €</td>
+                <td class="muted">Added on dip</td>
+                <td class="right">
+                  <button class="btn btn-ghost btn-icon btn-sm" aria-label="Actions">⋯</button>
+                </td>
+              </tr>
+              <tr>
+                <td class="num muted">15 Nov 2026</td>
+                <td><span class="badge">DIVIDEND</span></td>
+                <td class="mono">BAS.DE</td>
+                <td class="right faint">—</td>
+                <td class="right num">204.00 €</td>
+                <td class="right num">0.00 €</td>
+                <td class="faint">—</td>
+                <td class="right">
+                  <button class="btn btn-ghost btn-icon btn-sm" aria-label="Actions">⋯</button>
+                </td>
+              </tr>
+              <tr>
+                <td class="num muted">03 Oct 2026</td>
+                <td><span class="badge">SELL</span></td>
+                <td class="mono">AAPL</td>
+                <td class="right num">5</td>
+                <td class="right num">226.50 $</td>
+                <td class="right num">1.00 $</td>
+                <td class="faint">—</td>
+                <td class="right">
+                  <button class="btn btn-ghost btn-icon btn-sm" aria-label="Actions">⋯</button>
+                </td>
+              </tr>
+              <tr>
+                <td class="num muted">01 Mar 2021</td>
+                <td><span class="badge">CASH IN</span></td>
+                <td class="faint">—</td>
+                <td class="right faint">—</td>
+                <td class="right num">10,000.00 €</td>
+                <td class="right faint">—</td>
+                <td class="muted">Initial deposit</td>
+                <td class="right">
+                  <button class="btn btn-ghost btn-icon btn-sm" aria-label="Actions">⋯</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="spec">
+          “—” marks a field that does not apply to the type; “N/A” marks a value that should exist
+          but is unknown.
+        </p>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="cards">
+        <div class="sec-head">
+          <h2>Depot cards</h2>
+          <code>DepotCard</code>
+        </div>
+        <p class="lead">
+          The only place for cards: each one is a depot you can open. Name, visibility, value,
+          return and a 30-day sparkline in the neutral foreground color — the sparkline shows shape,
+          not judgement.
+        </p>
+        <div class="group-label" style="margin-bottom: 10px">My depots</div>
+        <div class="cards">
+          <a class="card" href="#cards"
+            ><h3>Value Portfolio <span class="badge">Private</span></h3>
+            <div class="figures">
+              <b class="num">48.2k €</b><span class="num gain">+16.17%</span>
+            </div>
+            <svg data-spark="up" viewBox="0 0 100 36" preserveAspectRatio="none"></svg
+          ></a>
+          <a class="card" href="#cards"
+            ><h3>Dividends <span class="badge">Public</span></h3>
+            <div class="figures">
+              <b class="num">12.9k €</b><span class="num loss">-2.04%</span>
+            </div>
+            <svg data-spark="down" viewBox="0 0 100 36" preserveAspectRatio="none"></svg
+          ></a>
+          <a class="card" href="#cards"
+            ><h3>Kids <span class="badge">Shared · read</span></h3>
+            <div class="figures"><b class="num">3,410.00 €</b><span class="neutral">N/A</span></div>
+            <svg data-spark="flat" viewBox="0 0 100 36" preserveAspectRatio="none"></svg
+          ></a>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="charts">
+        <div class="sec-head">
+          <h2>Charts</h2>
+          <code>Recharts · --chart-*</code>
+        </div>
+        <p class="lead">
+          Market value in the accent, invested capital as a dashed muted line that steps at each
+          deposit. The value axis fits the data (a line chart needs no zero baseline); cash shows in
+          the tooltip, not as an area, because it would sit below the visible range. Horizontal
+          gridlines only, axis labels in faint text, no chart border inside the panel, no legend
+          boxes. Range selector right-aligned above the chart.
+        </p>
+        <div class="chart">
+          <div class="section-header" style="margin-bottom: 10px">
+            <div class="legend">
+              <span><i style="background: var(--accent)"></i>Market value</span
+              ><span
+                ><i style="border-top: 2px dashed var(--fg-muted); height: 0"></i>Invested</span
+              >
+            </div>
+            <div class="seg">
+              <button>1M</button><button>3M</button><button>6M</button><button class="on">1Y</button
+              ><button>All</button>
+            </div>
+          </div>
+          <svg
+            id="chart"
+            viewBox="0 0 800 220"
+            preserveAspectRatio="none"
+            aria-label="Performance chart"
+          ></svg>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="forms">
+        <div class="sec-head">
+          <h2>Forms &amp; buttons</h2>
+          <code>Button · Input · TextField</code>
+        </div>
+        <p class="lead">
+          Controls are 36 px high (32 px small, 28 px in segmented controls). One primary button per
+          view — solid foreground, not the accent. Destructive actions are outlined red until
+          confirmed. Labels above fields, errors below in red, number inputs right-aligned.
+        </p>
+        <div class="grid-2">
+          <div class="stack">
+            <div class="row">
+              <button class="btn btn-primary">Save changes</button>
+              <button class="btn btn-secondary">Cancel</button>
+              <button class="btn btn-ghost">Export</button>
+              <button class="btn btn-danger">Delete depot</button>
+            </div>
+            <div class="row">
+              <button class="btn btn-primary btn-sm">Small</button>
+              <button class="btn btn-secondary btn-sm" disabled>Disabled</button>
+              <button class="btn btn-secondary btn-icon" aria-label="Refresh">
+                <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>
+              </button>
+              <div class="seg">
+                <button class="on">Holdings</button><button>Transactions</button>
+              </div>
+            </div>
+          </div>
+          <div class="stack">
+            <div class="form-2">
+              <div class="field">
+                <label for="f1">Ticker</label><input id="f1" class="input mono" value="ATS.VI" />
+              </div>
+              <div class="field">
+                <label for="f2">Type</label
+                ><select id="f2" class="input">
+                  <option>BUY</option>
+                  <option>SELL</option>
+                  <option>CASH IN</option>
+                  <option>CASH OUT</option>
+                  <option>DIVIDEND</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f3">Price</label
+                ><input id="f3" class="input num invalid" value="12,50" aria-invalid="true" /><span
+                  class="err"
+                  >Must be a number like 12.50</span
+                >
+              </div>
+              <div class="field">
+                <label for="f4">Fees</label
+                ><input id="f4" class="input num" placeholder="0.00" /><span class="hint"
+                  >In the transaction currency</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="dialog">
+        <div class="sec-head">
+          <h2>Dialog</h2>
+          <code>Dialog · AlertDialog</code>
+        </div>
+        <p class="lead">
+          Width 440 px for forms (wider only for bulk entry). Title and one line of context, fields
+          in a grid, actions bottom-right with the primary action last. Errors from the server
+          appear above the actions.
+        </p>
+        <div class="dialog-stage">
+          <div class="dialog" role="dialog" aria-labelledby="dlg-t">
+            <header>
+              <h3 id="dlg-t">Add transaction</h3>
+              <p>Value Portfolio · EUR</p>
+            </header>
+            <div class="body">
+              <div class="form-2">
+                <div class="field">
+                  <label>Ticker</label><input class="input mono" value="AAPL" />
+                </div>
+                <div class="field">
+                  <label>Type</label
+                  ><select class="input">
+                    <option>BUY</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-3">
+                <div class="field">
+                  <label>Date</label
+                  ><input
+                    class="input"
+                    style="font-variant-numeric: tabular-nums"
+                    value="2026-12-04"
+                  />
+                </div>
+                <div class="field">
+                  <label>Quantity</label><input class="input num" value="10" />
+                </div>
+                <div class="field">
+                  <label>Price</label><input class="input num" value="198.40" />
+                </div>
+              </div>
+              <div class="form-2">
+                <div class="field"><label>Fees</label><input class="input num" value="1.00" /></div>
+                <div class="field">
+                  <label>Currency</label><input class="input mono" value="USD" />
+                </div>
+              </div>
+              <div class="msg error">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 8v5M12 16h.01" /></svg
+                ><span>Could not reach the price service. The transaction was not saved.</span>
+              </div>
+            </div>
+            <footer>
+              <button class="btn btn-secondary">Cancel</button
+              ><button class="btn btn-primary">Add transaction</button>
+            </footer>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="messages">
+        <div class="sec-head">
+          <h2>Messages &amp; toasts</h2>
+          <code>FormError · FormWarning · FormSuccess · toastError()</code>
+        </div>
+        <p class="lead">
+          Inline messages belong to a form or section and stay until resolved. Toasts are for
+          actions without a place to show their result, bottom-right, 5 s, one line plus optional
+          detail.
+        </p>
+        <div class="grid-2">
+          <div class="stack">
+            <div class="msg error">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8v5M12 16h.01" /></svg
+              ><span>Discount rate must exceed terminal growth rate.</span>
+            </div>
+            <div class="msg warn">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 3l10 18H2z" />
+                <path d="M12 10v4M12 17h.01" /></svg
+              ><span
+                ><b>Incomplete data.</b> USD → EUR rate unavailable; totals leave out 2
+                holdings.</span
+              >
+            </div>
+            <div class="msg ok">
+              <svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg
+              ><span>3 transactions added. Add more or close.</span>
+            </div>
+            <div class="msg note">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5M12 8h.01" /></svg
+              ><span>FX rates as of 4 Dec 2026, 17:35.</span>
+            </div>
+          </div>
+          <div class="stack" style="justify-items: end; align-content: start">
+            <div class="toast" role="status">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8v5M12 16h.01" />
+              </svg>
+              <div>
+                <p>Could not delete transaction</p>
+                <p>You have read access to this depot.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="badges">
+        <div class="sec-head">
+          <h2>Badges</h2>
+          <code>Tag · DepotVisibility</code>
+        </div>
+        <p class="lead">
+          Outlined, 20 px, small caps-ish weight. Neutral: transaction types, roles and visibility
+          are labels, not gain or loss. Color only for a problem with the data (duplicate, invalid).
+        </p>
+        <div class="row">
+          <span class="badge">BUY</span><span class="badge">SELL</span
+          ><span class="badge">DIVIDEND</span><span class="badge">CASH IN</span
+          ><span class="badge">CASH OUT</span>
+          <span style="width: 16px"></span>
+          <span class="badge">Private</span><span class="badge">Public</span
+          ><span class="badge">Shared · write</span
+          ><span class="badge"><span class="dot gain"></span>Market open</span>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════════════════════════════════════════════════ -->
+      <section id="states">
+        <div class="sec-head">
+          <h2>Empty &amp; loading</h2>
+          <code>Skeleton</code>
+        </div>
+        <p class="lead">
+          Empty states say what is missing and offer the one action that fixes it. Loading keeps the
+          final layout: skeleton bars where values will be, never a spinner over the page.
+        </p>
+        <div class="grid-2">
+          <div class="empty">
+            <h4>No transactions yet</h4>
+            <p>Add a purchase or a deposit to start tracking this depot.</p>
+            <button class="btn btn-primary btn-sm" style="margin-top: 8px">Add transaction</button>
+          </div>
+          <div class="kpis" style="grid-template-columns: 1fr 1fr">
+            <div class="kpi">
+              <div class="label">Market value</div>
+              <div class="skel" style="width: 70%; height: 22px; margin-top: 8px"></div>
+              <div class="skel" style="width: 40%; margin-top: 8px"></div>
+            </div>
+            <div class="kpi">
+              <div class="label">Gain / loss</div>
+              <div class="skel" style="width: 60%; height: 22px; margin-top: 8px"></div>
+              <div class="skel" style="width: 30%; margin-top: 8px"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      // Theme switch for the reference only; ?theme=light opens the light theme.
+      const setTheme = (theme) => {
+        document.documentElement.dataset.theme = theme;
+        document
+          .querySelectorAll("[data-set-theme]")
+          .forEach((x) => x.classList.toggle("on", x.dataset.setTheme === theme));
+      };
+      document
+        .querySelectorAll("[data-set-theme]")
+        .forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.setTheme)));
+      if (new URLSearchParams(location.search).get("theme") === "light") setTheme("light");
+
+      // Swatches read the live tokens, so they follow the theme switch.
+      const TOKENS = [
+        ["--bg", "Background", "Page"],
+        ["--surface", "Surface", "Panels, inputs, sidebar"],
+        ["--surface-2", "Surface 2", "Hover, active, skeleton"],
+        ["--fg", "Foreground", "Text, primary button"],
+        ["--fg-muted", "Muted", "Labels, secondary text"],
+        ["--fg-faint", "Faint", "Axis, placeholders, n/a"],
+        ["--border", "Border", "Hairlines, row dividers"],
+        ["--border-strong", "Border strong", "Inputs, table head, totals"],
+        ["--accent", "Accent (ochre)", "Active nav, focus, chart line"],
+        ["--gain", "Gain", "Positive P&L only"],
+        ["--loss", "Loss", "Negative P&L, errors"],
+        ["--warn", "Warning", "Incomplete data"],
+      ];
+      document.getElementById("swatches").innerHTML = TOKENS.map(
+        ([v, name, use]) =>
+          `<div class="swatch"><div style="background:var(${v})"></div><p><b>${name}</b><code>${v}</code><br><span class="muted">${use}</span></p></div>`,
+      ).join("");
+
+      // Deterministic sample series (no randomness, so screenshots stay stable).
+      const series = (n, start, drift, wobble, phase = 0) =>
+        Array.from(
+          { length: n },
+          (_, i) =>
+            start + drift * i + wobble * Math.sin(i / 3 + phase) + (wobble / 2) * Math.sin(i / 1.3),
+        );
+      const path = (ys, w, h, pad, min, max) =>
+        ys
+          .map(
+            (y, i) =>
+              `${i ? "L" : "M"}${((i / (ys.length - 1)) * w).toFixed(1)},${(pad + (1 - (y - min) / (max - min)) * (h - 2 * pad)).toFixed(1)}`,
+          )
+          .join(" ");
+
+      document.querySelectorAll("[data-spark]").forEach((svg) => {
+        const drift = { up: 0.9, down: -0.5, flat: 0.02 }[svg.dataset.spark];
+        const ys = series(30, 50, drift, 3, drift);
+        const min = Math.min(...ys),
+          max = Math.max(...ys);
+        svg.innerHTML = `<path d="${path(ys, 100, 36, 3, min, max)}" fill="none" stroke="var(--fg-muted)" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`;
+      });
+
+      (() => {
+        const W = 800,
+          H = 220,
+          PAD = 12,
+          N = 52;
+        const invested = Array.from({ length: N }, (_, i) => 36000 + Math.floor(i / 8) * 1100);
+        const value = series(N, 36500, 230, 900, 0.4);
+        const lo = Math.min(...value, ...invested),
+          hi = Math.max(...value, ...invested),
+          min = lo - (hi - lo) * 0.1,
+          max = hi + (hi - lo) * 0.05;
+        const y = (v) => PAD + (1 - (v - min) / (max - min)) * (H - 2 * PAD);
+        const grid = [0, 0.25, 0.5, 0.75, 1]
+          .map((f) => {
+            const v = min + f * (max - min),
+              yy = y(v).toFixed(1);
+            return `<line x1="0" x2="${W}" y1="${yy}" y2="${yy}"/><text class="axis" x="4" y="${yy - 4}">${(v / 1000).toFixed(1)}k</text>`;
+          })
+          .join("");
+        document.getElementById("chart").innerHTML = `
+    <g class="grid">${grid}</g>
+    <path d="${path(invested, W, H, PAD, min, max)}" fill="none" stroke="var(--fg-muted)" stroke-width="1.4" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+    <path d="${path(value, W, H, PAD, min, max)}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+      })();
+    </script>
+  </body>
+</html>
