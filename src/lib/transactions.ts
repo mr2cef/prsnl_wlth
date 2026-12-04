@@ -1,15 +1,10 @@
 import { z } from "zod";
 
 import { Prisma } from "@/generated/prisma/client";
+import { TickerSchema } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
 
 export const TRANSACTION_TYPES = ["BUY", "SELL", "CASH_IN", "CASH_OUT", "DIVIDEND"] as const;
-
-const ticker = z
-  .string()
-  .min(1)
-  .max(20)
-  .transform((s) => s.toUpperCase().trim());
 
 const currency = z
   .string()
@@ -20,7 +15,7 @@ const currency = z
 export const TransactionInputSchema = z
   .object({
     type: z.enum(TRANSACTION_TYPES),
-    ticker: ticker.optional(),
+    ticker: TickerSchema.optional(),
     date: z.iso.date(),
     quantity: z.coerce.number().positive().optional(),
     // Price per share for BUY/SELL, cash amount for CASH_IN/CASH_OUT/DIVIDEND

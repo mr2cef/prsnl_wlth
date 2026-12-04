@@ -2,7 +2,7 @@ import { eachDayOfInterval, format } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { yahoo as yf } from "@/lib/stock/yahoo-client";
+import { backfillPrices, needsBackfill } from "@/lib/stock/price-history";
 
 export interface ChartPoint {
   date: string; // ISO date string "YYYY-MM-DD"
@@ -81,59 +81,19 @@ export async function computePerformanceTimeline(
       }
     }
 
-    // Step 2: Identify tickers with missing historical data and backfill from Yahoo
+    // Step 2: Backfill tickers the cache does not cover
     for (const ticker of allTickers) {
-      // Check coverage for this ticker — backfill if less than 80% of trading days
-      // (weekends/holidays mean ~70% of calendar days have prices normally)
-      const coveredDays = days.filter((d) =>
+      const cachedDays = days.filter((d) =>
         priceMap.has(`${ticker}:${format(d, "yyyy-MM-dd")}`),
       ).length;
-      const coverageRatio = days.length > 0 ? coveredDays / days.length : 1;
-
-      if (coverageRatio < 0.5) {
-        try {
-          const historical = await yf.historical(ticker, {
-            period1: rangeStart,
-            period2: rangeEnd,
-            interval: "1d",
-          });
-
-          if (historical.length > 0) {
-            // Upsert into PriceCache for future requests
-            const priceData = historical.map((row) => ({
-              ticker,
-              date: new Date(row.date),
-              open: row.open != null ? new Prisma.Decimal(row.open) : null,
-              high: row.high != null ? new Prisma.Decimal(row.high) : null,
-              low: row.low != null ? new Prisma.Decimal(row.low) : null,
-              close: row.close != null ? new Prisma.Decimal(row.close) : null,
-              volume: row.volume ?? null,
-              currency: depotCurrency, // TODO: multi-currency FX conversion for market value
-            }));
-
-            // Batch upsert in a single transaction — ~750 writes become one DB round-trip
-            // (SQLite adapter doesn't support skipDuplicates in createMany)
-            await prisma.$transaction(
-              priceData.map((row) =>
-                prisma.priceCache.upsert({
-                  where: { ticker_date: { ticker: row.ticker, date: row.date } },
-                  update: {},
-                  create: row,
-                }),
-              ),
-            );
-
-            // Add to the in-memory price map
-            for (const row of historical) {
-              if (row.close != null) {
-                const dateStr = format(new Date(row.date), "yyyy-MM-dd");
-                priceMap.set(`${ticker}:${dateStr}`, row.close);
-              }
-            }
-          }
-        } catch {
-          // Yahoo failed for this ticker — skip silently
+      if (!needsBackfill(cachedDays, rangeStart, rangeEnd)) continue;
+      try {
+        for (const row of await backfillPrices(ticker, rangeStart, rangeEnd)) {
+          priceMap.set(`${ticker}:${format(row.date, "yyyy-MM-dd")}`, row.close);
         }
+      } catch (err) {
+        // Not fatal: the timeline uses the prices it has
+        console.warn(`[performance] backfill failed for ${ticker}:`, err);
       }
     }
   }
