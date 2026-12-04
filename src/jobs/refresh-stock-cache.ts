@@ -20,7 +20,7 @@ export function startStockRefreshJob() {
       },
     },
     async () => {
-      console.log("[stock-refresh] Starting nightly cache refresh");
+      console.info("[stock-refresh] Starting nightly cache refresh");
       // Gather all distinct tickers from Transaction + WatchlistEntry
       const [txnTickers, watchlistTickers] = await Promise.all([
         prisma.transaction.findMany({ distinct: ["ticker"], select: { ticker: true } }),
@@ -33,7 +33,7 @@ export function startStockRefreshJob() {
         ]),
       ];
 
-      console.log(`[stock-refresh] Refreshing ${allTickers.length} tickers`);
+      console.info(`[stock-refresh] Refreshing ${allTickers.length} tickers`);
 
       for (const ticker of allTickers) {
         try {
@@ -47,7 +47,7 @@ export function startStockRefreshJob() {
         await new Promise((r) => setTimeout(r, 1500));
       }
 
-      console.log("[stock-refresh] Nightly refresh complete");
+      console.info("[stock-refresh] Nightly refresh complete");
     },
   );
 }
