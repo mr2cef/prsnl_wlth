@@ -1,41 +1,25 @@
 import { Settings, Globe, Lock } from "lucide-react";
-import { headers } from "next/headers";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 
 import { DepotPageClient } from "@/components/depot-page-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Prisma } from "@/generated/prisma/client";
-import { auth } from "@/lib/auth";
+import { findDepotForUser } from "@/lib/depot-access";
 import { convertAmount } from "@/lib/fx";
 import { computeHoldings, computeCashBalance } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
 import { getOldestFxTimestamp } from "@/lib/stock/fx-cache";
 import { getCachedFxRate } from "@/lib/stock/fx-service";
 import { getCachedQuoteSWR } from "@/lib/stock/service";
 
-export default async function DepotPage({
-  params,
-}: {
-  params: Promise<{ id: string }>; // Next.js 16: params is a Promise
-}) {
+export default async function DepotPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await auth.api.getSession({ headers: await headers() });
+  const user = await requireUser();
 
-  if (!session) {
-    redirect("/login");
-  }
-
-  const depot = await prisma.depot.findFirst({
-    where: {
-      id,
-      OR: [
-        { ownerId: session.user.id },
-        { isPublic: true },
-        { shares: { some: { userId: session.user.id } } }, // Shared private depots
-      ],
-    },
+  const depot = await findDepotForUser(id, user.id, "read", {
     include: {
       owner: { select: { id: true, name: true } },
       _count: { select: { transactions: true } },
@@ -46,7 +30,7 @@ export default async function DepotPage({
     notFound();
   }
 
-  const isOwner = depot.ownerId === session.user.id;
+  const isOwner = depot.ownerId === user.id;
 
   // Fetch transactions sorted ASC (required for correct WACB replay order)
   const transactions = await prisma.transaction.findMany({
@@ -227,12 +211,7 @@ export default async function DepotPage({
     notes: t.notes,
   }));
 
-  // Write access check: owner already known; also check for write-share
-  const writeShare = await prisma.depotShare.findFirst({
-    where: { depotId: id, userId: session.user.id, accessLevel: "write" },
-    select: { id: true },
-  });
-  const canWriteShare = writeShare !== null;
+  const canWrite = isOwner || (await findDepotForUser(id, user.id, "write")) !== null;
 
   // Compute total market value = FX-converted stock values + cash balance (already in depot currency)
   const stockMarketValue = holdingsDisplay.reduce((sum, h) => {
@@ -295,7 +274,7 @@ export default async function DepotPage({
         holdings={holdingsDisplay}
         cashBalance={cashBalance}
         sellOptions={sellOptions}
-        canWrite={isOwner || canWriteShare}
+        canWrite={canWrite}
         totalMarketValue={totalMarketValue}
         hasPriceData={hasPriceData}
         transactions={transactionRows}

@@ -1,6 +1,3 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-
 import { DcfCalculator } from "@/components/dcf-calculator";
 import { ExpandableText } from "@/components/expandable-text";
 import { StockFundamentalsCard } from "@/components/stock-fundamentals-card";
@@ -9,15 +6,14 @@ import { StockPositionCard, type DepotPosition } from "@/components/stock-positi
 import { StockPriceChart } from "@/components/stock-price-chart";
 import { TickerSearchNav } from "@/components/ticker-search-nav";
 import { Badge } from "@/components/ui/badge";
-import { auth } from "@/lib/auth";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 import { computeHoldings } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
 
 export default async function StockPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker } = await params;
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
+  const user = await requireUser();
 
   const upper = ticker.toUpperCase();
 
@@ -41,7 +37,7 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
     }),
     prisma.fundamentalsCache.findUnique({ where: { ticker: upper } }),
     prisma.dcfOverride.findUnique({
-      where: { userId_ticker: { userId: session.user.id, ticker: upper } },
+      where: { userId_ticker: { userId: user.id, ticker: upper } },
     }),
     prisma.priceCache.findFirst({
       where: { ticker: upper },
@@ -54,12 +50,12 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
     }),
     // Watchlist entry for this user + ticker
     prisma.watchlistEntry.findUnique({
-      where: { userId_ticker: { userId: session.user.id, ticker: upper } },
+      where: { userId_ticker: { userId: user.id, ticker: upper } },
       select: { id: true },
     }),
     // User's depots for buy dialog
     prisma.depot.findMany({
-      where: { ownerId: session.user.id },
+      where: { ownerId: user.id },
       select: { id: true, name: true, currency: true },
       orderBy: { name: "asc" },
     }),
@@ -67,7 +63,7 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
     prisma.transaction.findMany({
       where: {
         ticker: upper,
-        depot: { ownerId: session.user.id },
+        depot: { ownerId: user.id },
         type: { in: ["BUY", "SELL"] },
       },
       include: { depot: { select: { id: true, name: true, currency: true } } },

@@ -1,35 +1,17 @@
 import { Plus } from "lucide-react";
-import { headers } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { DepotCard } from "@/components/depot-card";
 import { Button } from "@/components/ui/button";
-import { auth } from "@/lib/auth";
+import { depotAccessWhere } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
 
 export default async function DepotsPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    redirect("/login");
-  }
+  const user = await requireUser();
 
   const depots = await prisma.depot.findMany({
-    where: {
-      OR: [
-        { ownerId: session.user.id },
-        {
-          isPublic: true,
-          NOT: { ownerId: session.user.id },
-        },
-        {
-          isPublic: false,
-          NOT: { ownerId: session.user.id },
-          shares: { some: { userId: session.user.id } },
-        },
-      ],
-    },
+    where: depotAccessWhere(user.id, "read"),
     orderBy: { createdAt: "desc" },
     include: {
       owner: { select: { id: true, name: true } },
@@ -37,9 +19,9 @@ export default async function DepotsPage() {
     },
   });
 
-  const myDepots = depots.filter((d) => d.ownerId === session.user.id);
-  const publicDepots = depots.filter((d) => d.ownerId !== session.user.id && d.isPublic);
-  const sharedDepots = depots.filter((d) => d.ownerId !== session.user.id && !d.isPublic);
+  const myDepots = depots.filter((d) => d.ownerId === user.id);
+  const publicDepots = depots.filter((d) => d.ownerId !== user.id && d.isPublic);
+  const sharedDepots = depots.filter((d) => d.ownerId !== user.id && !d.isPublic);
 
   return (
     <div className="space-y-4 p-4 md:space-y-6 md:p-6">

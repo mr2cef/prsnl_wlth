@@ -1,20 +1,17 @@
 import { subDays, addDays } from "date-fns";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 
 import { DividendCalendarTable, type DividendRow } from "@/components/dividend-calendar-table";
 import { Prisma } from "@/generated/prisma/client";
-import { auth } from "@/lib/auth";
 import { computeHoldings } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
 
 export default async function DividendsPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
+  const user = await requireUser();
 
   // Step 1: Gather all transactions across owned depots only (Pitfall 5)
   const transactions = await prisma.transaction.findMany({
-    where: { depot: { ownerId: session.user.id } },
+    where: { depot: { ownerId: user.id } },
     orderBy: { date: "asc" },
     select: { ticker: true, type: true, quantity: true, price: true, fees: true },
   });

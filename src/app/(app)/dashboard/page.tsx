@@ -1,7 +1,5 @@
 import { Plus } from "lucide-react";
-import { headers } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { DepotCard } from "@/components/depot-card";
 import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
@@ -10,23 +8,19 @@ import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
 import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { auth } from "@/lib/auth";
 import { convertAmount } from "@/lib/fx";
 import { computeHoldings, computeCashBalance } from "@/lib/holdings";
 import { computePerformanceTimeline } from "@/lib/performance";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
 import { getCachedFxRate } from "@/lib/stock/fx-service";
 import { getCachedQuoteSWR } from "@/lib/stock/service";
 
 export default async function DashboardPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    redirect("/login");
-  }
+  const user = await requireUser();
 
   const myDepots = await prisma.depot.findMany({
-    where: { ownerId: session.user.id },
+    where: { ownerId: user.id },
     orderBy: { createdAt: "desc" },
     // REMOVED: take: 6 — portfolio totals need ALL owned depots
     include: {
@@ -188,7 +182,7 @@ export default async function DashboardPage() {
     <div className="space-y-4 p-4 md:space-y-6 md:p-6">
       <div>
         <h1 className="text-2xl font-bold text-foreground">
-          Welcome back{session.user.name ? `, ${session.user.name}` : ""}
+          Welcome back{user.name ? `, ${user.name}` : ""}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">Here is an overview of your depots</p>
       </div>

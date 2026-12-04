@@ -7,20 +7,13 @@ import { headers } from "next/headers";
 
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { assertAdmin } from "@/lib/session";
 
 export async function adminCreateUser(
   formData: FormData,
 ): Promise<{ success: true; tempPassword: string }> {
   // Server-side admin check
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    throw new Error("Unauthorized");
-  }
-
-  if (session.user.role !== "admin") {
-    throw new Error("Admin access required");
-  }
+  await assertAdmin();
 
   const email = formData.get("email") as string;
   const name = formData.get("name") as string;
@@ -54,15 +47,7 @@ export async function adminCreateUser(
 export async function adminGetUserDataCounts(
   userId: string,
 ): Promise<{ depotCount: number; transactionCount: number; watchlistCount: number }> {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    throw new Error("Unauthorized");
-  }
-
-  if (session.user.role !== "admin") {
-    throw new Error("Admin access required");
-  }
+  await assertAdmin();
 
   const [depotCount, transactionCount, watchlistCount] = await Promise.all([
     prisma.depot.count({ where: { ownerId: userId } }),
@@ -74,17 +59,9 @@ export async function adminGetUserDataCounts(
 }
 
 export async function adminDeleteUser(userId: string): Promise<{ success: true }> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const admin = await assertAdmin();
 
-  if (!session) {
-    throw new Error("Unauthorized");
-  }
-
-  if (session.user.role !== "admin") {
-    throw new Error("Admin access required");
-  }
-
-  if (userId === session.user.id) {
+  if (userId === admin.id) {
     throw new Error("Cannot delete your own account");
   }
 
@@ -107,15 +84,7 @@ export async function adminDeleteUser(userId: string): Promise<{ success: true }
 }
 
 export async function adminResetUserPassword(userId: string): Promise<{ tempPassword: string }> {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    throw new Error("Unauthorized");
-  }
-
-  if (session.user.role !== "admin") {
-    throw new Error("Admin access required");
-  }
+  await assertAdmin();
 
   const tempPassword = randomBytes(9).toString("base64url");
 

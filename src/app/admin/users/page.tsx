@@ -4,9 +4,10 @@ import { AdminUserTable } from "@/components/admin-user-table";
 import { Badge } from "@/components/ui/badge";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/session";
 
 export default async function AdminUsersPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const admin = await requireAdmin();
 
   // Fetch all users via Better Auth admin API
   const { users } = await auth.api.listUsers({
@@ -50,7 +51,7 @@ export default async function AdminUsersPage() {
         <h1 className="text-xl font-semibold text-foreground">Users</h1>
         <Badge variant="secondary">{users.length}</Badge>
       </div>
-      <AdminUserTable users={enrichedUsers} currentUserId={session!.user.id} />
+      <AdminUserTable users={enrichedUsers} currentUserId={admin.id} />
     </div>
   );
 }
