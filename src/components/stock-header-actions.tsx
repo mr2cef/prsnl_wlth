@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { Eye, ShoppingCart } from "lucide-react";
+import { useState } from "react";
+
+import { AddTransactionDialog } from "@/components/add-transaction-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AddTransactionDialog } from "@/components/add-transaction-dialog";
+import { api, toastError } from "@/lib/api-client";
 
 interface StockHeaderActionsProps {
   ticker: string;
@@ -31,7 +33,7 @@ export function StockHeaderActions({
   const [watchlistId, setWatchlistId] = useState(initialWatchlistId);
   const [watchlistLoading, setWatchlistLoading] = useState(false);
   const [selectedDepotId, setSelectedDepotId] = useState<string>(
-    depots.length === 1 ? depots[0].id : ""
+    depots.length === 1 ? depots[0].id : "",
   );
   const [buyDialogOpen, setBuyDialogOpen] = useState(false);
   const [pendingBuy, setPendingBuy] = useState(false);
@@ -42,25 +44,14 @@ export function StockHeaderActions({
 
     try {
       if (watchlistId) {
-        // Remove from watchlist
-        const res = await fetch(`/api/watchlist/entries/${watchlistId}`, {
-          method: "DELETE",
-        });
-        if (res.ok || res.status === 204) {
-          setWatchlistId(null);
-        }
+        await api.watchlist.remove(watchlistId);
+        setWatchlistId(null);
       } else {
-        // Add to watchlist
-        const res = await fetch("/api/watchlist/entries", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ticker }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setWatchlistId(data.id);
-        }
+        setWatchlistId((await api.watchlist.add(ticker)).id);
       }
+    } catch (err) {
+      // The button keeps its state, so the user can try again
+      toastError(err, "Could not update the watchlist");
     } finally {
       setWatchlistLoading(false);
     }
@@ -90,7 +81,7 @@ export function StockHeaderActions({
       {watchlistId ? (
         <Badge
           variant="secondary"
-          className="cursor-pointer flex items-center gap-1 px-3 py-1 text-sm hover:bg-muted-foreground/20 transition-colors"
+          className="flex cursor-pointer items-center gap-1 px-3 py-1 text-sm transition-colors hover:bg-muted-foreground/20"
           onClick={toggleWatchlist}
           aria-disabled={watchlistLoading}
         >
@@ -98,13 +89,8 @@ export function StockHeaderActions({
           Watching
         </Badge>
       ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={toggleWatchlist}
-          disabled={watchlistLoading}
-        >
-          <Eye className="h-4 w-4 mr-1.5" />
+        <Button variant="outline" size="sm" onClick={toggleWatchlist} disabled={watchlistLoading}>
+          <Eye className="mr-1.5 h-4 w-4" />
           Add to Watchlist
         </Button>
       )}
@@ -112,7 +98,7 @@ export function StockHeaderActions({
       {/* Buy button — only show if user has depots */}
       {depots.length > 0 && !pendingBuy && (
         <Button size="sm" onClick={handleBuyClick}>
-          <ShoppingCart className="h-4 w-4 mr-1.5" />
+          <ShoppingCart className="mr-1.5 h-4 w-4" />
           Buy
         </Button>
       )}
@@ -132,11 +118,7 @@ export function StockHeaderActions({
               ))}
             </SelectContent>
           </Select>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setPendingBuy(false)}
-          >
+          <Button variant="ghost" size="sm" onClick={() => setPendingBuy(false)}>
             Cancel
           </Button>
         </div>

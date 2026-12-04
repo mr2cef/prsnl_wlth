@@ -8,21 +8,16 @@
  * - Same-currency pairs return 1 without DB hit
  */
 
-import { after } from 'next/server';
-import YahooFinance from 'yahoo-finance2';
-import { isFxRateStale, readFxRate, writeFxRate } from './fx-cache';
+import { after } from "next/server";
 
-// Instantiate once — the v3 API is instance-based (same pattern as yahoo-provider.ts)
-const yf = new YahooFinance();
+import { isFxRateStale, readFxRate, writeFxRate } from "./fx-cache";
+import { yahoo as yf } from "./yahoo-client";
 
 /**
  * fetchFxRate — fetches live FX rate from Yahoo Finance.
  * Uses the "EURUSD=X" ticker format for currency pairs.
  */
-async function fetchFxRate(
-  fromCurrency: string,
-  toCurrency: string
-): Promise<number | null> {
+async function fetchFxRate(fromCurrency: string, toCurrency: string): Promise<number | null> {
   try {
     const ticker = `${fromCurrency}${toCurrency}=X`;
     const result = await yf.quote(ticker);
@@ -41,7 +36,7 @@ async function fetchFxRate(
  */
 export async function getCachedFxRate(
   fromCurrency: string,
-  toCurrency: string
+  toCurrency: string,
 ): Promise<number | null> {
   if (fromCurrency === toCurrency) return 1;
 

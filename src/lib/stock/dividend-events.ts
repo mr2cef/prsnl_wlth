@@ -1,8 +1,7 @@
-import YahooFinance from 'yahoo-finance2';
-import { prisma } from '@/lib/prisma';
-import { Prisma } from '@/generated/prisma/client';
+import { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
 
-const yf = new YahooFinance();
+import { yahoo as yf } from "./yahoo-client";
 
 /**
  * Fetches calendarEvents + summaryDetail for a ticker and upserts
@@ -11,23 +10,17 @@ const yf = new YahooFinance();
  * Tickers with missing exDividendDate, dividendRate, or currency
  * are silently skipped (DIVS-02).
  */
-export async function fetchAndUpsertCalendarEvents(
-  ticker: string
-): Promise<void> {
+export async function fetchAndUpsertCalendarEvents(ticker: string): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let result: any = null;
 
   try {
     result = await yf.quoteSummary(ticker, {
-      modules: ['calendarEvents', 'summaryDetail'],
+      modules: ["calendarEvents", "summaryDetail"],
     });
   } catch (err) {
     // FailedYahooValidationError has partial data in .result — still usable
-    if (
-      err instanceof Error &&
-      err.name === 'FailedYahooValidationError' &&
-      'result' in err
-    ) {
+    if (err instanceof Error && err.name === "FailedYahooValidationError" && "result" in err) {
       result = (err as Error & { result: unknown }).result;
     } else {
       // Network error, delisted ticker, or other unrecoverable error — skip silently
@@ -38,8 +31,7 @@ export async function fetchAndUpsertCalendarEvents(
   if (!result) return;
 
   const exDate: Date | undefined = result?.calendarEvents?.exDividendDate;
-  const dividendRate: number | undefined =
-    result?.summaryDetail?.dividendRate;
+  const dividendRate: number | undefined = result?.summaryDetail?.dividendRate;
   const currency: string | undefined = result?.summaryDetail?.currency;
   const payDate: Date | undefined = result?.calendarEvents?.dividendDate;
 
@@ -63,7 +55,7 @@ export async function fetchAndUpsertCalendarEvents(
       payDate: payDate ?? null,
       amount: new Prisma.Decimal(dividendRate).dividedBy(4),
       currency,
-      source: 'announced',
+      source: "announced",
     },
     update: {
       payDate: payDate ?? null,

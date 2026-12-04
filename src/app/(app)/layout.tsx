@@ -1,21 +1,14 @@
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { AppShell } from "@/components/app-shell";
 import { ForcedPasswordChangeModal } from "@/components/forced-password-change-modal";
+import { requireUser } from "@/lib/session";
 
-export default async function AppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const isAdmin = session?.user?.role === "admin";
-  const mustChangePassword = session?.user?.mustChangePassword ?? false;
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireUser();
 
   return (
     <>
-      <AppShell isAdmin={isAdmin}>{children}</AppShell>
-      {mustChangePassword && <ForcedPasswordChangeModal />}
+      <AppShell isAdmin={user.role === "admin"}>{children}</AppShell>
+      {user.mustChangePassword && <ForcedPasswordChangeModal />}
     </>
   );
 }

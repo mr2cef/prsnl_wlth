@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { DepotPerformanceSection } from "@/components/depot-performance-section";
-import { DepotHoldingsSection } from "@/components/depot-holdings-section";
-import { TransactionHistory, type TransactionRow } from "@/components/transaction-history";
+import { useState, useCallback } from "react";
+
 import { BulkTransactionForm } from "@/components/bulk-transaction-form";
 import { CsvImportDialog } from "@/components/csv-import-dialog";
+import { DepotHoldingsSection } from "@/components/depot-holdings-section";
+import { DepotPerformanceSection } from "@/components/depot-performance-section";
 import type { HoldingRow } from "@/components/holdings-table";
+import { SectionHeader } from "@/components/page-header";
+import { TransactionHistory, type TransactionRow } from "@/components/transaction-history";
 
 interface DepotPageClientProps {
   depotId: string;
@@ -15,7 +17,7 @@ interface DepotPageClientProps {
   depotCurrency: string;
   hasTransactions: boolean;
   holdings: HoldingRow[];
-  cashBalance: string;
+  cashBalance: string | null;
   sellOptions: Array<{ symbol: string; quantity: string }>;
   canWrite: boolean;
   totalMarketValue: string | null;
@@ -78,22 +80,23 @@ export function DepotPageClient({
 
       {/* Transaction history section */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-foreground">
-            Transaction History
-          </h2>
-          {canWrite && (
-            <div className="hidden sm:flex items-center gap-3">
-              <BulkTransactionForm depotId={depotId} onSubmitted={handleMutation} />
-              <CsvImportDialog depotId={depotId} onImported={handleMutation} />
-            </div>
-          )}
-        </div>
+        <SectionHeader
+          title="Transaction History"
+          actions={
+            canWrite && (
+              <div className="hidden items-center gap-3 sm:flex">
+                <BulkTransactionForm depotId={depotId} onSubmitted={handleMutation} />
+                <CsvImportDialog depotId={depotId} onImported={handleMutation} />
+              </div>
+            )
+          }
+        />
         <TransactionHistory
           transactions={transactions}
           depotId={depotId}
           depotName={depotName}
           sellOptions={sellOptions}
+          canWrite={canWrite}
           onMutation={handleMutation}
         />
       </div>

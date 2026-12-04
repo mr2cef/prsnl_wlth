@@ -1,18 +1,13 @@
 "use server";
 
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { headers } from "next/headers";
+import { assertUser } from "@/lib/session";
 
 export async function clearMustChangePassword(): Promise<{ success: true }> {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    throw new Error("Unauthorized");
-  }
+  const user = await assertUser();
 
   await prisma.user.update({
-    where: { id: session.user.id },
+    where: { id: user.id },
     data: { mustChangePassword: false },
   });
 

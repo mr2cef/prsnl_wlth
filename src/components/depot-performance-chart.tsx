@@ -1,5 +1,6 @@
 "use client";
 
+import { format, parseISO } from "date-fns";
 import { useMemo } from "react";
 import {
   ComposedChart,
@@ -11,8 +12,8 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { format, parseISO } from "date-fns";
-import { formatNumber } from "@/lib/format";
+
+import { formatNumber, gainLossClass } from "@/lib/format";
 import type { ChartPoint } from "@/lib/performance";
 
 interface DepotPerformanceChartProps {
@@ -42,44 +43,33 @@ function CustomTooltip({ active, payload, hasCash }: CustomTooltipProps) {
   const isPositive = gainLoss >= 0;
 
   return (
-    <div className="rounded-lg border bg-background px-3 py-2 shadow-md text-sm">
-      <p className="font-medium mb-1">
-        {format(parseISO(point.date), "MMM d, yyyy")}
-      </p>
+    <div className="rounded-lg border bg-background px-3 py-2 text-sm shadow-md">
+      <p className="mb-1 font-medium">{format(parseISO(point.date), "MMM d, yyyy")}</p>
       <div className="space-y-0.5">
         <p className="text-muted-foreground">
           Total Value:{" "}
-          <span className="text-foreground font-bold">
-            {formatNumber(point.totalDepotValue)}
-          </span>
+          <span className="font-bold text-foreground">{formatNumber(point.totalDepotValue)}</span>
         </p>
         <p className="text-muted-foreground">
           Stock Holdings:{" "}
-          <span className="text-foreground font-medium">
-            {formatNumber(point.stockHoldings)}
-          </span>
+          <span className="font-medium text-foreground">{formatNumber(point.stockHoldings)}</span>
         </p>
         {hasCash && (
           <p className="text-muted-foreground">
             Cash:{" "}
-            <span className="text-foreground font-medium">
-              {formatNumber(point.cashBalance)}
-            </span>
+            <span className="font-medium text-foreground">{formatNumber(point.cashBalance)}</span>
           </p>
         )}
         <p className="text-muted-foreground">
           Invested:{" "}
-          <span className="text-foreground font-medium">
-            {formatNumber(point.investedCapital)}
-          </span>
+          <span className="font-medium text-foreground">{formatNumber(point.investedCapital)}</span>
         </p>
         <p className="text-muted-foreground">
           Gain/Loss:{" "}
-          <span
-            className={`font-medium ${isPositive ? "text-green-500" : "text-red-500"}`}
-          >
-            {isPositive ? "+" : ""}{formatNumber(gainLoss)}{" "}
-            ({isPositive ? "+" : ""}{gainLossPct.toFixed(2)}%)
+          <span className={`font-medium ${gainLossClass(gainLoss)}`}>
+            {isPositive ? "+" : ""}
+            {formatNumber(gainLoss)} ({isPositive ? "+" : ""}
+            {gainLossPct.toFixed(2)}%)
           </span>
         </p>
       </div>
@@ -87,35 +77,29 @@ function CustomTooltip({ active, payload, hasCash }: CustomTooltipProps) {
   );
 }
 
-export function DepotPerformanceChart({
-  data,
-}: DepotPerformanceChartProps) {
-  if (data.length === 0) return null;
-
-  // Dynamic Y-axis domain (PERF-01)
+export function DepotPerformanceChart({ data }: DepotPerformanceChartProps) {
+  // Y-axis fits the data range; a fixed 0 baseline would flatten meaningful movements
   const yDomain = useMemo<[number, number]>(() => {
     if (data.length === 0) return [0, 1];
     const yMax = Math.max(
       ...data.map((p) => p.totalDepotValue),
-      ...data.map((p) => p.investedCapital)
+      ...data.map((p) => p.investedCapital),
     );
-    const yMin = Math.min(
-      ...data.map((p) => Math.min(p.investedCapital, p.totalDepotValue))
-    );
+    const yMin = Math.min(...data.map((p) => Math.min(p.investedCapital, p.totalDepotValue)));
     const range = yMax - yMin || 1;
     const padding = range * 0.1;
     return [Math.max(0, yMin - padding), yMax + padding * 0.5];
   }, [data]);
 
-  // Conditional cash area (PERF-02)
+  // Hooks must run before any early return (rules of hooks)
+  if (data.length === 0) return null;
+
   const hasCash = data.some((p) => p.cashBalance > 0);
 
   // Gain/loss color for gap fill
   const last = data[data.length - 1];
   const isOverallPositive = last.totalDepotValue >= last.investedCapital;
-  const gapFillColor = isOverallPositive
-    ? "rgba(34, 197, 94, 0.25)"
-    : "rgba(239, 68, 68, 0.25)";
+  const gapFillColor = isOverallPositive ? "rgba(34, 197, 94, 0.25)" : "rgba(239, 68, 68, 0.25)";
 
   return (
     <ResponsiveContainer width="100%" height={350}>

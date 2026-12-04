@@ -1,29 +1,16 @@
-import { auth } from "@/lib/auth";
+import { apiRoute } from "@/lib/api/handler";
+import { MIN_SEARCH_LENGTH, SearchQuery } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
-import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export const GET = apiRoute({ query: SearchQuery }, async ({ user, query: { q } }) => {
+  if (q.length < MIN_SEARCH_LENGTH) return [];
 
-  const q = request.nextUrl.searchParams.get("q") ?? "";
-  if (q.length < 2) return NextResponse.json([]);
-
-  const users = await prisma.user.findMany({
+  return prisma.user.findMany({
     where: {
-      AND: [
-        { NOT: { id: session.user.id } }, // Exclude self
-        {
-          OR: [
-            { email: { contains: q } },
-            { name: { contains: q } },
-          ],
-        },
-      ],
+      NOT: { id: user.id },
+      OR: [{ email: { contains: q } }, { name: { contains: q } }],
     },
     select: { id: true, name: true, email: true },
     take: 10,
   });
-
-  return NextResponse.json(users);
-}
+});

@@ -1,86 +1,42 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { zodResolver } from "@hookform/resolvers/zod";
+import { PlusIcon, Trash2Icon } from "lucide-react";
+import { useState } from "react";
+import { FormProvider, useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form";
+import { z } from "zod";
+
+import { FormError, FormSuccess } from "@/components/form-message";
+import { TransactionTypeSelect } from "@/components/transaction-type-select";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { api, errorMessage } from "@/lib/api-client";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  emptyTransactionForm,
+  stripFormatting,
+  toTransactionPayload,
+  transactionFields,
+  TransactionFormSchema,
+  withThousandSeparators,
+  type TransactionFormValues,
+} from "@/lib/transaction-form";
+import { cn } from "@/lib/utils";
 
-// Per-row schema (string-based, mirrors add-transaction-dialog pattern)
-const rowSchema = z.object({
-  type: z.enum(['BUY', 'SELL', 'CASH_IN', 'CASH_OUT', 'DIVIDEND']),
-  ticker: z.string().max(20).optional(),
-  date: z.string().min(1, 'Required'),
-  quantity: z.string().optional(),
-  price: z.string().optional(),
-  amount: z.string().optional(),
-  fees: z.string(),
-  currency: z.string().length(3, 'Must be 3 letters'),
-  notes: z.string().max(500).optional(),
-}).superRefine((data, ctx) => {
-  if (data.type === 'BUY' || data.type === 'SELL') {
-    if (!data.ticker?.trim()) ctx.addIssue({ code: 'custom', path: ['ticker'], message: 'Required' });
-    if (!data.quantity?.trim()) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'Required' });
-    if (!data.price?.trim()) ctx.addIssue({ code: 'custom', path: ['price'], message: 'Required' });
-  }
-  if (data.type === 'DIVIDEND') {
-    if (!data.ticker?.trim()) ctx.addIssue({ code: 'custom', path: ['ticker'], message: 'Required' });
-    if (!data.amount?.trim()) ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Required' });
-  }
-  if (data.type === 'CASH_IN' || data.type === 'CASH_OUT') {
-    if (!data.amount?.trim()) ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Required' });
-  }
+const bulkSchema = z.object({
+  rows: z.array(TransactionFormSchema).min(1, "Add at least one row"),
 });
-
-const bulkSchema = z.object({ rows: z.array(rowSchema).min(1, 'Add at least one row') });
 type BulkFormValues = z.infer<typeof bulkSchema>;
 
-function makeEmptyRow(): BulkFormValues['rows'][0] {
-  return {
-    type: 'BUY',
-    ticker: '',
-    date: new Date().toISOString().split('T')[0],
-    quantity: '',
-    price: '',
-    amount: '',
-    fees: '0',
-    currency: 'EUR',
-    notes: '',
-  };
-}
+const COLUMNS = "grid grid-cols-[90px_80px_110px_80px_80px_60px_60px_1fr_32px] gap-1";
 
-/** Format a numeric string with thousand separators for display in input fields */
-function formatInputDisplay(val: string): string {
-  if (!val) return val;
-  const num = parseFloat(val.replace(/,/g, ''));
-  if (!isFinite(num)) return val;
-  // Show full precision with thousand separators (no compact notation in inputs)
-  const parts = val.replace(/,/g, '').split('.');
-  const intPart = parseInt(parts[0], 10);
-  const formatted = new Intl.NumberFormat('en-US', { useGrouping: true }).format(intPart);
-  return parts.length > 1 ? `${formatted}.${parts[1]}` : formatted;
-}
-
-/** Strip thousand separators back to raw number string */
-function stripFormatting(val: string): string {
-  return val.replace(/,/g, '');
-}
+const blankRows = () => [emptyTransactionForm(), emptyTransactionForm(), emptyTransactionForm()];
 
 interface BulkTransactionFormProps {
   depotId: string;
@@ -94,13 +50,14 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
 
   const form = useForm<BulkFormValues>({
     resolver: zodResolver(bulkSchema),
-    defaultValues: { rows: [makeEmptyRow(), makeEmptyRow(), makeEmptyRow()] },
+    defaultValues: { rows: blankRows() },
   });
 
   const { fields, append, remove } = useFieldArray({
     control: form.control,
-    name: 'rows',
+    name: "rows",
   });
+  const watchedRows = useWatch({ control: form.control, name: "rows" });
 
   const { isSubmitting } = form.formState;
 
@@ -108,58 +65,26 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
     setSubmitError(null);
     setSuccessCount(null);
 
-    // Convert string fields to API payload shape (strip commas from formatted values)
-    const rows = data.rows.map(row => {
-      const base: Record<string, unknown> = {
-        type: row.type,
-        date: row.date,
-        currency: row.currency.toUpperCase(),
-        notes: row.notes || undefined,
-      };
-      if (row.type === 'BUY' || row.type === 'SELL') {
-        base.ticker = row.ticker;
-        base.quantity = parseFloat(stripFormatting(row.quantity || '0'));
-        base.price = parseFloat(stripFormatting(row.price || '0'));
-        base.fees = parseFloat(stripFormatting(row.fees || '0'));
-      } else if (row.type === 'DIVIDEND') {
-        base.ticker = row.ticker;
-        base.price = parseFloat(stripFormatting(row.amount || '0'));
-        base.fees = parseFloat(stripFormatting(row.fees || '0'));
-      } else {
-        // CASH_IN, CASH_OUT
-        base.price = parseFloat(stripFormatting(row.amount || '0'));
-      }
-      return base;
-    });
+    const rows = data.rows.map(toTransactionPayload);
 
-    const response = await fetch(`/api/depots/${depotId}/transactions/bulk`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rows }),
-    });
-
-    if (!response.ok) {
-      let message = 'Failed to submit transactions';
-      try {
-        const json = await response.json();
-        message = json.error ?? json.message ?? message;
-      } catch { /* ignore */ }
-      setSubmitError(message);
+    let created: number;
+    try {
+      ({ created } = await api.transactions.createMany(depotId, rows));
+    } catch (err) {
+      setSubmitError(errorMessage(err, "Failed to submit transactions"));
       return;
     }
-
-    const result = await response.json();
-    setSuccessCount(result.created as number);
+    setSuccessCount(created);
 
     // Reset to 3 blank rows (repeat-entry pattern)
-    form.reset({ rows: [makeEmptyRow(), makeEmptyRow(), makeEmptyRow()] });
+    form.reset({ rows: blankRows() });
     onSubmitted?.();
   }
 
   function handleOpenChange(v: boolean) {
     setOpen(v);
     if (!v) {
-      form.reset({ rows: [makeEmptyRow(), makeEmptyRow(), makeEmptyRow()] });
+      form.reset({ rows: blankRows() });
       setSuccessCount(null);
       setSubmitError(null);
     }
@@ -169,213 +94,78 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <PlusIcon className="h-4 w-4 mr-2" />
+          <PlusIcon className="mr-2 h-4 w-4" />
           Bulk Entry
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-5xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Bulk Transaction Entry</DialogTitle>
         </DialogHeader>
 
-        {successCount !== null && (
-          <div className="bg-green-500/10 text-green-600 text-sm px-3 py-2 rounded-md">
-            {successCount} transaction{successCount !== 1 ? 's' : ''} added. Add more or close.
-          </div>
-        )}
-        {submitError && (
-          <div className="bg-destructive/10 text-destructive text-sm px-3 py-2 rounded-md">
-            {submitError}
-          </div>
-        )}
+        <FormSuccess
+          message={
+            successCount !== null &&
+            `${successCount} transaction${successCount !== 1 ? "s" : ""} added. Add more or close.`
+          }
+        />
+        <FormError message={submitError} />
 
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
-          {/* Column headers */}
-          <div className="grid grid-cols-[90px_80px_110px_80px_80px_60px_60px_1fr_32px] gap-1 text-xs text-muted-foreground px-1">
-            <span>Type</span>
-            <span>Ticker</span>
-            <span>Date</span>
-            <span>Qty</span>
-            <span>Price/Amt</span>
-            <span>Fees</span>
-            <span>Curr</span>
-            <span>Notes</span>
-            <span />
-          </div>
+        <FormProvider {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
+            {/* Column headers */}
+            <div className={cn(COLUMNS, "px-1 text-xs text-muted-foreground")}>
+              <span>Type</span>
+              <span>Ticker</span>
+              <span>Date</span>
+              <span>Qty</span>
+              <span>Price/Amt</span>
+              <span>Fees</span>
+              <span>Curr</span>
+              <span>Notes</span>
+              <span />
+            </div>
 
-          {/* Rows */}
-          {fields.map((field, i) => {
-            const type = form.watch(`rows.${i}.type`);
-            const showTicker = type === 'BUY' || type === 'SELL' || type === 'DIVIDEND';
-            const showQty = type === 'BUY' || type === 'SELL';
-            const showPrice = type === 'BUY' || type === 'SELL';
-            const showAmount = type === 'CASH_IN' || type === 'CASH_OUT' || type === 'DIVIDEND';
-            const errs = form.formState.errors.rows?.[i];
+            {fields.map((field, i) => {
+              const type = watchedRows[i]?.type ?? "BUY";
+              const show = transactionFields(type);
+              const cell = (
+                name: BulkField,
+                props: Omit<React.ComponentProps<typeof BulkCell>, "name" | "error"> = {},
+              ) => (
+                <BulkCell
+                  name={`rows.${i}.${name}` as const}
+                  error={form.formState.errors.rows?.[i]?.[name]?.message}
+                  {...props}
+                />
+              );
 
-            return (
-              <div key={field.id} className="grid grid-cols-[90px_80px_110px_80px_80px_60px_60px_1fr_32px] gap-1 items-start">
-                {/* Type */}
-                <div>
-                  <Select
-                    value={form.watch(`rows.${i}.type`)}
-                    onValueChange={v =>
-                      form.setValue(
-                        `rows.${i}.type`,
-                        v as BulkFormValues['rows'][0]['type'],
-                        { shouldValidate: true }
-                      )
-                    }
-                  >
-                    <SelectTrigger className="h-8 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BUY">BUY</SelectItem>
-                      <SelectItem value="SELL">SELL</SelectItem>
-                      <SelectItem value="CASH_IN">CASH IN</SelectItem>
-                      <SelectItem value="CASH_OUT">CASH OUT</SelectItem>
-                      <SelectItem value="DIVIDEND">DIVIDEND</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Ticker */}
-                <div>
-                  <Input
-                    {...form.register(`rows.${i}.ticker`)}
-                    placeholder={showTicker ? 'AAPL' : '—'}
-                    disabled={!showTicker}
-                    className={`h-8 text-xs ${errs?.ticker ? 'border-destructive' : ''}`}
-                    onBlur={e =>
-                      form.setValue(`rows.${i}.ticker`, e.target.value.toUpperCase())
-                    }
-                  />
-                  {errs?.ticker && (
-                    <p className="text-destructive text-[10px] mt-0.5">{errs.ticker.message}</p>
-                  )}
-                </div>
-
-                {/* Date */}
-                <div>
-                  <Input
-                    {...form.register(`rows.${i}.date`)}
-                    type="date"
-                    className={`h-8 text-xs ${errs?.date ? 'border-destructive' : ''}`}
-                  />
-                  {errs?.date && (
-                    <p className="text-destructive text-[10px] mt-0.5">{errs.date.message}</p>
-                  )}
-                </div>
-
-                {/* Quantity (BUY/SELL only) */}
-                <div>
-                  <Input
-                    {...form.register(`rows.${i}.quantity`)}
-                    type="text"
-                    inputMode="decimal"
-                    placeholder={showQty ? '0' : '—'}
-                    disabled={!showQty}
-                    className={`h-8 text-xs ${errs?.quantity ? 'border-destructive' : ''}`}
-                    onBlur={(e) => {
-                      form.setValue(`rows.${i}.quantity`, formatInputDisplay(e.target.value));
-                    }}
-                    onFocus={(e) => {
-                      form.setValue(`rows.${i}.quantity`, stripFormatting(e.target.value));
-                    }}
-                  />
-                  {errs?.quantity && (
-                    <p className="text-destructive text-[10px] mt-0.5">{errs.quantity.message}</p>
-                  )}
-                </div>
-
-                {/* Price (BUY/SELL) or Amount (CASH/DIVIDEND) */}
-                <div>
-                  {showPrice && (
-                    <>
-                      <Input
-                        {...form.register(`rows.${i}.price`)}
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        className={`h-8 text-xs ${errs?.price ? 'border-destructive' : ''}`}
-                        onBlur={(e) => {
-                          form.setValue(`rows.${i}.price`, formatInputDisplay(e.target.value));
-                        }}
-                        onFocus={(e) => {
-                          form.setValue(`rows.${i}.price`, stripFormatting(e.target.value));
-                        }}
-                      />
-                      {errs?.price && (
-                        <p className="text-destructive text-[10px] mt-0.5">{errs.price.message}</p>
-                      )}
-                    </>
-                  )}
-                  {showAmount && (
-                    <>
-                      <Input
-                        {...form.register(`rows.${i}.amount`)}
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        className={`h-8 text-xs ${errs?.amount ? 'border-destructive' : ''}`}
-                        onBlur={(e) => {
-                          form.setValue(`rows.${i}.amount`, formatInputDisplay(e.target.value));
-                        }}
-                        onFocus={(e) => {
-                          form.setValue(`rows.${i}.amount`, stripFormatting(e.target.value));
-                        }}
-                      />
-                      {errs?.amount && (
-                        <p className="text-destructive text-[10px] mt-0.5">{errs.amount.message}</p>
-                      )}
-                    </>
-                  )}
-                </div>
-
-                {/* Fees */}
-                <div>
-                  <Input
-                    {...form.register(`rows.${i}.fees`)}
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="0"
-                    className="h-8 text-xs"
-                    onBlur={(e) => {
-                      form.setValue(`rows.${i}.fees`, formatInputDisplay(e.target.value));
-                    }}
-                    onFocus={(e) => {
-                      form.setValue(`rows.${i}.fees`, stripFormatting(e.target.value));
-                    }}
-                  />
-                </div>
-
-                {/* Currency */}
-                <div>
-                  <Input
-                    {...form.register(`rows.${i}.currency`)}
-                    placeholder="EUR"
-                    maxLength={3}
-                    className={`h-8 text-xs ${errs?.currency ? 'border-destructive' : ''}`}
-                    onBlur={e =>
-                      form.setValue(`rows.${i}.currency`, e.target.value.toUpperCase())
-                    }
-                  />
-                  {errs?.currency && (
-                    <p className="text-destructive text-[10px] mt-0.5">{errs.currency.message}</p>
-                  )}
-                </div>
-
-                {/* Notes */}
-                <div>
-                  <Input
-                    {...form.register(`rows.${i}.notes`)}
-                    placeholder="Optional"
+              return (
+                <div key={field.id} className={cn(COLUMNS, "items-start")}>
+                  <TransactionTypeSelect
+                    value={type}
+                    onChange={(v) => form.setValue(`rows.${i}.type`, v, { shouldValidate: true })}
                     className="h-8 text-xs"
                   />
-                </div>
-
-                {/* Remove row */}
-                <div>
+                  {cell("ticker", {
+                    placeholder: show.ticker ? "AAPL" : "—",
+                    disabled: !show.ticker,
+                    format: "uppercase",
+                  })}
+                  {cell("date", { type: "date" })}
+                  {cell("quantity", {
+                    placeholder: show.quantity ? "0" : "—",
+                    disabled: !show.quantity,
+                    format: "number",
+                  })}
+                  {cell(show.price ? "price" : "amount", { placeholder: "0.00", format: "number" })}
+                  {cell("fees", {
+                    placeholder: show.fees ? "0" : "—",
+                    disabled: !show.fees,
+                    format: "number",
+                  })}
+                  {cell("currency", { placeholder: "EUR", maxLength: 3, format: "uppercase" })}
+                  {cell("notes", { placeholder: "Optional" })}
                   <Button
                     type="button"
                     variant="ghost"
@@ -388,30 +178,73 @@ export function BulkTransactionForm({ depotId, onSubmitted }: BulkTransactionFor
                     <Trash2Icon className="h-4 w-4" />
                   </Button>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
 
-          {/* Add row + Submit */}
-          <div className="flex items-center justify-between pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => append(makeEmptyRow())}
-              disabled={fields.length >= 20}
-            >
-              <PlusIcon className="h-4 w-4 mr-1" />
-              Add Row
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting
-                ? 'Submitting...'
-                : `Submit ${fields.length} Transaction${fields.length !== 1 ? 's' : ''}`}
-            </Button>
-          </div>
-        </form>
+            {/* Add row + Submit */}
+            <div className="flex items-center justify-between pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => append(emptyTransactionForm())}
+                disabled={fields.length >= 20}
+              >
+                <PlusIcon className="mr-1 h-4 w-4" />
+                Add Row
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting
+                  ? "Submitting..."
+                  : `Submit ${fields.length} Transaction${fields.length !== 1 ? "s" : ""}`}
+              </Button>
+            </div>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
+  );
+}
+
+type BulkField = Exclude<keyof TransactionFormValues, "type">;
+
+/**
+ * One input of a row, registered with the surrounding form. Numbers show thousand
+ * separators except while being edited.
+ */
+function BulkCell({
+  name,
+  error,
+  format,
+  className,
+  ...input
+}: {
+  name: `rows.${number}.${BulkField}`;
+  error?: string;
+  format?: "number" | "uppercase";
+} & React.ComponentProps<typeof Input>) {
+  const { register, setValue, formState } = useFormContext<BulkFormValues>();
+  const field = register(name);
+  // After a failed submit, revalidate as the user corrects values
+  const set = (value: string) => setValue(name, value, { shouldValidate: formState.isSubmitted });
+  const reformat = (value: string, editing: boolean) => {
+    if (format === "uppercase" && !editing) set(value.toUpperCase());
+    if (format === "number") set(editing ? stripFormatting(value) : withThousandSeparators(value));
+  };
+  return (
+    <div>
+      <Input
+        {...field}
+        {...(format === "number" && { type: "text", inputMode: "decimal" as const })}
+        {...input}
+        className={cn("h-8 text-xs", error && "border-destructive", className)}
+        onFocus={(e) => reformat(e.target.value, true)}
+        onBlur={(e) => {
+          reformat(e.target.value, false);
+          void field.onBlur(e);
+        }}
+      />
+      {error && <p className="mt-0.5 text-[10px] text-destructive">{error}</p>}
+    </div>
   );
 }

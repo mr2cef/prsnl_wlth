@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -13,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { api, toastError } from "@/lib/api-client";
 
 export interface DividendRow {
   ticker: string;
@@ -32,8 +35,11 @@ export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
   async function handleRefresh() {
     setRefreshing(true);
     try {
-      await fetch("/api/dividends/refresh", { method: "POST" });
+      await api.dividends.refresh();
       router.refresh();
+    } catch (err) {
+      // The calendar keeps showing the cached dividends
+      toastError(err, "Could not refresh dividends");
     } finally {
       setRefreshing(false);
     }
@@ -41,23 +47,23 @@ export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Dividend Calendar</h1>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={handleRefresh}
-          disabled={refreshing}
-          aria-label="Refresh dividend data"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-          />
-        </Button>
-      </div>
+      <PageHeader
+        title="Dividend Calendar"
+        actions={
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            aria-label="Refresh dividend data"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+          </Button>
+        }
+      />
 
       {rows.length === 0 ? (
-        <p className="text-center text-muted-foreground py-12">
+        <p className="py-12 text-center text-muted-foreground">
           No upcoming dividends in the next 3 months.
         </p>
       ) : (
@@ -76,28 +82,17 @@ export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
                   key={`${row.ticker}-${row.exDate}`}
                   className={row.isPast ? "opacity-50" : ""}
                 >
-                  <TableCell
-                    className={
-                      row.isPast ? "text-muted-foreground" : "font-medium"
-                    }
-                  >
+                  <TableCell className={row.isPast ? "text-muted-foreground" : "font-medium"}>
                     <div>{row.ticker}</div>
-                    {row.name && (
-                      <div className="text-xs text-muted-foreground">
-                        {row.name}
-                      </div>
-                    )}
+                    {row.name && <div className="text-xs text-muted-foreground">{row.name}</div>}
                   </TableCell>
-                  <TableCell>
-                    {format(new Date(row.exDate), "dd MMM yyyy")}
-                  </TableCell>
+                  <TableCell>{format(new Date(row.exDate), "dd MMM yyyy")}</TableCell>
                   <TableCell className="text-right">
                     <div>
                       {row.currency} {row.estPayout}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      &times;{row.sharesHeld} shares @ {row.currency}{" "}
-                      {row.amountPerShare}
+                      &times;{row.sharesHeld} shares @ {row.currency} {row.amountPerShare}
                     </div>
                   </TableCell>
                 </TableRow>

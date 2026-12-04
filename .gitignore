@@ -52,3 +52,7 @@ prisma/*.db-journal
 /dev.db
 /dev.db-journal
 *.kate-swp
+
+# Claude Code, personal
+CLAUDE.local.md
+.claude/settings.local.json

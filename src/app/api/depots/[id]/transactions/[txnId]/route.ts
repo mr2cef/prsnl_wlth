@@ -1,142 +1,36 @@
-import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { NextRequest } from 'next/server';
-import { z } from 'zod';
-import { Prisma } from '@/generated/prisma/client';
+import { z } from "zod";
 
-const UpdateTransactionSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD').optional(),
-  quantity: z.coerce.number().positive().optional(),
-  price: z.coerce.number().positive().optional(),
-  fees: z.coerce.number().min(0).optional(),
-  currency: z.string().length(3).transform(s => s.toUpperCase()).optional(),
-  notes: z.string().max(500).optional().nullable(),
+import { notFound } from "@/lib/api/errors";
+import { apiRoute } from "@/lib/api/handler";
+import { depotAccessWhere } from "@/lib/depot-access";
+import { prisma } from "@/lib/prisma";
+import { TransactionUpdateSchema, toTransactionUpdateData } from "@/lib/transactions";
+
+const Params = z.object({ id: z.string(), txnId: z.string() });
+
+/** Matches the transaction only if the user may write to its depot. */
+const writableTransaction = (userId: string, depotId: string, txnId: string) => ({
+  id: txnId,
+  depotId,
+  depot: depotAccessWhere(userId, "write"),
 });
 
-type RouteParams = { params: Promise<{ id: string; txnId: string }> };
-
-// Serialize Decimal and BigInt fields for JSON.stringify
-function serializeRow(row: unknown): unknown {
-  return JSON.parse(
-    JSON.stringify(row, (_, v) =>
-      typeof v === 'bigint'
-        ? v.toString()
-        : v instanceof Prisma.Decimal
-        ? v.toString()
-        : v
-    )
-  );
-}
-
-export async function PUT(request: NextRequest, { params }: RouteParams) {
-  const { id: depotId, txnId } = await params;
-
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
+export const PUT = apiRoute(
+  { params: Params, body: TransactionUpdateSchema },
+  async ({ user, params, body }) => {
+    const { count } = await prisma.transaction.updateMany({
+      where: writableTransaction(user.id, params.id, params.txnId),
+      data: toTransactionUpdateData(body),
     });
-  }
+    if (count === 0) throw notFound();
+    return prisma.transaction.findUnique({ where: { id: params.txnId } });
+  },
+);
 
-  const body = await request.json().catch(() => null);
-  if (!body) {
-    return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
-  // Reject type/ticker changes
-  if ('type' in body || 'ticker' in body) {
-    return new Response(
-      JSON.stringify({ error: 'Type and ticker cannot be changed' }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
-  const result = UpdateTransactionSchema.safeParse(body);
-  if (!result.success) {
-    return new Response(
-      JSON.stringify({ error: 'Validation failed', details: result.error.flatten() }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
-  const data = result.data;
-
-  // Build Prisma update data
-  const updateData: Record<string, unknown> = {};
-  if (data.date !== undefined) updateData.date = new Date(data.date + 'T00:00:00.000Z');
-  if (data.quantity !== undefined) updateData.quantity = new Prisma.Decimal(data.quantity);
-  if (data.price !== undefined) updateData.price = new Prisma.Decimal(data.price);
-  if (data.fees !== undefined) updateData.fees = new Prisma.Decimal(data.fees);
-  if (data.currency !== undefined) updateData.currency = data.currency;
-  if (data.notes !== undefined) updateData.notes = data.notes;
-
-  // updateMany with ownership guard — returns count, not the row
-  const { count } = await prisma.transaction.updateMany({
-    where: {
-      id: txnId,
-      depotId,
-      depot: {
-        OR: [
-          { ownerId: session.user.id },
-          { shares: { some: { userId: session.user.id, accessLevel: 'write' } } },
-        ],
-      },
-    },
-    data: updateData,
-  });
-
-  if (count === 0) {
-    return new Response(JSON.stringify({ error: 'Not found' }), {
-      status: 404,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
-  // Fetch updated row for response
-  const updated = await prisma.transaction.findUnique({ where: { id: txnId } });
-  return new Response(JSON.stringify(serializeRow(updated)), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-export async function DELETE(request: NextRequest, { params }: RouteParams) {
-  const { id: depotId, txnId } = await params;
-
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
+export const DELETE = apiRoute({ params: Params }, async ({ user, params }) => {
   const { count } = await prisma.transaction.deleteMany({
-    where: {
-      id: txnId,
-      depotId,
-      depot: {
-        OR: [
-          { ownerId: session.user.id },
-          { shares: { some: { userId: session.user.id, accessLevel: 'write' } } },
-        ],
-      },
-    },
+    where: writableTransaction(user.id, params.id, params.txnId),
   });
-
-  if (count === 0) {
-    return new Response(JSON.stringify({ error: 'Not found' }), {
-      status: 404,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
-  return new Response(JSON.stringify({ success: true }), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
+  if (count === 0) throw notFound();
+  return { success: true };
+});

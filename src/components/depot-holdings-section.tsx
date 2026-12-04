@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { HoldingsTable, type HoldingRow } from "@/components/holdings-table";
+import { useState } from "react";
+
 import { AddTransactionDialog } from "@/components/add-transaction-dialog";
+import { HoldingsTable, type HoldingRow } from "@/components/holdings-table";
+import { SectionHeader } from "@/components/page-header";
+import { api, pollUntil } from "@/lib/api-client";
 
 interface DepotHoldingsSectionProps {
   holdings: HoldingRow[];
-  cashBalance: string;
+  cashBalance: string | null;
   depotCurrency: string;
   depotId: string;
   sellOptions: Array<{ symbol: string; quantity: string }>;
@@ -35,72 +38,45 @@ export function DepotHoldingsSection({
   hasForeignCurrencies,
 }: DepotHoldingsSectionProps) {
   const router = useRouter();
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  // Track previous holdings reference to detect RSC re-render completing
-  const prevHoldingsRef = useRef(holdings);
+  // Refreshing until the server sends new holdings (a new array after router.refresh())
+  const [staleHoldings, setStaleHoldings] = useState<HoldingRow[] | null>(null);
+  const isRefreshing = staleHoldings === holdings;
 
-  useEffect(() => {
-    // When holdings prop changes (new reference from RSC re-render after router.refresh()),
-    // the fresh data has arrived — clear the loading state.
-    if (holdings !== prevHoldingsRef.current) {
-      prevHoldingsRef.current = holdings;
-      setIsRefreshing(false);
-    }
-  }, [holdings]);
-
-  // FIX-01: Poll for KPI data after adding a new stock transaction.
-  // After warmTickerCache writes fundamentals to DB, router.refresh() picks them up.
-  function startKpiPolling(ticker: string) {
-    let attempts = 0;
-    const MAX_ATTEMPTS = 20; // 20 x 500ms = 10s max
-
-    const timer = setInterval(async () => {
-      attempts++;
-      if (attempts >= MAX_ATTEMPTS) {
-        clearInterval(timer);
-        return;
-      }
-      try {
-        const res = await fetch(`/api/stocks/${ticker.toUpperCase()}`);
-        if (!res.ok) return;
-        const data = await res.json() as {
-          fundamentals?: { peRatio: number | null; pbRatio: number | null } | null;
-        };
-        if (data.fundamentals?.peRatio != null || data.fundamentals?.pbRatio != null) {
-          clearInterval(timer);
-          router.refresh(); // Re-render RSC now that fundamentals are in DB
-        }
-      } catch {
-        /* ignore network errors during polling */
-      }
-    }, 500);
+  // Fundamentals are cached in the background after a purchase; refresh once they are in
+  async function refreshWhenFundamentalsArrive(ticker: string) {
+    const data = await pollUntil(
+      () => api.stocks.get(ticker),
+      (d) => d.fundamentals?.peRatio != null || d.fundamentals?.pbRatio != null,
+    );
+    if (data) router.refresh();
   }
 
   function handleTransactionAdded(ticker?: string) {
-    setIsRefreshing(true);
+    setStaleHoldings(holdings);
     if (onMutation) {
       onMutation();
     } else {
       router.refresh();
     }
-    // If a ticker was provided (new BUY/SELL), poll for KPIs
     if (ticker) {
-      startKpiPolling(ticker);
+      void refreshWhenFundamentalsArrive(ticker);
     }
   }
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-foreground">Holdings</h2>
-        {canWrite && (
-          <AddTransactionDialog
-            depotId={depotId}
-            sellOptions={sellOptions}
-            onAdded={handleTransactionAdded}
-          />
-        )}
-      </div>
+      <SectionHeader
+        title="Holdings"
+        actions={
+          canWrite && (
+            <AddTransactionDialog
+              depotId={depotId}
+              sellOptions={sellOptions}
+              onAdded={handleTransactionAdded}
+            />
+          )
+        }
+      />
       <HoldingsTable
         holdings={holdings}
         cashBalance={cashBalance}
@@ -111,7 +87,7 @@ export function DepotHoldingsSection({
         hasForeignCurrencies={hasForeignCurrencies}
       />
       {totalMarketValue !== null && (
-        <div className="flex justify-end text-sm text-muted-foreground pt-1">
+        <div className="flex justify-end pt-1 text-sm text-muted-foreground">
           <span>
             Total:{" "}
             <span className="font-medium text-foreground tabular-nums">

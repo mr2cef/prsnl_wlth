@@ -23,11 +23,11 @@ function getCurrencySymbol(code: string): string {
   if (cached) return cached;
 
   try {
-    const parts = new Intl.NumberFormat('en-US', {
-      style: 'currency',
+    const parts = new Intl.NumberFormat("en-US", {
+      style: "currency",
       currency: code,
     }).formatToParts(0);
-    const symbol = parts.find((p) => p.type === 'currency')?.value ?? code;
+    const symbol = parts.find((p) => p.type === "currency")?.value ?? code;
     currencySymbolCache.set(code, symbol);
     return symbol;
   } catch {
@@ -46,20 +46,20 @@ function getCurrencySymbol(code: string): string {
  * @param decimals - Decimal places for non-compact display (default: 2)
  * @returns Formatted string, or 'N/A' for non-finite values
  */
-export function formatNumber(value: number, decimals = 2): string {
-  if (value == null || !isFinite(value)) return 'N/A';
+export function formatNumber(value: number | null | undefined, decimals = 2): string {
+  if (value == null || !isFinite(value)) return "N/A";
 
   const abs = Math.abs(value);
 
   if (abs >= MILLION) {
-    return (value / MILLION).toFixed(1) + 'M';
+    return (value / MILLION).toFixed(1) + "M";
   }
 
   if (abs >= COMPACT_THRESHOLD) {
-    return (value / 1_000).toFixed(1) + 'k';
+    return (value / 1_000).toFixed(1) + "k";
   }
 
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(value);
@@ -76,12 +76,12 @@ export function formatNumber(value: number, decimals = 2): string {
  * @returns Formatted string with currency suffix, or 'N/A'
  */
 export function formatCurrency(
-  value: number,
+  value: number | null | undefined,
   currency: string,
   decimals = 2,
 ): string {
   const num = formatNumber(value, decimals);
-  if (num === 'N/A') return 'N/A';
+  if (num === "N/A") return "N/A";
   return num + getCurrencySymbol(currency);
 }
 
@@ -94,8 +94,34 @@ export function formatCurrency(
  * @param decimals - Decimal places (default: 2)
  * @returns Formatted string with sign and %, or 'N/A'
  */
-export function formatPercent(value: number, decimals = 2): string {
-  if (!isFinite(value)) return 'N/A';
-  const sign = value >= 0 ? '+' : '';
+export function formatPercent(value: number | null | undefined, decimals = 2): string {
+  if (value == null || !isFinite(value)) return "N/A";
+  const sign = value >= 0 ? "+" : "";
   return `${sign}${value.toFixed(decimals)}%`;
+}
+
+/** Text color for a gain (green), loss (red) or unknown/zero value (muted). */
+export function gainLossClass(value: number | null | undefined): string {
+  if (value == null || !isFinite(value) || value === 0) return "text-muted-foreground";
+  return value > 0 ? "text-green-500" : "text-red-500";
+}
+
+/** formatCurrency when the currency is known, else the plain number. */
+export function formatAmount(value: number, currency: string | null): string {
+  return currency ? formatCurrency(value, currency) : formatNumber(value);
+}
+
+/** Change between two prices, e.g. "+1.20$ (+0.85%)"; null without a usable start price. */
+export function priceChange(
+  from: number | null | undefined,
+  to: number | null | undefined,
+  currency: string | null,
+): { label: string; diff: number } | null {
+  if (from == null || to == null || from === 0) return null;
+  const diff = to - from;
+  const sign = diff >= 0 ? "+" : "";
+  return {
+    label: `${sign}${formatAmount(diff, currency)} (${formatPercent((diff / from) * 100)})`,
+    diff,
+  };
 }

@@ -9,7 +9,8 @@
  * finnhub on throw) → write to cache → return. Never throws to caller.
  */
 
-import { after } from 'next/server';
+import { after } from "next/server";
+
 import {
   isPriceStale,
   isFundamentalsStale,
@@ -17,16 +18,14 @@ import {
   readFundamentals,
   writePriceCache,
   writeFundamentalsCache,
-} from './cache';
-import { yahooProvider } from './yahoo-provider';
-import { finnhubProvider } from './finnhub-provider';
-import type { StockFundamentals, StockQuote } from './provider';
+} from "./cache";
+import { finnhubProvider } from "./finnhub-provider";
+import type { StockFundamentals, StockQuote } from "./provider";
+import { yahooProvider } from "./yahoo-provider";
 
 // Maps a PriceCache DB row to StockQuote. PriceCache stores price as `close`
 // (date-series schema); StockQuote exposes it as `price`.
-function priceCacheToQuote(
-  row: Awaited<ReturnType<typeof readLatestPrice>>
-): StockQuote | null {
+function priceCacheToQuote(row: Awaited<ReturnType<typeof readLatestPrice>>): StockQuote | null {
   if (!row) return null;
   return {
     ticker: row.ticker,
@@ -35,6 +34,32 @@ function priceCacheToQuote(
     name: null,
     exchange: null,
     marketState: null,
+  };
+}
+
+/** The cache stores ratios as Decimal; callers and JSON expect plain numbers. */
+function fundamentalsCacheToFundamentals(
+  row: Awaited<ReturnType<typeof readFundamentals>>,
+): StockFundamentals | null {
+  if (!row) return null;
+  const num = (value: unknown) => (value == null ? null : Number(value));
+  return {
+    ticker: row.ticker,
+    peRatio: num(row.peRatio),
+    pbRatio: num(row.pbRatio),
+    evEbitda: num(row.evEbitda),
+    debtEquity: num(row.debtEquity),
+    dividendYield: num(row.dividendYield),
+    eps: num(row.eps),
+    revenue: row.revenue,
+    freeCashFlow: row.freeCashFlow,
+    marketCap: row.marketCap,
+    sharesOutstanding: row.sharesOutstanding,
+    totalDebt: row.totalDebt,
+    totalCash: row.totalCash,
+    description: row.description,
+    sector: null, // not cached
+    industry: null,
   };
 }
 
@@ -63,13 +88,11 @@ export async function getCachedQuote(ticker: string): Promise<StockQuote | null>
  * getCachedFundamentals — returns the latest StockFundamentals for ticker, from cache if fresh.
  * Returns null if both providers fail. Never throws.
  */
-export async function getCachedFundamentals(
-  ticker: string
-): Promise<StockFundamentals | null> {
+export async function getCachedFundamentals(ticker: string): Promise<StockFundamentals | null> {
   // Cache hit
   const stale = await isFundamentalsStale(ticker);
   if (!stale) {
-    return readFundamentals(ticker) as Promise<StockFundamentals | null>;
+    return fundamentalsCacheToFundamentals(await readFundamentals(ticker));
   }
 
   // Cache miss — fetch from providers
@@ -123,6 +146,18 @@ export async function warmTickerCache(ticker: string): Promise<void> {
   ]);
 }
 
+/**
+ * For a ticker the user just added: if it was never cached, warm synchronously so
+ * the data is there when the UI polls; otherwise refresh in the background.
+ */
+export async function warmTickerCacheOnAdd(ticker: string): Promise<void> {
+  if ((await readLatestPrice(ticker)) === null) {
+    await warmTickerCache(ticker);
+  } else {
+    after(() => warmTickerCache(ticker));
+  }
+}
+
 // ─── Internal fetch helpers ───────────────────────────────────────────────────
 
 async function fetchQuoteWithFallback(ticker: string): Promise<StockQuote | null> {
@@ -140,9 +175,7 @@ async function fetchQuoteWithFallback(ticker: string): Promise<StockQuote | null
   }
 }
 
-async function fetchFundamentalsWithFallback(
-  ticker: string
-): Promise<StockFundamentals | null> {
+async function fetchFundamentalsWithFallback(ticker: string): Promise<StockFundamentals | null> {
   try {
     const result = await yahooProvider.getFundamentals(ticker);
     if (result !== null) return result;

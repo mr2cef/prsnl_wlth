@@ -1,216 +1,103 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { Plus } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+
 import { DepotCard } from "@/components/depot-card";
-import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
-import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
+import { GroupLabel, PageHeader } from "@/components/page-header";
 import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
 import type { AllocationEntry } from "@/components/portfolio-allocation-chart";
+import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
+import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Prisma } from "@/generated/prisma/client";
+import { loadDepotValuation } from "@/lib/depot-valuation";
 import { computePerformanceTimeline } from "@/lib/performance";
-import { computeHoldings, computeCashBalance } from "@/lib/holdings";
-import { getCachedQuoteSWR } from "@/lib/stock/service";
-import { getCachedFxRate } from "@/lib/stock/fx-service";
-import { convertAmount } from "@/lib/fx";
-import { Plus } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
+
+const ZERO = new Prisma.Decimal(0);
+
+/** Sum, or null if any value is unknown. */
+function sumKnown(values: (Prisma.Decimal | null)[]): Prisma.Decimal | null {
+  return values.every((v) => v != null) ? values.reduce((a, b) => a.plus(b), ZERO) : null;
+}
 
 export default async function DashboardPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    redirect("/login");
-  }
+  const user = await requireUser();
 
   const myDepots = await prisma.depot.findMany({
-    where: { ownerId: session.user.id },
+    where: { ownerId: user.id },
     orderBy: { createdAt: "desc" },
-    // REMOVED: take: 6 — portfolio totals need ALL owned depots
     include: {
       owner: { select: { id: true, name: true } },
       _count: { select: { transactions: true } },
     },
   });
 
-  // Compute 30-day performance timeline for each owned depot in parallel
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const depotTimelines = await Promise.all(
+  const depots = await Promise.all(
     myDepots.map(async (depot) => {
-      const txns = await prisma.transaction.findMany({
-        where: { depotId: depot.id },
-        orderBy: { date: "asc" },
-        select: {
-          ticker: true,
-          type: true,
-          date: true,
-          quantity: true,
-          price: true,
-          fees: true,
-          fxRate: true,
-        },
-      });
-      const chartPoints = await computePerformanceTimeline(txns, depot.currency, thirtyDaysAgo);
-      const lastPoint = chartPoints.length > 0 ? chartPoints[chartPoints.length - 1] : null;
-      return {
-        depotId: depot.id,
-        depotName: depot.name,
-        currency: depot.currency,
-        lastPoint,
-        chartPoints,
-      };
-    })
-  );
-
-  // Compute FX-converted totals per depot (for KPI cards and donut chart)
-  const depotFxTotals = await Promise.all(
-    myDepots.map(async (depot) => {
-      const txns = await prisma.transaction.findMany({
-        where: { depotId: depot.id },
-        orderBy: { date: "asc" },
-      });
-
-      // Compute holdings and cash
-      const holdingsMap = computeHoldings(txns);
-      const cashBalance = computeCashBalance(txns).toNumber();
-      const tickers = Array.from(holdingsMap.keys());
-
-      // Fetch current quotes
-      const quotes = await Promise.all(tickers.map(t => getCachedQuoteSWR(t)));
-      const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
-
-      // Collect unique foreign currencies
-      const stockCurrencies = [...new Set(
-        tickers
-          .map(t => quoteMap.get(t)?.currency)
-          .filter((c): c is string => c != null && c !== 'N/A' && c !== depot.currency)
-      )];
-
-      // Batch fetch FX rates
-      const fxRates = new Map<string, number | null>();
-      fxRates.set(depot.currency, 1);
-      await Promise.all(
-        stockCurrencies.map(async (c) => {
-          const rate = await getCachedFxRate(c, depot.currency);
-          fxRates.set(c, rate);
-        })
+      const { transactions, valuation } = await loadDepotValuation(depot);
+      const sparklineData = await computePerformanceTimeline(
+        transactions,
+        depot.currency,
+        thirtyDaysAgo,
       );
-
-      // Compute FX-converted total market value and invested capital
-      let totalMarketValue = cashBalance; // cash already in depot base currency
-      let totalInvested = 0;
-
-      for (const [ticker, holding] of holdingsMap) {
-        const quote = quoteMap.get(ticker);
-        const stockCurrency = quote?.currency ?? 'N/A';
-        const price = quote?.price ?? null;
-
-        // Market value: convert stock value to depot currency
-        if (price !== null) {
-          const nativeMv = price * holding.quantity.toNumber();
-          const convertedMv = convertAmount(nativeMv, stockCurrency, depot.currency, fxRates);
-          totalMarketValue += convertedMv ?? nativeMv; // fallback to native if no rate
-        }
-
-        // Invested capital: totalCost is in native currency, convert to depot currency
-        const nativeCost = holding.totalCost.toNumber();
-        const convertedCost = convertAmount(nativeCost, stockCurrency, depot.currency, fxRates);
-        totalInvested += convertedCost ?? nativeCost;
-      }
-
-      return {
-        depotId: depot.id,
-        depotName: depot.name,
-        currency: depot.currency,
-        totalMarketValue,
-        totalInvested,
-      };
-    })
+      return { depot, valuation, sparklineData };
+    }),
   );
 
-  // Aggregate FX-converted totals by currency group
-  const fxByCurrencyMap = new Map<string, typeof depotFxTotals>();
-  for (const dt of depotFxTotals) {
-    const group = fxByCurrencyMap.get(dt.currency) ?? [];
-    group.push(dt);
-    fxByCurrencyMap.set(dt.currency, group);
+  // Depots in different currencies are not added up
+  const byCurrency = new Map<string, typeof depots>();
+  for (const d of depots) {
+    byCurrency.set(d.depot.currency, [...(byCurrency.get(d.depot.currency) ?? []), d]);
   }
-
-  const currencyGroups: CurrencyGroupSummary[] = Array.from(fxByCurrencyMap.entries()).map(
-    ([currency, summaries]) => {
-      const totalMarketValue = summaries.reduce((sum, d) => sum + d.totalMarketValue, 0);
-      const totalInvested = summaries.reduce((sum, d) => sum + d.totalInvested, 0);
-      const pnl = totalMarketValue - totalInvested;
-      const pnlPct = totalInvested > 0 ? (pnl / totalInvested) * 100 : 0;
-      return { currency, totalMarketValue, totalInvested, pnl, pnlPct };
-    }
-  );
-
-  // Build allocation entries per currency group (using FX-converted values)
-  const allocationsByCurrency = new Map<string, AllocationEntry[]>();
-  for (const [currency, summaries] of fxByCurrencyMap.entries()) {
-    const entries: AllocationEntry[] = summaries.map((s) => ({
-      name: s.depotName,
-      value: s.totalMarketValue,
-    }));
-    allocationsByCurrency.set(currency, entries);
-  }
-
-  // Build per-depot lookup for DepotCard props (FX-converted market value + sparklines from timeline)
-  const depotSummaryMap = new Map(
-    depotTimelines.map((dt) => {
-      const fxTotal = depotFxTotals.find(f => f.depotId === dt.depotId);
-      return [
-        dt.depotId,
-        {
-          marketValue: fxTotal?.totalMarketValue ?? dt.lastPoint?.totalDepotValue ?? null,
-          pnlPct:
-            fxTotal && fxTotal.totalInvested > 0
-              ? ((fxTotal.totalMarketValue - fxTotal.totalInvested) / fxTotal.totalInvested) * 100
-              : dt.lastPoint && dt.lastPoint.investedCapital > 0
-                ? ((dt.lastPoint.totalDepotValue - dt.lastPoint.investedCapital) / dt.lastPoint.investedCapital) * 100
-                : null,
-          sparklineData: dt.chartPoints,
-        },
-      ];
-    })
-  );
+  const currencyGroups = [...byCurrency].map(([currency, group]) => {
+    const value = sumKnown(group.map((d) => d.valuation.totalValue));
+    const invested = sumKnown(group.map((d) => d.valuation.invested));
+    const incomplete = group.some((d) => d.valuation.pnl == null);
+    const pnl = incomplete || !value || !invested ? null : value.minus(invested);
+    const summary: CurrencyGroupSummary = {
+      currency,
+      totalMarketValue: value?.toNumber() ?? null,
+      totalInvested: invested?.toNumber() ?? null,
+      pnl: pnl?.toNumber() ?? null,
+      pnlPct: pnl && invested?.gt(0) ? pnl.dividedBy(invested).times(100).toNumber() : null,
+    };
+    const allocation: AllocationEntry[] = group.flatMap(({ depot, valuation }) =>
+      valuation.totalValue ? [{ name: depot.name, value: valuation.totalValue.toNumber() }] : [],
+    );
+    return { summary, allocation, incomplete };
+  });
 
   return (
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">
-          Welcome back{session.user.name ? `, ${session.user.name}` : ""}
-        </h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          Here is an overview of your depots
-        </p>
-      </div>
+    <div className="space-y-4 p-4 md:space-y-6 md:p-6">
+      <PageHeader
+        title={`Welcome back${user.name ? `, ${user.name}` : ""}`}
+        description="Here is an overview of your depots"
+      />
 
       {/* Portfolio Summary — only shown when user has depots */}
       {currencyGroups.length > 0 && (
         <section>
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
-            Portfolio Summary
-          </h2>
+          <GroupLabel className="mb-3">Depot Summary</GroupLabel>
           <div className="space-y-6">
-            {currencyGroups.map((group) => (
-              <div key={group.currency}>
+            {currencyGroups.map(({ summary, allocation, incomplete }) => (
+              <div key={summary.currency}>
                 {currencyGroups.length > 1 && (
-                  <p className="text-xs text-muted-foreground mb-2">{group.currency} Portfolio</p>
+                  <p className="mb-2 text-xs text-muted-foreground">{summary.currency} Depots</p>
                 )}
-                <PortfolioKpiCards group={group} />
-                {/* Allocation donut chart — one per currency group */}
-                {allocationsByCurrency.get(group.currency) && (
-                  <div className="mt-4">
-                    <PortfolioAllocationChart
-                      data={allocationsByCurrency.get(group.currency)!}
-                    />
-                  </div>
+                <PortfolioKpiCards group={summary} />
+                {incomplete && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Some holdings have no current price or FX rate yet and are not included.
+                  </p>
                 )}
+                <div className="mt-4">
+                  <PortfolioAllocationChart data={allocation} />
+                </div>
               </div>
             ))}
           </div>
@@ -218,44 +105,39 @@ export default async function DashboardPage() {
       )}
 
       <section>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-            My Depots
-          </h2>
+        <div className="mb-3 flex items-center justify-between">
+          <GroupLabel>My Depots</GroupLabel>
           <Button asChild size="sm" variant="outline">
             <Link href="/depots/new">
-              <Plus className="h-3 w-3 mr-1" />
+              <Plus className="mr-1 h-3 w-3" />
               New
             </Link>
           </Button>
         </div>
 
         {myDepots.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {myDepots.map((depot) => {
-              const summary = depotSummaryMap.get(depot.id);
-              return (
-                <DepotCard
-                  key={depot.id}
-                  id={depot.id}
-                  name={depot.name}
-                  description={depot.description}
-                  isPublic={depot.isPublic}
-                  currency={depot.currency}
-                  ownerName={depot.owner.name}
-                  isOwner={true}
-                  transactionCount={depot._count.transactions}
-                  marketValue={summary?.marketValue ?? null}
-                  pnlPct={summary?.pnlPct ?? null}
-                  sparklineData={summary?.sparklineData ?? []}
-                />
-              );
-            })}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {depots.map(({ depot, valuation, sparklineData }) => (
+              <DepotCard
+                key={depot.id}
+                id={depot.id}
+                name={depot.name}
+                description={depot.description}
+                isPublic={depot.isPublic}
+                currency={depot.currency}
+                ownerName={depot.owner.name}
+                isOwner={true}
+                transactionCount={depot._count.transactions}
+                marketValue={valuation.totalValue?.toNumber() ?? null}
+                pnlPct={valuation.pnlPct?.toNumber() ?? null}
+                sparklineData={sparklineData}
+              />
+            ))}
           </div>
         ) : (
           <Card>
             <CardContent className="py-8 text-center">
-              <p className="text-muted-foreground mb-4">No depots yet. Create your first one.</p>
+              <p className="mb-4 text-muted-foreground">No depots yet. Create your first one.</p>
               <Button asChild>
                 <Link href="/depots/new">Create Depot</Link>
               </Button>

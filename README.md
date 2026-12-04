@@ -4,8 +4,10 @@ A personal portfolio tracker for value investors. Track your holdings, calculate
 
 ## Prerequisites
 
-- Node.js 18+ (required by Next.js 16)
-- npm (this project uses npm — the `pnpm-lock.yaml` file is a leftover artifact; use npm exclusively)
+- Node.js 20.9+ (required by Next.js 16; tested up to Node 26)
+- npm (the only supported package manager)
+
+npm 12+ blocks dependency install scripts by default. The packages that must build (Prisma, `better-sqlite3`, `esbuild`) are approved in `allowScripts` in `package.json`. After upgrading one of them, approve the new version with `npm install-scripts approve <pkg>`.
 
 ## Quick Start
 
@@ -34,13 +36,13 @@ Open [http://localhost:3000](http://localhost:3000) and log in with `admin@depot
 
 All five variables are required. Copy `.env.example` to `.env` and set each one.
 
-| Variable | Purpose | How to get it | Example | Required |
-|---|---|---|---|---|
-| `DATABASE_URL` | Path to the SQLite database file | Use the default for local dev | `file:./dev.db` | Yes |
-| `BETTER_AUTH_SECRET` | Signs session tokens and cookies | Run `openssl rand -base64 32` | `dK9...` (32+ chars) | Yes |
-| `BETTER_AUTH_URL` | Base URL for auth redirects | Your app's URL | `http://localhost:3000` | Yes |
-| `NEXT_PUBLIC_APP_URL` | Client-visible base URL | Matches `BETTER_AUTH_URL` locally; may differ behind a reverse proxy | `http://localhost:3000` | Yes |
-| `FINNHUB_API_KEY` | Fetches live stock prices and fundamentals | Free key at [finnhub.io](https://finnhub.io) | `d1abc...` | No* |
+| Variable              | Purpose                                    | How to get it                                                        | Example                 | Required |
+| --------------------- | ------------------------------------------ | -------------------------------------------------------------------- | ----------------------- | -------- |
+| `DATABASE_URL`        | Path to the SQLite database file           | Use the default for local dev                                        | `file:./dev.db`         | Yes      |
+| `BETTER_AUTH_SECRET`  | Signs session tokens and cookies           | Run `openssl rand -base64 32`                                        | `dK9...` (32+ chars)    | Yes      |
+| `BETTER_AUTH_URL`     | Base URL for auth redirects                | Your app's URL                                                       | `http://localhost:3000` | Yes      |
+| `NEXT_PUBLIC_APP_URL` | Client-visible base URL                    | Matches `BETTER_AUTH_URL` locally; may differ behind a reverse proxy | `http://localhost:3000` | Yes      |
+| `FINNHUB_API_KEY`     | Fetches live stock prices and fundamentals | Free key at [finnhub.io](https://finnhub.io)                         | `d1abc...`              | No*      |
 
 *The app starts and runs without `FINNHUB_API_KEY`, but live market data will not be available.
 
@@ -89,6 +91,7 @@ npx tsx scripts/seed-admin.ts
 ```
 
 This creates:
+
 - Email: `admin@depot.local`
 - Password: `admin1234`
 - Role: `admin`
@@ -120,6 +123,6 @@ npm run lint         # ESLint
 
 5. **`prisma migrate reset` destroys all data** — This command drops and recreates the database from scratch. Never run it on a database with real data. Use `prisma migrate deploy` to apply new migrations without touching existing data.
 
-6. **Using pnpm or yarn instead of npm** — The lockfile (`pnpm-lock.yaml`) is a leftover artifact. Installing with pnpm will produce version mismatches. Use `npm install` exclusively.
+6. **Using pnpm or yarn instead of npm** — Only `package-lock.json` is maintained. Other package managers resolve different versions. Use `npm install` exclusively.
 
 7. **`FINNHUB_API_KEY` set to the placeholder value** — Setting `FINNHUB_API_KEY=your_finnhub_api_key_here` causes API calls to fail with authentication errors. Either get a real key from [finnhub.io](https://finnhub.io) or remove the variable entirely; the app handles its absence gracefully.

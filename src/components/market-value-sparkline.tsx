@@ -1,10 +1,11 @@
 "use client";
 
 import { LineChart, Line, ResponsiveContainer } from "recharts";
+
 import type { ChartPoint } from "@/lib/performance";
 
 interface MarketValueSparklineProps {
-  data: ChartPoint[];  // chronological, oldest first; empty array = no history
+  data: ChartPoint[]; // chronological, oldest first; empty array = no history
 }
 
 export function MarketValueSparkline({ data }: MarketValueSparklineProps) {

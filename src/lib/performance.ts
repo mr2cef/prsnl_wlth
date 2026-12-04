@@ -1,15 +1,15 @@
-import { Prisma } from '@/generated/prisma/client';
-import { prisma } from '@/lib/prisma';
-import YahooFinance from 'yahoo-finance2';
-import { eachDayOfInterval, format } from 'date-fns';
+import { eachDayOfInterval, format } from "date-fns";
 
-const yf = new YahooFinance();
+import { Prisma } from "@/generated/prisma/client";
+import { applyCashFlow, investsFromDeposits, NO_CASH_FLOWS } from "@/lib/holdings";
+import { prisma } from "@/lib/prisma";
+import { backfillPrices, needsBackfill } from "@/lib/stock/price-history";
 
 export interface ChartPoint {
-  date: string;           // ISO date string "YYYY-MM-DD"
+  date: string; // ISO date string "YYYY-MM-DD"
   investedCapital: number; // Decimal -> number at serialization
-  stockHoldings: number;   // Current market value of stock positions
-  cashBalance: number;     // Running cash balance (clamped >= 0 for chart rendering)
+  stockHoldings: number; // Current market value of stock positions
+  cashBalance: number; // Running cash balance (clamped >= 0 for chart rendering)
   totalDepotValue: number; // stockHoldings + cashBalance
   dividendAccumulated: number; // Running total of dividend income received
 }
@@ -56,7 +56,7 @@ export async function computePerformanceTimeline(
   const allTickers = [
     ...new Set(
       transactions
-        .filter((t) => (t.type === 'BUY' || t.type === 'SELL') && t.ticker != null)
+        .filter((t) => (t.type === "BUY" || t.type === "SELL") && t.ticker != null)
         .map((t) => t.ticker as string),
     ),
   ];
@@ -77,81 +77,37 @@ export async function computePerformanceTimeline(
     // Build price map: "TICKER:YYYY-MM-DD" -> close price as number
     for (const p of cachedPrices) {
       if (p.close != null) {
-        const dateStr = format(p.date, 'yyyy-MM-dd');
+        const dateStr = format(p.date, "yyyy-MM-dd");
         priceMap.set(`${p.ticker}:${dateStr}`, p.close.toNumber());
       }
     }
 
-    // Step 2: Identify tickers with missing historical data and backfill from Yahoo
+    // Step 2: Backfill tickers the cache does not cover
     for (const ticker of allTickers) {
-      // Check coverage for this ticker — backfill if less than 80% of trading days
-      // (weekends/holidays mean ~70% of calendar days have prices normally)
-      const coveredDays = days.filter((d) =>
-        priceMap.has(`${ticker}:${format(d, 'yyyy-MM-dd')}`),
+      const cachedDays = days.filter((d) =>
+        priceMap.has(`${ticker}:${format(d, "yyyy-MM-dd")}`),
       ).length;
-      const coverageRatio = days.length > 0 ? coveredDays / days.length : 1;
-
-      if (coverageRatio < 0.5) {
-        try {
-          const historical = await yf.historical(ticker, {
-            period1: rangeStart,
-            period2: rangeEnd,
-            interval: '1d',
-          });
-
-          if (historical.length > 0) {
-            // Upsert into PriceCache for future requests
-            const priceData = historical.map((row) => ({
-              ticker,
-              date: new Date(row.date),
-              open: row.open != null ? new Prisma.Decimal(row.open) : null,
-              high: row.high != null ? new Prisma.Decimal(row.high) : null,
-              low: row.low != null ? new Prisma.Decimal(row.low) : null,
-              close: row.close != null ? new Prisma.Decimal(row.close) : null,
-              volume: row.volume ?? null,
-              currency: depotCurrency, // TODO: multi-currency FX conversion for market value
-            }));
-
-            // Batch upsert in a single transaction — ~750 writes become one DB round-trip
-            // (SQLite adapter doesn't support skipDuplicates in createMany)
-            await prisma.$transaction(
-              priceData.map((row) =>
-                prisma.priceCache.upsert({
-                  where: { ticker_date: { ticker: row.ticker, date: row.date } },
-                  update: {},
-                  create: row,
-                }),
-              ),
-            );
-
-            // Add to the in-memory price map
-            for (const row of historical) {
-              if (row.close != null) {
-                const dateStr = format(new Date(row.date), 'yyyy-MM-dd');
-                priceMap.set(`${ticker}:${dateStr}`, row.close);
-              }
-            }
-          }
-        } catch {
-          // Yahoo failed for this ticker — skip silently
+      if (!needsBackfill(cachedDays, rangeStart, rangeEnd)) continue;
+      try {
+        for (const row of await backfillPrices(ticker, rangeStart, rangeEnd)) {
+          priceMap.set(`${ticker}:${format(row.date, "yyyy-MM-dd")}`, row.close);
         }
+      } catch (err) {
+        // Not fatal: the timeline uses the prices it has
+        console.warn(`[performance] backfill failed for ${ticker}:`, err);
       }
     }
   }
 
   // Step 3: Incremental replay loop
   // Sort transactions by date ASC (should already be, but ensure)
-  const sortedTxns = [...transactions].sort(
-    (a, b) => a.date.getTime() - b.date.getTime(),
-  );
+  const sortedTxns = [...transactions].sort((a, b) => a.date.getTime() - b.date.getTime());
 
   // Determine if depot uses explicit cash tracking (has CASH_IN transactions)
-  const hasCashInTxns = sortedTxns.some((t) => t.type === 'CASH_IN');
+  const fromDeposits = investsFromDeposits(sortedTxns);
 
   const runningHoldings = new Map<string, Prisma.Decimal>();
-  let investedCapital = new Prisma.Decimal(0);
-  let cashBalance = new Prisma.Decimal(0);
-  let dividendAccumulated = new Prisma.Decimal(0);
+  let flows = NO_CASH_FLOWS;
   let txnIdx = 0;
 
   const points: ChartPoint[] = [];
@@ -160,62 +116,28 @@ export async function computePerformanceTimeline(
     const dayEnd = new Date(day);
     dayEnd.setHours(23, 59, 59, 999);
 
-    // Advance transaction pointer, applying all transactions with date <= day
+    // Apply all transactions up to and including this day
     while (txnIdx < sortedTxns.length && sortedTxns[txnIdx].date <= dayEnd) {
       const txn = sortedTxns[txnIdx];
-      const fxRate = txn.fxRate;
-
-      if (txn.type === 'CASH_IN') {
-        cashBalance = cashBalance.plus(txn.price.times(fxRate));
-        investedCapital = investedCapital.plus(txn.price.times(fxRate));
-      } else if (txn.type === 'CASH_OUT') {
-        cashBalance = cashBalance.minus(txn.price.times(fxRate));
-        investedCapital = investedCapital.minus(txn.price.times(fxRate));
-      } else if (txn.type === 'BUY' && txn.ticker != null && txn.quantity != null) {
-        // Add to holdings quantity
+      flows = applyCashFlow(flows, txn, fromDeposits);
+      if (txn.ticker != null && txn.quantity != null) {
         const current = runningHoldings.get(txn.ticker) ?? new Prisma.Decimal(0);
-        runningHoldings.set(txn.ticker, current.plus(txn.quantity));
-        // Cash decreases by cost + fees
-        cashBalance = cashBalance
-          .minus(txn.quantity.times(txn.price).times(fxRate))
-          .minus(txn.fees.times(fxRate));
-        // Only track investedCapital from BUY if no CASH_IN exists (legacy depot)
-        if (!hasCashInTxns) {
-          investedCapital = investedCapital
-            .plus(txn.quantity.times(txn.price).times(fxRate))
-            .plus(txn.fees.times(fxRate));
+        if (txn.type === "BUY") {
+          runningHoldings.set(txn.ticker, current.plus(txn.quantity));
+        } else if (txn.type === "SELL") {
+          const remaining = current.minus(txn.quantity);
+          if (remaining.isPositive() && !remaining.isZero()) {
+            runningHoldings.set(txn.ticker, remaining);
+          } else {
+            runningHoldings.delete(txn.ticker);
+          }
         }
-      } else if (txn.type === 'SELL' && txn.ticker != null && txn.quantity != null) {
-        // Reduce holdings quantity
-        const current = runningHoldings.get(txn.ticker) ?? new Prisma.Decimal(0);
-        const newQty = current.minus(txn.quantity);
-        if (newQty.isZero() || newQty.isNegative()) {
-          runningHoldings.delete(txn.ticker);
-        } else {
-          runningHoldings.set(txn.ticker, newQty);
-        }
-        // Cash increases by proceeds - fees
-        cashBalance = cashBalance
-          .plus(txn.quantity.times(txn.price).times(fxRate))
-          .minus(txn.fees.times(fxRate));
-        // Only track investedCapital from SELL if no CASH_IN exists (legacy depot)
-        if (!hasCashInTxns) {
-          investedCapital = investedCapital
-            .minus(txn.quantity.times(txn.price).times(fxRate))
-            .plus(txn.fees.times(fxRate));
-        }
-      } else if (txn.type === 'DIVIDEND') {
-        // Accumulate dividend income: price field holds the total dividend amount
-        dividendAccumulated = dividendAccumulated.plus(txn.price.times(fxRate));
-        // Dividends add to cash balance
-        cashBalance = cashBalance.plus(txn.price.times(fxRate));
       }
-
       txnIdx++;
     }
 
     // Compute stock market value for this day
-    const dateStr = format(day, 'yyyy-MM-dd');
+    const dateStr = format(day, "yyyy-MM-dd");
     let allPricesAvailable = true;
     let marketValue = new Prisma.Decimal(0);
 
@@ -234,14 +156,15 @@ export async function computePerformanceTimeline(
     // Skip days with missing prices for any held ticker
     if (!allPricesAvailable) continue;
 
-    const clampedCash = Prisma.Decimal.max(cashBalance, new Prisma.Decimal(0));
+    // Clamped for the stacked chart only; the total uses the real balance
+    const clampedCash = Prisma.Decimal.max(flows.cash, 0);
     points.push({
       date: dateStr,
-      investedCapital: investedCapital.toNumber(),
+      investedCapital: flows.invested.toNumber(),
       stockHoldings: marketValue.toNumber(),
       cashBalance: clampedCash.toNumber(),
-      totalDepotValue: marketValue.plus(clampedCash).toNumber(),
-      dividendAccumulated: dividendAccumulated.toNumber(),
+      totalDepotValue: marketValue.plus(flows.cash).toNumber(),
+      dividendAccumulated: flows.dividends.toNumber(),
     });
   }
 

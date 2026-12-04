@@ -1,7 +1,8 @@
-import { Cron } from 'croner';
-import { prisma } from '@/lib/prisma';
-import { getCachedQuote, getCachedFundamentals } from '@/lib/stock/service';
-import { fetchAndUpsertCalendarEvents } from '@/lib/stock/dividend-events';
+import { Cron } from "croner";
+
+import { prisma } from "@/lib/prisma";
+import { fetchAndUpsertCalendarEvents } from "@/lib/stock/dividend-events";
+import { getCachedQuote, getCachedFundamentals } from "@/lib/stock/service";
 
 let jobStarted = false; // Guard against double-registration in dev HMR
 
@@ -10,20 +11,20 @@ export function startStockRefreshJob() {
   jobStarted = true;
 
   new Cron(
-    '0 2 * * *', // 02:00 nightly
+    "0 2 * * *", // 02:00 nightly
     {
       protect: true, // prevent overlapping runs
-      timezone: 'Europe/Berlin', // ensures job runs after all EU markets close
+      timezone: "Europe/Berlin", // ensures job runs after all EU markets close
       catch: (err: unknown) => {
-        console.error('[stock-refresh] Job error:', err);
+        console.error("[stock-refresh] Job error:", err);
       },
     },
     async () => {
-      console.log('[stock-refresh] Starting nightly cache refresh');
+      console.info("[stock-refresh] Starting nightly cache refresh");
       // Gather all distinct tickers from Transaction + WatchlistEntry
       const [txnTickers, watchlistTickers] = await Promise.all([
-        prisma.transaction.findMany({ distinct: ['ticker'], select: { ticker: true } }),
-        prisma.watchlistEntry.findMany({ distinct: ['ticker'], select: { ticker: true } }),
+        prisma.transaction.findMany({ distinct: ["ticker"], select: { ticker: true } }),
+        prisma.watchlistEntry.findMany({ distinct: ["ticker"], select: { ticker: true } }),
       ]);
       const allTickers = [
         ...new Set([
@@ -32,7 +33,7 @@ export function startStockRefreshJob() {
         ]),
       ];
 
-      console.log(`[stock-refresh] Refreshing ${allTickers.length} tickers`);
+      console.info(`[stock-refresh] Refreshing ${allTickers.length} tickers`);
 
       for (const ticker of allTickers) {
         try {
@@ -46,7 +47,7 @@ export function startStockRefreshJob() {
         await new Promise((r) => setTimeout(r, 1500));
       }
 
-      console.log('[stock-refresh] Nightly refresh complete');
-    }
+      console.info("[stock-refresh] Nightly refresh complete");
+    },
   );
 }

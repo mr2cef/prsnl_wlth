@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+
 import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
 
 interface TickerSearchNavProps {
@@ -9,7 +10,10 @@ interface TickerSearchNavProps {
   className?: string;
 }
 
-export function TickerSearchNav({ placeholder = "Jump to ticker...", className }: TickerSearchNavProps) {
+export function TickerSearchNav({
+  placeholder = "Jump to ticker...",
+  className,
+}: TickerSearchNavProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
 
@@ -23,6 +27,7 @@ export function TickerSearchNav({ placeholder = "Jump to ticker...", className }
           router.push(`/stocks/${result.symbol}`);
         }}
         mode="BUY"
+        placeholder={placeholder}
       />
     </div>
   );

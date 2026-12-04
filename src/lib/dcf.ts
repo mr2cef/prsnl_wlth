@@ -31,16 +31,16 @@ export interface DcfError {
 }
 
 export const DCF_DEFAULTS = {
-  growthRate1: 0.10,
+  growthRate1: 0.1,
   growthRate2: 0.07,
   terminalGrowthRate: 0.03,
-  discountRate: 0.10,
+  discountRate: 0.1,
   stage1Years: 5,
   stage2Years: 5,
 } as const;
 
 export function isDcfError(result: DcfResult | DcfError): result is DcfError {
-  return 'error' in result;
+  return "error" in result;
 }
 
 export function computeDcf(inputs: DcfInputs): DcfResult | DcfError {
@@ -56,11 +56,11 @@ export function computeDcf(inputs: DcfInputs): DcfResult | DcfError {
   } = inputs;
 
   if (discountRate <= terminalGrowthRate) {
-    return { error: 'invalid_rates' };
+    return { error: "invalid_rates" };
   }
 
   if (sharesOutstanding <= 0) {
-    return { error: 'invalid_shares' };
+    return { error: "invalid_shares" };
   }
 
   let pvTotal = 0;
@@ -98,9 +98,98 @@ export function computeDcf(inputs: DcfInputs): DcfResult | DcfError {
 
 export function computeMarginOfSafety(
   intrinsicValue: number,
-  marketPrice: number
+  marketPrice: number,
 ): { marginPct: number; marginDollar: number } {
   const marginDollar = intrinsicValue - marketPrice;
   const marginPct = marketPrice > 0 ? (marginDollar / marketPrice) * 100 : 0;
   return { marginPct, marginDollar };
+}
+
+/** Inputs as edited in the calculator: FCF and shares may be unknown. */
+export type DcfDraft = Omit<DcfInputs, "baseFcf" | "sharesOutstanding"> & {
+  baseFcf: number | null;
+  sharesOutstanding: number | null;
+};
+
+/** A user's saved assumptions; null fields fall back to the defaults. */
+export type DcfOverride = { [K in keyof Omit<DcfDraft, "sharesOutstanding">]: number | null };
+
+export interface DcfApiDefaults {
+  fcf: number | null;
+  sharesOutstanding: number | null;
+}
+
+/** Starting inputs: the saved override where set, else Yahoo's FCF/shares and DCF_DEFAULTS. */
+export function buildDcfDraft(api: DcfApiDefaults, override: DcfOverride | null): DcfDraft {
+  return {
+    ...DCF_DEFAULTS,
+    ...Object.fromEntries(Object.entries(override ?? {}).filter(([, v]) => v != null)),
+    baseFcf: override?.baseFcf ?? api.fcf,
+    sharesOutstanding: api.sharesOutstanding,
+  };
+}
+
+/** Null while FCF or shares are unknown. */
+export function toDcfInputs(draft: DcfDraft): DcfInputs | null {
+  const { baseFcf, sharesOutstanding } = draft;
+  if (baseFcf == null || sharesOutstanding == null) return null;
+  return { ...draft, baseFcf, sharesOutstanding };
+}
+
+export interface DcfValuation extends DcfResult {
+  /** Null without a market price. */
+  margin: { marginPct: number; marginDollar: number } | null;
+}
+
+/** DCF result plus margin of safety against the current price. */
+export function valueWithDcf(
+  inputs: DcfInputs,
+  currentPrice: number | null,
+): DcfValuation | DcfError {
+  const result = computeDcf(inputs);
+  if (isDcfError(result)) return result;
+  const margin =
+    currentPrice != null
+      ? computeMarginOfSafety(result.intrinsicValuePerShare, currentPrice)
+      : null;
+  return { ...result, margin };
+}
+
+export interface SensitivityTable {
+  discountRates: number[];
+  terminalGrowthRates: number[];
+  /** rows: terminal growth rate, columns: discount rate; null where the model is invalid */
+  values: (DcfValuation | null)[][];
+}
+
+/**
+ * `steps * 2 + 1` rates around `center`. A non-negative center keeps the axis at or
+ * above 0 by shifting the window up, so the input itself is always on the axis.
+ */
+function rateAxis(center: number, steps: number, stepSize: number): number[] {
+  const lowest = center - steps * stepSize;
+  const start = center >= 0 ? Math.max(lowest, 0) : lowest;
+  // + 0 turns -0 into 0
+  return Array.from(
+    { length: steps * 2 + 1 },
+    (_, i) => Number((start + i * stepSize).toFixed(4)) + 0,
+  );
+}
+
+/** Intrinsic value across discount rate × terminal growth rate, centered on the inputs. */
+export function computeSensitivity(
+  inputs: DcfInputs,
+  currentPrice: number | null,
+  steps = 2,
+  stepSize = 0.01,
+): SensitivityTable {
+  const discountRates = rateAxis(inputs.discountRate, steps, stepSize);
+  const terminalGrowthRates = rateAxis(inputs.terminalGrowthRate, steps, stepSize);
+  const values = terminalGrowthRates.map((terminalGrowthRate) =>
+    discountRates.map((discountRate) => {
+      const v = valueWithDcf({ ...inputs, terminalGrowthRate, discountRate }, currentPrice);
+      return isDcfError(v) ? null : v;
+    }),
+  );
+  return { discountRates, terminalGrowthRates, values };
 }

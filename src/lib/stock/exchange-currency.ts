@@ -4,30 +4,30 @@
  */
 const EXCHANGE_CURRENCY_MAP: Record<string, string> = {
   // US exchanges
-  NMS: 'USD', // NASDAQ
-  NYQ: 'USD', // NYSE
-  NGM: 'USD', // NASDAQ Global Market
-  PCX: 'USD', // NYSE Arca
-  CBT: 'USD', // CBOT
-  NYB: 'USD', // NYSE AMEX Bonds
+  NMS: "USD", // NASDAQ
+  NYQ: "USD", // NYSE
+  NGM: "USD", // NASDAQ Global Market
+  PCX: "USD", // NYSE Arca
+  CBT: "USD", // CBOT
+  NYB: "USD", // NYSE AMEX Bonds
   // European exchanges
-  GER: 'EUR', // XETRA
-  FRA: 'EUR', // Frankfurt
-  PAR: 'EUR', // Euronext Paris
-  AMS: 'EUR', // Euronext Amsterdam
-  MIL: 'EUR', // Borsa Italiana
-  EBS: 'CHF', // SIX Swiss Exchange
+  GER: "EUR", // XETRA
+  FRA: "EUR", // Frankfurt
+  PAR: "EUR", // Euronext Paris
+  AMS: "EUR", // Euronext Amsterdam
+  MIL: "EUR", // Borsa Italiana
+  EBS: "CHF", // SIX Swiss Exchange
   // UK exchanges
-  LSE: 'GBP', // London Stock Exchange
-  IOB: 'USD', // London IOB / GDRs
+  LSE: "GBP", // London Stock Exchange
+  IOB: "USD", // London IOB / GDRs
   // Canadian exchanges
-  TOR: 'CAD', // Toronto Stock Exchange
-  VAN: 'CAD', // TSX Venture
+  TOR: "CAD", // Toronto Stock Exchange
+  VAN: "CAD", // TSX Venture
   // Asia-Pacific exchanges
-  ASX: 'AUD', // Australian Securities Exchange
-  HKG: 'HKD', // Hong Kong Stock Exchange
-  TKS: 'JPY', // Tokyo Stock Exchange
-  OSA: 'JPY', // Osaka Exchange
+  ASX: "AUD", // Australian Securities Exchange
+  HKG: "HKD", // Hong Kong Stock Exchange
+  TKS: "JPY", // Tokyo Stock Exchange
+  OSA: "JPY", // Osaka Exchange
 };
 
 /**

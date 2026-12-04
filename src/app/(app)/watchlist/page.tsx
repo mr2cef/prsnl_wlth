@@ -1,19 +1,16 @@
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { getCachedQuoteSWR } from "@/lib/stock/service";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { type WatchlistRow } from "@/components/watchlist-table";
 import { WatchlistClient } from "@/components/watchlist-client";
+import { type WatchlistRow } from "@/components/watchlist-table";
 import { computeHoldings } from "@/lib/holdings";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
+import { getCachedQuoteSWR } from "@/lib/stock/service";
 
 export default async function WatchlistPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
+  const user = await requireUser();
 
   // Load watchlist entries with nested stock info and tags
   const entries = await prisma.watchlistEntry.findMany({
-    where: { userId: session.user.id },
+    where: { userId: user.id },
     include: {
       stock: { select: { name: true, currency: true } },
       tags: { include: { tag: { select: { id: true, name: true, color: true } } } },
@@ -38,8 +35,8 @@ export default async function WatchlistPage() {
         ticker: { in: tickers },
         date: { gte: thirtyDaysAgo },
       },
-      select: { ticker: true, close: true },  // omit date — not needed client-side
-      orderBy: { date: "asc" },               // chronological for left-to-right sparkline
+      select: { ticker: true, close: true }, // omit date — not needed client-side
+      orderBy: { date: "asc" }, // chronological for left-to-right sparkline
     }),
   ]);
 
@@ -68,13 +65,13 @@ export default async function WatchlistPage() {
       currency: q?.currency ?? e.stock?.currency ?? null,
       peRatio: f?.peRatio?.toFixed(2) ?? null,
       dividendYield: f?.dividendYield?.toFixed(6) ?? null,
-      sparklineData: sparklineMap.get(e.ticker) ?? [],  // empty array = no history
+      sparklineData: sparklineMap.get(e.ticker) ?? [], // empty array = no history
     };
   });
 
   // Query owned tickers across user's depots for "In Depot" badge
   const ownedTransactions = await prisma.transaction.findMany({
-    where: { depot: { ownerId: session.user.id } },
+    where: { depot: { ownerId: user.id } },
     select: { ticker: true, type: true, quantity: true, price: true, fees: true },
     orderBy: { date: "asc" },
   });
@@ -85,13 +82,13 @@ export default async function WatchlistPage() {
 
   // Load all user tags for tag filter strip and tag assignment UI
   const allTags = await prisma.tag.findMany({
-    where: { userId: session.user.id },
+    where: { userId: user.id },
     orderBy: { name: "asc" },
     select: { id: true, name: true, color: true },
   });
 
   return (
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6">
+    <div className="space-y-4 p-4 md:space-y-6 md:p-6">
       <WatchlistClient initialRows={rows} initialAllTags={allTags} ownedTickers={ownedTickers} />
     </div>
   );

@@ -1,14 +1,11 @@
 "use client";
 
+import { MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+
+import { AdminCreateUserDialog } from "@/components/admin-create-user-dialog";
+import { AdminDeleteUserDialog } from "@/components/admin-delete-user-dialog";
+import { AdminResetPasswordDialog } from "@/components/admin-reset-password-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,10 +15,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Plus } from "lucide-react";
-import { AdminCreateUserDialog } from "@/components/admin-create-user-dialog";
-import { AdminDeleteUserDialog } from "@/components/admin-delete-user-dialog";
-import { AdminResetPasswordDialog } from "@/components/admin-reset-password-dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export type EnrichedUser = {
   id: string;
@@ -45,9 +46,9 @@ export function AdminUserTable({ users, currentUserId }: AdminUserTableProps) {
 
   return (
     <>
-      <div className="flex items-center justify-end mb-4">
+      <div className="mb-4 flex items-center justify-end">
         <Button onClick={() => setCreateDialogOpen(true)} size="sm">
-          <Plus className="h-4 w-4 mr-2" />
+          <Plus className="mr-2 h-4 w-4" />
           Create User
         </Button>
       </div>
@@ -87,9 +88,7 @@ export function AdminUserTable({ users, currentUserId }: AdminUserTableProps) {
               </TableCell>
               <TableCell className="text-muted-foreground">{user.depotCount}</TableCell>
               <TableCell className="text-muted-foreground">
-                {user.lastActive
-                  ? new Date(user.lastActive).toLocaleDateString("de-DE")
-                  : "Never"}
+                {user.lastActive ? new Date(user.lastActive).toLocaleDateString("de-DE") : "Never"}
               </TableCell>
               <TableCell>
                 <DropdownMenu>
@@ -124,18 +123,9 @@ export function AdminUserTable({ users, currentUserId }: AdminUserTableProps) {
         </TableBody>
       </Table>
 
-      <AdminCreateUserDialog
-        open={createDialogOpen}
-        onOpenChange={setCreateDialogOpen}
-      />
-      <AdminDeleteUserDialog
-        user={deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-      />
-      <AdminResetPasswordDialog
-        user={resetTarget}
-        onClose={() => setResetTarget(null)}
-      />
+      <AdminCreateUserDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} />
+      <AdminDeleteUserDialog user={deleteTarget} onClose={() => setDeleteTarget(null)} />
+      <AdminResetPasswordDialog user={resetTarget} onClose={() => setResetTarget(null)} />
     </>
   );
 }

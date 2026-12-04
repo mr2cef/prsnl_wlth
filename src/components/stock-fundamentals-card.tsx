@@ -1,6 +1,8 @@
-import { formatKpi } from "@/lib/format-kpi";
-import { formatNumber, formatPercent } from "@/lib/format";
 import { formatDistanceToNow } from "date-fns";
+
+import { SectionHeader } from "@/components/page-header";
+import { formatNumber, formatPercent } from "@/lib/format";
+import { formatKpi } from "@/lib/format-kpi";
 
 interface StockFundamentalsCardProps {
   peRatio: number | null;
@@ -29,7 +31,7 @@ const KPI_ITEMS = [
 
 function formatKpiValue(
   key: keyof Omit<StockFundamentalsCardProps, "fetchedAt">,
-  props: StockFundamentalsCardProps
+  props: StockFundamentalsCardProps,
 ): string {
   const value = props[key];
 
@@ -62,23 +64,17 @@ export function StockFundamentalsCard(props: StockFundamentalsCardProps) {
 
   return (
     <div>
-      <h2 className="text-lg font-semibold mb-3">Fundamentals</h2>
+      <SectionHeader title="Fundamentals" className="mb-3" />
       <div className="rounded-lg border border-border p-4">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {KPI_ITEMS.map(({ label, key }) => (
             <div key={key}>
               <p className="text-xs text-muted-foreground">{label}</p>
-              <p className="text-sm font-medium tabular-nums">
-                {formatKpiValue(key, props)}
-              </p>
+              <p className="text-sm font-medium tabular-nums">{formatKpiValue(key, props)}</p>
             </div>
           ))}
         </div>
-        {updatedAgo && (
-          <p className="text-xs text-muted-foreground mt-3">
-            Updated {updatedAgo}
-          </p>
-        )}
+        {updatedAgo && <p className="mt-3 text-xs text-muted-foreground">Updated {updatedAgo}</p>}
       </div>
     </div>
   );

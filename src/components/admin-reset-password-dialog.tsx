@@ -1,6 +1,9 @@
 "use client";
 
+import { Copy, Check } from "lucide-react";
 import { useState } from "react";
+
+import { FormError } from "@/components/form-message";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -14,7 +17,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminResetUserPassword } from "@/lib/actions/admin";
-import { Copy, Check } from "lucide-react";
 
 interface AdminResetPasswordDialogProps {
   user: { id: string; name: string } | null;
@@ -23,10 +25,7 @@ interface AdminResetPasswordDialogProps {
 
 type DialogState = "confirm" | "result";
 
-export function AdminResetPasswordDialog({
-  user,
-  onClose,
-}: AdminResetPasswordDialogProps) {
+export function AdminResetPasswordDialog({ user, onClose }: AdminResetPasswordDialogProps) {
   const [state, setState] = useState<DialogState>("confirm");
   const [tempPassword, setTempPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -71,16 +70,11 @@ export function AdminResetPasswordDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>Reset password</AlertDialogTitle>
               <AlertDialogDescription>
-                Reset password for <strong>{user?.name}</strong>? This will
-                revoke all their sessions and force a password change on next
-                login.
+                Reset password for <strong>{user?.name}</strong>? This will revoke all their
+                sessions and force a password change on next login.
               </AlertDialogDescription>
             </AlertDialogHeader>
-            {error && (
-              <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
-              </div>
-            )}
+            <FormError message={error} />
             <AlertDialogFooter>
               <AlertDialogCancel onClick={handleClose} disabled={isLoading}>
                 Cancel
@@ -95,8 +89,8 @@ export function AdminResetPasswordDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>Password reset</AlertDialogTitle>
               <AlertDialogDescription>
-                Share this temporary password securely — it will not be shown
-                again. The user will be required to change it on next login.
+                Share this temporary password securely — it will not be shown again. The user will
+                be required to change it on next login.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="flex flex-col gap-2">
