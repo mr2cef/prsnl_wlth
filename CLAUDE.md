@@ -46,7 +46,14 @@ npm run lint:fix
 
 - Seiten und Routen bleiben dünn, die Logik liegt in `src/lib/` als reine, getestete Funktionen.
 - Geld wird mit `Decimal` gerechnet und nur einmal an der Grenze serialisiert. Kein `parseFloat` in Geldrechnungen.
-- **Nie Code doppelt schreiben.** Vor dem Schreiben in `src/lib/` und `src/components/` nach Vorhandenem suchen und überlegen, ob ein Wrapper, Helper oder eine gemeinsame Komponente den Code klarer macht. Wiederkehrende Muster werden zusammengeführt. Nur echt Gleiches wird abstrahiert, nicht zufällig Ähnliches.
+- Kein doppelter Code: Vor neuem Code in `src/lib/` und `src/components/` nach einem passenden Baustein suchen und ihn erweitern. Ein Muster, das zum zweiten Mal auftaucht, wird ein gemeinsamer Helper. Nur zufällig ähnlicher Code bleibt getrennt.
+- Vorhandene Bausteine benutzen, nicht nachbauen:
+  - API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler mit `notFound()`, `badRequest()`, `conflict()` (`src/lib/api/errors.ts`)
+  - Depot-Zugriff: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`). Keine eigenen `ownerId`/`isPublic`/`shares`-Abfragen
+  - Session in Server-Seiten: `requireUser()` (`src/lib/session.ts`)
+  - Transaktionen: `TransactionInputSchema`, `toTransactionCreateData()`, `ensureStocks()` (`src/lib/transactions.ts`)
+  - Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
+  - Zahlen anzeigen: `src/lib/format.ts`, `formatKpi()`
 - `npm run check` muss grün sein. Commits folgen Conventional Commits.
 
 ## Rahmenbedingungen

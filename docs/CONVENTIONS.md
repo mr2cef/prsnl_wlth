@@ -17,14 +17,13 @@ Regeln mit einem Issue-Verweis beschreiben den **Zielzustand** von v0.2.0. Neuer
 - **ESLint** prüft unter anderem Import-Reihenfolge, `import type`, `eqeqeq`, `no-console` und `no-explicit-any`. Ausnahmen per `eslint-disable` nur mit Begründung im selben Kommentar.
 - Reine Formatierungs-Commits kommen in `.git-blame-ignore-revs`.
 
-## Grundprinzip: Erst abstrahieren, dann schreiben
+## Kein doppelter Code
 
-**Code wird nie doppelt geschrieben.** Das ist die wichtigste Regel in diesem Dokument.
+1. Vor neuem Code in `src/lib/` und `src/components/` nach einer passenden Funktion, einem Wrapper oder einer Komponente suchen. Gibt es etwas Ähnliches, wird es erweitert und nicht daneben neu geschrieben.
+2. Taucht ein Muster zum zweiten Mal auf, werden beide Stellen zu einem gemeinsamen Helper, Wrapper, Schema oder einer Komponente zusammengeführt.
+3. Abstrahiert wird nur, was dasselbe bedeutet. Was nur zufällig ähnlich aussieht, bleibt getrennt. Eine Abstraktion muss den Code einfacher machen, nicht nur kürzer.
 
-1. **Vor dem Schreiben suchen.** Erst in `src/lib/` und `src/components/` nach einer passenden Funktion, einem Wrapper oder einer Komponente suchen. Gibt es etwas Ähnliches, wird es erweitert und nicht daneben neu geschrieben.
-2. **Vor dem Schreiben überlegen**, ob ein Abstraktionsschritt den Code klarer macht: ein Wrapper für wiederkehrende Abläufe (z. B. `apiRoute()`), ein Helper für wiederkehrende Abfragen (z. B. `findDepotForUser()`), ein gemeinsames Schema, eine gemeinsame Komponente.
-3. **Zusammenführen, sobald ein Muster zweimal auftaucht.** Wer beim Schreiben ein bestehendes Muster wiedererkennt, führt beide Stellen zu einer gemeinsamen Abstraktion zusammen, statt zu kopieren und anzupassen.
-4. **Grenze:** Abstrahiert wird nur, was mehrfach vorkommt _und_ dasselbe bedeutet. Was nur zufällig ähnlich aussieht, bleibt getrennt. Eine Abstraktion muss den Code einfacher machen, nicht nur kürzer.
+Die Liste der vorhandenen Bausteine steht in `CLAUDE.md` unter „Konventionen“. Wer einen neuen gemeinsamen Baustein anlegt, trägt ihn dort ein.
 
 ## Schichten: Wo gehört welcher Code hin?
 
