@@ -2,7 +2,11 @@ import { describe, it, expect } from "vitest";
 
 import {
   computeDcf,
+  buildDcfDraft,
   computeMarginOfSafety,
+  computeSensitivity,
+  toDcfInputs,
+  valueWithDcf,
   isDcfError,
   DCF_DEFAULTS,
   type DcfResult,
@@ -92,5 +96,85 @@ describe("computeMarginOfSafety", () => {
   it("returns 0 marginPct when marketPrice is 0", () => {
     const result = computeMarginOfSafety(150, 0);
     expect(result.marginPct).toBe(0);
+  });
+});
+
+describe("buildDcfDraft", () => {
+  const api = { fcf: 100, sharesOutstanding: 10 };
+
+  it("uses API data and defaults without an override", () => {
+    expect(buildDcfDraft(api, null)).toEqual({
+      ...DCF_DEFAULTS,
+      baseFcf: 100,
+      sharesOutstanding: 10,
+    });
+  });
+
+  it("prefers set override fields and keeps defaults for null ones", () => {
+    const draft = buildDcfDraft(api, {
+      baseFcf: 50,
+      growthRate1: 0.2,
+      growthRate2: null,
+      terminalGrowthRate: null,
+      discountRate: null,
+      stage1Years: null,
+      stage2Years: 3,
+    });
+    expect(draft).toMatchObject({
+      baseFcf: 50,
+      growthRate1: 0.2,
+      growthRate2: DCF_DEFAULTS.growthRate2,
+      stage2Years: 3,
+    });
+  });
+});
+
+describe("toDcfInputs", () => {
+  it("is null while FCF or shares are missing", () => {
+    expect(toDcfInputs(buildDcfDraft({ fcf: null, sharesOutstanding: 10 }, null))).toBeNull();
+    expect(toDcfInputs(buildDcfDraft({ fcf: 100, sharesOutstanding: null }, null))).toBeNull();
+  });
+});
+
+describe("valueWithDcf", () => {
+  const inputs = { ...DCF_DEFAULTS, baseFcf: 100, sharesOutstanding: 10 };
+
+  it("adds the margin of safety against the price", () => {
+    const v = valueWithDcf(inputs, 50);
+    if (isDcfError(v)) throw new Error("unexpected error");
+    expect(v.margin?.marginDollar).toBeCloseTo(v.intrinsicValuePerShare - 50);
+  });
+
+  it("has no margin without a price", () => {
+    const v = valueWithDcf(inputs, null);
+    expect(!isDcfError(v) && v.margin).toBeNull();
+  });
+});
+
+describe("computeSensitivity", () => {
+  const inputs = { ...DCF_DEFAULTS, baseFcf: 100, sharesOutstanding: 10 };
+
+  it("centers a 5×5 grid on the inputs", () => {
+    const t = computeSensitivity(inputs, 50);
+    expect(t.discountRates).toEqual([0.08, 0.09, 0.1, 0.11, 0.12]);
+    expect(t.terminalGrowthRates).toEqual([0.01, 0.02, 0.03, 0.04, 0.05]);
+    const center = valueWithDcf(inputs, 50);
+    expect(t.values[2][2]).toEqual(center);
+  });
+
+  it("marks invalid cells (discount rate ≤ growth) as null", () => {
+    const t = computeSensitivity({ ...inputs, discountRate: 0.04 }, 50);
+    // discount 0.02 vs growth 0.05
+    expect(t.values[4][0]).toBeNull();
+  });
+
+  it("shifts the window instead of going below 0, keeping the input on the axis", () => {
+    const t = computeSensitivity({ ...inputs, terminalGrowthRate: 0.01 }, null);
+    expect(t.terminalGrowthRates).toEqual([0, 0.01, 0.02, 0.03, 0.04]);
+  });
+
+  it("centers on a negative growth rate", () => {
+    const t = computeSensitivity({ ...inputs, terminalGrowthRate: -0.02 }, null);
+    expect(t.terminalGrowthRates).toEqual([-0.04, -0.03, -0.02, -0.01, 0]);
   });
 });

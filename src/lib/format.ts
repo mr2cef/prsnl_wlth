@@ -101,3 +101,23 @@ export function gainLossClass(value: number | null | undefined): string {
   if (value == null || !isFinite(value) || value === 0) return "text-muted-foreground";
   return value > 0 ? "text-green-500" : "text-red-500";
 }
+
+/** formatCurrency when the currency is known, else the plain number. */
+export function formatAmount(value: number, currency: string | null): string {
+  return currency ? formatCurrency(value, currency) : formatNumber(value);
+}
+
+/** Change between two prices, e.g. "+1.20$ (+0.85%)"; null without a usable start price. */
+export function priceChange(
+  from: number | null | undefined,
+  to: number | null | undefined,
+  currency: string | null,
+): { label: string; diff: number } | null {
+  if (from == null || to == null || from === 0) return null;
+  const diff = to - from;
+  const sign = diff >= 0 ? "+" : "";
+  return {
+    label: `${sign}${formatAmount(diff, currency)} (${formatPercent((diff / from) * 100)})`,
+    diff,
+  };
+}

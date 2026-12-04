@@ -16,11 +16,36 @@ export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 export const isTransactionType = (value: string): value is TransactionType =>
   (TRANSACTION_TYPES as readonly string[]).includes(value);
 
-const isTrade = (type: TransactionType) => type === "BUY" || type === "SELL";
+export const isTrade = (type: TransactionType) => type === "BUY" || type === "SELL";
 const isCash = (type: TransactionType) => type === "CASH_IN" || type === "CASH_OUT";
+
+/** "CASH_IN" → "CASH IN" */
+export const transactionTypeLabel = (type: TransactionType) => type.replace("_", " ");
+
+export type TransactionField = "ticker" | "quantity" | "price" | "amount" | "fees";
+
+/**
+ * Inputs that apply to a type. Trades have quantity and price, everything else one amount;
+ * cash movements have no ticker and no fees. The forms hide the others and they are
+ * neither validated nor sent.
+ */
+export function transactionFields(type: TransactionType): Record<TransactionField, boolean> {
+  const trade = isTrade(type);
+  const cash = isCash(type);
+  return { ticker: !cash, quantity: trade, price: trade, amount: !trade, fees: !cash };
+}
 
 /** Removes thousand separators, as the bulk form's inputs display them. */
 export const stripFormatting = (value: string) => value.replace(/,/g, "");
+
+/** Adds thousand separators to a typed number ("1234.5" → "1,234.5"); other text stays. */
+export function withThousandSeparators(value: string): string {
+  const trimmed = value.trim();
+  // Anything parseAmount would reject ("12,50") stays as typed, so validation sees it
+  if (!NUMBER.test(trimmed)) return value;
+  const [, sign, int, fraction] = /^(-?)(\d+)(\.\d+)?$/.exec(stripFormatting(trimmed)) ?? [];
+  return `${sign}${new Intl.NumberFormat("en-US").format(BigInt(int))}${fraction ?? ""}`;
+}
 
 // "1234.5" or "1,234.5". A decimal comma ("12,50") is rejected rather than misread.
 const NUMBER = /^-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/;
@@ -57,14 +82,12 @@ export const TransactionFormSchema = z
       if (!data[field]?.trim()) issue(field, "Required");
       else if (!(parseAmount(data[field]) > 0)) issue(field, "Must be positive");
     };
-    if (!isCash(data.type) && !data.ticker?.trim()) issue("ticker", "Required");
-    if (isTrade(data.type)) {
-      positive("quantity");
-      positive("price");
-    } else {
-      positive("amount");
+    const fields = transactionFields(data.type);
+    if (fields.ticker && !data.ticker?.trim()) issue("ticker", "Required");
+    for (const field of ["quantity", "price", "amount"] as const) {
+      if (fields[field]) positive(field);
     }
-    if (!isCash(data.type) && !(toNumber(data.fees) >= 0)) issue("fees", "Must be >= 0");
+    if (fields.fees && !(toNumber(data.fees) >= 0)) issue("fees", "Must be >= 0");
   });
 
 export type TransactionFormValues = z.infer<typeof TransactionFormSchema>;
@@ -86,17 +109,18 @@ export function emptyTransactionForm(
   };
 }
 
-/** Fields the API expects for this type: no ticker or fees for cash, quantity only for trades. */
+/** The fields of transactionFields() in the shape the API expects. */
 export function toTransactionPayload(values: TransactionFormValues): TransactionPayload {
-  const trade = isTrade(values.type);
+  const fields = transactionFields(values.type);
   return {
     type: values.type,
     date: values.date,
     currency: values.currency.toUpperCase(),
     notes: values.notes || undefined,
-    ...(!isCash(values.type) && { ticker: values.ticker, fees: toNumber(values.fees) }),
-    ...(trade && { quantity: toNumber(values.quantity) }),
-    price: toNumber(trade ? values.price : values.amount),
+    ...(fields.ticker && { ticker: values.ticker }),
+    ...(fields.fees && { fees: toNumber(values.fees) }),
+    ...(fields.quantity && { quantity: toNumber(values.quantity) }),
+    price: toNumber(fields.price ? values.price : values.amount),
   };
 }
 

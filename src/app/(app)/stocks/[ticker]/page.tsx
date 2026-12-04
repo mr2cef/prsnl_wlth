@@ -7,7 +7,7 @@ import { StockPositionCard, type DepotPosition } from "@/components/stock-positi
 import { StockPriceChart } from "@/components/stock-price-chart";
 import { TickerSearchNav } from "@/components/ticker-search-nav";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
+import { formatCurrency, gainLossClass, priceChange } from "@/lib/format";
 import { computeHoldings } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
@@ -84,22 +84,11 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
   const currentPrice = latestPriceRow?.close?.toNumber() ?? null;
   const currency = latestPriceRow?.currency ?? stockRow?.currency ?? null;
 
-  // Daily change: compare last two price points
-  let dailyChangeLabel: string | null = null;
-  let dailyChangePositive = true;
-  if (priceRows.length >= 2) {
-    const prev = priceRows[priceRows.length - 2].close?.toNumber();
-    const curr = priceRows[priceRows.length - 1].close?.toNumber();
-    if (prev != null && curr != null) {
-      const absDiff = curr - prev;
-      const pctDiff = (absDiff / prev) * 100;
-      dailyChangePositive = absDiff >= 0;
-      const sign = dailyChangePositive ? "+" : "";
-      const formattedAbs = currency ? formatCurrency(absDiff, currency) : formatNumber(absDiff);
-      const formattedPct = formatPercent(pctDiff);
-      dailyChangeLabel = `${sign}${formattedAbs} (${formattedPct})`;
-    }
-  }
+  const dailyChange = priceChange(
+    priceRows.at(-2)?.close?.toNumber(),
+    priceRows.at(-1)?.close?.toNumber(),
+    currency,
+  );
 
   // Fundamentals serialization
   const fundamentalsProps = fundamentalsRow
@@ -215,14 +204,11 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
                 {formatCurrency(currentPrice, currency)}
               </span>
             )}
-            {dailyChangeLabel && (
+            {dailyChange && (
               <span
-                className={cn(
-                  "text-sm font-medium tabular-nums",
-                  dailyChangePositive ? "text-green-500" : "text-red-500",
-                )}
+                className={cn("text-sm font-medium tabular-nums", gainLossClass(dailyChange.diff))}
               >
-                {dailyChangeLabel}
+                {dailyChange.label}
               </span>
             )}
           </div>

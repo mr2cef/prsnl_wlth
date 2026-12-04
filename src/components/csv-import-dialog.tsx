@@ -23,105 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { api, errorMessage } from "@/lib/api-client";
-import {
-  emptyTransactionForm,
-  isTransactionType,
-  parseAmount,
-  toTransactionPayload,
-  TRANSACTION_TYPES,
-} from "@/lib/transaction-form";
-
-// Row as parsed from CSV (all string values from papaparse)
-interface CsvRow {
-  date: string;
-  ticker: string;
-  type: string;
-  quantity: string;
-  price: string;
-  fees: string;
-  currency: string;
-  notes: string;
-}
-
-// Preview row with validation state
-interface PreviewRow {
-  index: number;
-  raw: CsvRow;
-  errors: string[];
-  isDuplicate: boolean;
-  willImport: boolean;
-}
-
-// Existing transaction row shape from GET /api/depots/{id}/transactions
-interface ExistingTransaction {
-  date: string;
-  type: string;
-  ticker: string | null;
-  price: string;
-  quantity: string | null;
-}
-
-function validateRow(row: CsvRow): string[] {
-  const errors: string[] = [];
-
-  if (!row.date.match(/^\d{4}-\d{2}-\d{2}$/)) {
-    errors.push("Invalid date (expected YYYY-MM-DD)");
-  }
-
-  const type = row.type?.toUpperCase();
-  if (!type || !isTransactionType(type)) {
-    errors.push(`Invalid type: "${row.type}" (must be one of: ${TRANSACTION_TYPES.join(", ")})`);
-  }
-
-  if (!row.currency || row.currency.length !== 3) {
-    errors.push("Currency must be exactly 3 letters");
-  }
-
-  if (!(parseAmount(row.price) > 0)) {
-    errors.push("Price/amount is required and must be a positive number");
-  }
-
-  if (row.fees?.trim() && !(parseAmount(row.fees) >= 0)) {
-    errors.push("Fees must be a number >= 0");
-  }
-
-  if (type === "BUY" || type === "SELL") {
-    if (!row.ticker?.trim()) errors.push("Ticker required for BUY/SELL");
-    if (!(parseAmount(row.quantity) > 0)) {
-      errors.push("Quantity required for BUY/SELL (must be positive)");
-    }
-  }
-
-  if (type === "DIVIDEND") {
-    if (!row.ticker?.trim()) errors.push("Ticker required for DIVIDEND");
-  }
-
-  return errors;
-}
-
-function checkDuplicate(csvRow: CsvRow, existing: ExistingTransaction[]): boolean {
-  const csvDate = csvRow.date;
-  const csvType = csvRow.type.toUpperCase();
-  const csvTicker = csvRow.ticker?.trim().toUpperCase() || null;
-  const csvPrice = parseAmount(csvRow.price) || 0;
-  const csvQty = csvRow.quantity?.trim() ? parseAmount(csvRow.quantity) : null;
-
-  return existing.some((t) => {
-    const tDate = t.date.split("T")[0];
-    const tPrice = parseFloat(t.price) || 0;
-    const tQty = t.quantity ? parseFloat(t.quantity) : null;
-    const tTicker = t.ticker?.toUpperCase() ?? null;
-
-    const priceMatch = Math.abs(tPrice - csvPrice) < 0.0001;
-    const qtyMatch =
-      (tQty === null && csvQty === null) ||
-      (tQty !== null && csvQty !== null && Math.abs(tQty - csvQty) < 0.000001);
-
-    return (
-      tDate === csvDate && t.type === csvType && tTicker === csvTicker && priceMatch && qtyMatch
-    );
-  });
-}
+import { importablePayloads, previewCsvRows, type CsvPreviewRow } from "@/lib/csv-import";
 
 interface CsvImportDialogProps {
   depotId: string;
@@ -131,7 +33,7 @@ interface CsvImportDialogProps {
 export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<"upload" | "preview" | "importing" | "done">("upload");
-  const [previewRows, setPreviewRows] = useState<PreviewRow[]>([]);
+  const [previewRows, setPreviewRows] = useState<CsvPreviewRow[]>([]);
   const [importedCount, setImportedCount] = useState(0);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -159,41 +61,18 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
 
     // Fetch existing transactions for duplicate detection
     // Without them the import still works, just without duplicate detection
-    const existing: ExistingTransaction[] = await api.transactions.list(depotId).catch(() => []);
+    const existing = await api.transactions.list(depotId).catch(() => []);
 
     Papa.parse<Record<string, string>>(file, {
       header: true,
       skipEmptyLines: true,
       transformHeader: (h: string) => h.toLowerCase().trim(),
-      complete: (result: Papa.ParseResult<Record<string, string>>) => {
+      complete: (result) => {
         if (result.data.length === 0) {
           setImportError("CSV file is empty or has no data rows.");
           return;
         }
-
-        const rows: PreviewRow[] = result.data.map((rawObj, i) => {
-          const row: CsvRow = {
-            date: rawObj["date"] ?? "",
-            ticker: rawObj["ticker"] ?? "",
-            type: rawObj["type"] ?? "",
-            quantity: rawObj["quantity"] ?? "",
-            price: rawObj["price"] ?? "",
-            fees: rawObj["fees"] ?? "0",
-            currency: rawObj["currency"] ?? "",
-            notes: rawObj["notes"] ?? "",
-          };
-          const errors = validateRow(row);
-          const dup = errors.length === 0 && checkDuplicate(row, existing);
-          return {
-            index: i,
-            raw: row,
-            errors,
-            isDuplicate: dup,
-            willImport: errors.length === 0 && !dup,
-          };
-        });
-
-        setPreviewRows(rows);
+        setPreviewRows(previewCsvRows(result.data, existing));
         setStep("preview");
       },
       error: (err: { message: string }) => {
@@ -206,28 +85,7 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
     setImportError(null);
     setStep("importing");
 
-    const toImport = previewRows
-      .filter((r) => r.willImport)
-      .flatMap((r) => {
-        const type = r.raw.type.toUpperCase();
-        if (!isTransactionType(type)) return [];
-        const trade = type === "BUY" || type === "SELL";
-        return [
-          toTransactionPayload(
-            emptyTransactionForm({
-              type,
-              ticker: r.raw.ticker?.toUpperCase(),
-              date: r.raw.date,
-              quantity: r.raw.quantity,
-              // The CSV has one price column: per share for trades, the amount otherwise
-              ...(trade ? { price: r.raw.price } : { amount: r.raw.price }),
-              fees: r.raw.fees || "0",
-              currency: r.raw.currency,
-              notes: r.raw.notes,
-            }),
-          ),
-        ];
-      });
+    const toImport = importablePayloads(previewRows);
 
     if (toImport.length === 0) {
       setImportError("No valid rows to import (all rows are invalid or duplicates).");
@@ -246,7 +104,7 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
     }
   }
 
-  const validCount = previewRows.filter((r) => r.willImport).length;
+  const validCount = importablePayloads(previewRows).length;
   const invalidCount = previewRows.filter((r) => r.errors.length > 0).length;
   const duplicateCount = previewRows.filter((r) => r.isDuplicate).length;
 
@@ -341,9 +199,9 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {previewRows.map((row) => (
+                  {previewRows.map((row, i) => (
                     <TableRow
-                      key={row.index}
+                      key={i}
                       className={
                         row.errors.length > 0
                           ? "bg-destructive/5"
@@ -352,9 +210,7 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
                             : ""
                       }
                     >
-                      <TableCell className="text-xs text-muted-foreground">
-                        {row.index + 1}
-                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{i + 1}</TableCell>
                       <TableCell>
                         {row.errors.length > 0 ? (
                           <div>

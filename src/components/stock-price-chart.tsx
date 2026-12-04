@@ -16,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api-client";
-import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
+import { formatAmount, formatNumber, gainLossClass, priceChange } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface StockPriceChartProps {
@@ -60,28 +60,10 @@ interface ChartDataPoint {
   volume: number | null;
 }
 
-function computeRangeChange(
-  data: ChartDataPoint[],
-  currency: string | null,
-): { label: string; isPositive: boolean } | null {
-  if (data.length < 2) return null;
-
-  const first = data.find((d) => d.close != null)?.close;
-  const last = [...data].reverse().find((d) => d.close != null)?.close;
-
-  if (first == null || last == null) return null;
-
-  const absDiff = last - first;
-  const pctDiff = (absDiff / first) * 100;
-  const isPositive = absDiff >= 0;
-  const sign = isPositive ? "+" : "";
-  const formattedAbs = currency ? formatCurrency(absDiff, currency) : formatNumber(absDiff);
-  const formattedPct = formatPercent(pctDiff);
-
-  return {
-    label: `${sign}${formattedAbs} (${formattedPct})`,
-    isPositive,
-  };
+/** Change from the first to the last price in the selected range. */
+function computeRangeChange(data: ChartDataPoint[], currency: string | null) {
+  const closes = data.map((d) => d.close).filter((c) => c != null);
+  return closes.length < 2 ? null : priceChange(closes[0], closes.at(-1), currency);
 }
 
 interface StockTooltipProps extends TooltipProps<number, string> {
@@ -107,11 +89,7 @@ function StockTooltip({ active, payload, label, currency }: StockTooltipProps) {
   return (
     <div className="rounded-md border border-border bg-popover p-3 shadow-md">
       <p className="mb-1 text-xs text-muted-foreground">{formattedDate}</p>
-      {price != null && (
-        <p className="text-sm font-medium">
-          {currency ? formatCurrency(price, currency) : formatNumber(price)}
-        </p>
-      )}
+      {price != null && <p className="text-sm font-medium">{formatAmount(price, currency)}</p>}
       {volume != null && (
         <p className="mt-0.5 text-xs text-muted-foreground">Vol: {formatNumber(volume, 0)}</p>
       )}
@@ -171,12 +149,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         {/* Range change summary */}
         {rangeChange && (
-          <span
-            className={cn(
-              "text-sm font-medium",
-              rangeChange.isPositive ? "text-green-500" : "text-red-500",
-            )}
-          >
+          <span className={cn("text-sm font-medium", gainLossClass(rangeChange.diff))}>
             {rangeChange.label}
           </span>
         )}

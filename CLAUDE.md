@@ -31,8 +31,10 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`)
 - Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
 - API aus Client-Komponenten: `api.<bereich>.<aktion>()`, `ApiError`, `errorMessage()`, `pollUntil()` (`src/lib/api-client.ts`)
-- Transaktionsformular: `TransactionFormSchema`, `emptyTransactionForm()`, `toTransactionPayload()` (`src/lib/transaction-form.ts`)
-- UI: `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`, `Money`, `Percent`, `FormError`/`FormSuccess`, `gainLossClass()` (`src/lib/format.ts`), `formatYield()` (`src/lib/format-kpi.ts`) (Übersicht in `docs/STYLE-GUIDE.md`)
+- Transaktionsformular: `TransactionFormSchema`, `transactionFields()`, `emptyTransactionForm()`, `toTransactionPayload()`, `withThousandSeparators()` (`src/lib/transaction-form.ts`), Typ-Auswahl `TransactionTypeSelect`
+- CSV-Import: `previewCsvRows()`, `importablePayloads()` (`src/lib/csv-import.ts`)
+- DCF: `buildDcfDraft()`, `toDcfInputs()`, `valueWithDcf()`, `computeSensitivity()` (`src/lib/dcf.ts`)
+- UI: `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`, `Money`, `Percent`, `FormError`/`FormSuccess`/`FormWarning`, `gainLossClass()`, `formatAmount()`, `priceChange()` (`src/lib/format.ts`), `formatYield()` (`src/lib/format-kpi.ts`) (Übersicht in `docs/STYLE-GUIDE.md`)
 - Zahlen anzeigen: `src/lib/format.ts`, `formatKpi()` (`src/lib/format-kpi.ts`)
 
 ## Architekturentscheidungen

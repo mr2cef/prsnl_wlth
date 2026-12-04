@@ -3,10 +3,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusIcon } from "lucide-react";
 import { useState, useEffect } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useFormContext, useWatch } from "react-hook-form";
 
 import { FormError, FormSuccess } from "@/components/form-message";
 import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
+import { TransactionTypeSelect } from "@/components/transaction-type-select";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,13 +25,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage } from "@/lib/api-client";
 import { exchangeToCurrency } from "@/lib/stock/exchange-currency";
@@ -38,9 +32,12 @@ import {
   emptyTransactionForm,
   toTransactionPayload,
   toTransactionUpdatePayload,
+  transactionFields,
   TransactionFormSchema,
   type TransactionFormValues,
+  type TransactionType,
 } from "@/lib/transaction-form";
+import { cn } from "@/lib/utils";
 
 type FormValues = TransactionFormValues;
 
@@ -88,32 +85,16 @@ export function AddTransactionDialog({
 
   const { isSubmitting } = form.formState;
   const transactionType = useWatch({ control: form.control, name: "type" });
+  const fields = transactionFields(transactionType);
 
-  // Field visibility derived values
-  const showTickerField =
-    transactionType === "BUY" || transactionType === "SELL" || transactionType === "DIVIDEND";
-  const showQuantityField = transactionType === "BUY" || transactionType === "SELL";
-  const showPriceField = transactionType === "BUY" || transactionType === "SELL";
-  const showAmountField =
-    transactionType === "CASH_IN" ||
-    transactionType === "CASH_OUT" ||
-    transactionType === "DIVIDEND";
-  const showFeesField = transactionType === "BUY" || transactionType === "SELL";
-
-  // Reset stale fields when type changes (only in add mode)
-  useEffect(() => {
-    if (isEdit) return;
-    if (transactionType === "CASH_IN" || transactionType === "CASH_OUT") {
-      form.setValue("ticker", "");
-      form.setValue("quantity", "");
-      form.setValue("price", "");
-    } else if (transactionType === "DIVIDEND") {
-      form.setValue("quantity", "");
-      form.setValue("price", "");
-    } else if (transactionType === "BUY" || transactionType === "SELL") {
-      form.setValue("amount", "");
+  // Clear inputs the new type does not have, so they do not reappear when switching back
+  function handleTypeChange(type: TransactionType) {
+    form.setValue("type", type, { shouldValidate: form.formState.isSubmitted });
+    const next = transactionFields(type);
+    for (const name of ["ticker", "quantity", "price", "amount"] as const) {
+      if (!next[name]) form.setValue(name, "");
     }
-  }, [transactionType, form, isEdit]);
+  }
 
   async function onSubmit(data: FormValues) {
     try {
@@ -176,9 +157,8 @@ export function AddTransactionDialog({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            {/* Row 1: Ticker (conditional) | Type */}
             <div className="grid grid-cols-2 gap-4">
-              {showTickerField && (
+              {fields.ticker && (
                 <FormField
                   control={form.control}
                   name="ticker"
@@ -196,9 +176,7 @@ export function AddTransactionDialog({
                               form.setValue("ticker", result.symbol, { shouldValidate: true });
                               const currency = exchangeToCurrency(result.exchange);
                               if (currency) form.setValue("currency", currency);
-                              if (transactionType === "BUY" || transactionType === "SELL") {
-                                form.setFocus("quantity");
-                              }
+                              if (fields.quantity) form.setFocus("quantity");
                             }}
                             mode={transactionType as "BUY" | "SELL" | "DIVIDEND"}
                             sellOptions={sellOptions}
@@ -216,160 +194,42 @@ export function AddTransactionDialog({
                 control={form.control}
                 name="type"
                 render={({ field }) => (
-                  <FormItem className={showTickerField ? "" : "col-span-2"}>
+                  <FormItem className={cn(!fields.ticker && "col-span-2")}>
                     <FormLabel>Type</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value} disabled={isEdit}>
-                      <FormControl>
-                        <SelectTrigger className={isEdit ? "bg-muted" : ""}>
-                          <SelectValue placeholder="Select type" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="BUY">BUY</SelectItem>
-                        <SelectItem value="SELL">SELL</SelectItem>
-                        <SelectItem value="CASH_IN">CASH IN</SelectItem>
-                        <SelectItem value="CASH_OUT">CASH OUT</SelectItem>
-                        <SelectItem value="DIVIDEND">DIVIDEND</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            {/* Row 2: Date | (Quantity + Price for BUY/SELL) | (Amount for CASH/DIVIDEND) */}
-            <div className={`grid gap-4 ${showQuantityField ? "grid-cols-3" : "grid-cols-2"}`}>
-              <FormField
-                control={form.control}
-                name="date"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Date</FormLabel>
                     <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {showQuantityField && (
-                <FormField
-                  control={form.control}
-                  name="quantity"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Quantity</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="any" placeholder="0" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
-
-              {showPriceField && (
-                <FormField
-                  control={form.control}
-                  name="price"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Price</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="any" placeholder="0.00" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
-
-              {showAmountField && (
-                <FormField
-                  control={form.control}
-                  name="amount"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Amount</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="any" placeholder="0.00" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
-            </div>
-
-            {/* Row 3: Fees | Currency (fees only for BUY/SELL) */}
-            {showFeesField && (
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="fees"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Fees</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="any" placeholder="0" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="currency"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Currency</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="EUR"
-                          maxLength={3}
-                          {...field}
-                          onBlur={(e) => {
-                            field.onChange(e.target.value.toUpperCase());
-                            field.onBlur();
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            )}
-
-            {/* Currency row for CASH/DIVIDEND types (no fees) */}
-            {!showFeesField && (
-              <FormField
-                control={form.control}
-                name="currency"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Currency</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="EUR"
-                        maxLength={3}
-                        {...field}
-                        onBlur={(e) => {
-                          field.onChange(e.target.value.toUpperCase());
-                          field.onBlur();
-                        }}
+                      <TransactionTypeSelect
+                        value={field.value}
+                        onChange={handleTypeChange}
+                        disabled={isEdit}
+                        className={cn(isEdit && "bg-muted")}
                       />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-            )}
+            </div>
 
-            {/* Notes */}
+            <div className={cn("grid gap-4", fields.quantity ? "grid-cols-3" : "grid-cols-2")}>
+              <TextField name="date" label="Date" type="date" />
+              {fields.quantity && (
+                <TextField name="quantity" label="Quantity" {...NUMBER} placeholder="0" />
+              )}
+              {fields.price && <TextField name="price" label="Price" {...NUMBER} />}
+              {fields.amount && <TextField name="amount" label="Amount" {...NUMBER} />}
+            </div>
+
+            <div className={cn("grid gap-4", fields.fees && "grid-cols-2")}>
+              {fields.fees && <TextField name="fees" label="Fees" {...NUMBER} placeholder="0" />}
+              <TextField
+                name="currency"
+                label="Currency"
+                placeholder="EUR"
+                maxLength={3}
+                uppercase
+              />
+            </div>
+
             <FormField
               control={form.control}
               name="notes"
@@ -401,5 +261,45 @@ export function AddTransactionDialog({
         </Form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const NUMBER = { type: "number", step: "any", placeholder: "0.00" } as const;
+
+/** A labelled input bound to a field of the surrounding form. */
+function TextField({
+  name,
+  label,
+  uppercase,
+  ...input
+}: {
+  name: "date" | "quantity" | "price" | "amount" | "fees" | "currency";
+  label: string;
+  /** Uppercases the value when the input loses focus. */
+  uppercase?: boolean;
+} & React.ComponentProps<typeof Input>) {
+  const { control } = useFormContext<FormValues>();
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <Input
+              {...field}
+              value={field.value ?? ""}
+              {...input}
+              onBlur={(e) => {
+                if (uppercase) field.onChange(e.target.value.toUpperCase());
+                field.onBlur();
+              }}
+            />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
   );
 }
