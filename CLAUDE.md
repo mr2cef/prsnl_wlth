@@ -32,7 +32,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
 - API aus Client-Komponenten: `api.<bereich>.<aktion>()`, `ApiError`, `errorMessage()`, `pollUntil()` (`src/lib/api-client.ts`)
 - Transaktionsformular: `TransactionFormSchema`, `emptyTransactionForm()`, `toTransactionPayload()` (`src/lib/transaction-form.ts`)
-- UI: `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`, `Money`, `Percent`, `FormError`/`FormSuccess` (Übersicht in `docs/STYLE-GUIDE.md`)
+- UI: `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`, `Money`, `Percent`, `FormError`/`FormSuccess`, `gainLossClass()` (`src/lib/format.ts`), `formatYield()` (`src/lib/format-kpi.ts`) (Übersicht in `docs/STYLE-GUIDE.md`)
 - Zahlen anzeigen: `src/lib/format.ts`, `formatKpi()` (`src/lib/format-kpi.ts`)
 
 ## Architekturentscheidungen
