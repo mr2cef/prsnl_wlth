@@ -1,0 +1,109 @@
+import { format } from "date-fns";
+
+import { Prisma } from "@/generated/prisma/client";
+import { applyCashFlow, investsFromDeposits, NO_CASH_FLOWS, type TxnInput } from "@/lib/holdings";
+
+export interface ChartPoint {
+  date: string; // ISO date string "YYYY-MM-DD"
+  investedCapital: number; // Decimal -> number at serialization
+  stockHoldings: number; // Current market value of stock positions
+  cashBalance: number; // Running cash balance (clamped >= 0 for chart rendering)
+  totalDepotValue: number; // stockHoldings + cashBalance
+  dividendAccumulated: number; // Running total of dividend income received
+}
+
+export type TimelineTransaction = TxnInput & { date: Date };
+
+/** Daily closes per ticker: ticker -> "YYYY-MM-DD" -> close. May start before the first day. */
+export type PriceMap = Map<string, Map<string, Prisma.Decimal>>;
+
+/** Latest close per ticker dated before the given day, as the starting value. */
+function closesBefore(prices: PriceMap, dateStr: string): Map<string, Prisma.Decimal> {
+  const result = new Map<string, Prisma.Decimal>();
+  for (const [ticker, closes] of prices) {
+    const earlier = [...closes.keys()].filter((d) => d < dateStr).sort();
+    const last = earlier.at(-1);
+    if (last) result.set(ticker, closes.get(last) as Prisma.Decimal);
+  }
+  return result;
+}
+
+/**
+ * Replays the transactions day by day against the closes and returns one point per day.
+ * A missing close (weekend, holiday of one exchange) carries the last known one forward;
+ * a ticker without any close so far is valued at its last trade price in the depot currency.
+ * Holdings follow computeHoldings: an oversell is skipped.
+ * O(days × tickers + transactions).
+ *
+ * @param transactions - All depot transactions, also those before the first day
+ */
+export function replayTimeline(
+  transactions: TimelineTransaction[],
+  days: Date[],
+  prices: PriceMap,
+): ChartPoint[] {
+  const sortedTxns = [...transactions].sort((a, b) => a.date.getTime() - b.date.getTime());
+  const fromDeposits = investsFromDeposits(sortedTxns);
+
+  const runningHoldings = new Map<string, Prisma.Decimal>();
+  // Last known price per ticker: closes carry over weekends and holidays
+  const firstDay = days.length > 0 ? format(days[0], "yyyy-MM-dd") : "";
+  const lastPrice = closesBefore(prices, firstDay);
+  const hasClose = new Set(lastPrice.keys());
+  let flows = NO_CASH_FLOWS;
+  let txnIdx = 0;
+  const points: ChartPoint[] = [];
+
+  for (const day of days) {
+    const dayEnd = new Date(day);
+    dayEnd.setHours(23, 59, 59, 999);
+
+    // Apply all transactions up to and including this day
+    while (txnIdx < sortedTxns.length && sortedTxns[txnIdx].date <= dayEnd) {
+      const txn = sortedTxns[txnIdx];
+      flows = applyCashFlow(flows, txn, fromDeposits);
+      if (txn.ticker != null && txn.quantity != null) {
+        // Until a close is known, the trade price is the best estimate
+        if (!hasClose.has(txn.ticker)) {
+          lastPrice.set(txn.ticker, txn.price.times(txn.fxRate ?? 1));
+        }
+        const current = runningHoldings.get(txn.ticker) ?? new Prisma.Decimal(0);
+        if (txn.type === "BUY") {
+          runningHoldings.set(txn.ticker, current.plus(txn.quantity));
+        } else if (txn.type === "SELL") {
+          const remaining = current.minus(txn.quantity);
+          if (remaining.isZero()) runningHoldings.delete(txn.ticker);
+          else if (remaining.isPositive()) runningHoldings.set(txn.ticker, remaining);
+        }
+      }
+      txnIdx++;
+    }
+
+    const dateStr = format(day, "yyyy-MM-dd");
+    for (const [ticker, closes] of prices) {
+      const close = closes.get(dateStr);
+      if (close == null) continue;
+      lastPrice.set(ticker, close);
+      hasClose.add(ticker);
+    }
+
+    let marketValue = new Prisma.Decimal(0);
+    for (const [ticker, qty] of runningHoldings) {
+      const price = lastPrice.get(ticker);
+      if (price) marketValue = marketValue.plus(qty.times(price));
+    }
+
+    // Clamped for the stacked chart only; the total uses the real balance
+    const clampedCash = Prisma.Decimal.max(flows.cash, 0);
+    points.push({
+      date: dateStr,
+      investedCapital: flows.invested.toNumber(),
+      stockHoldings: marketValue.toNumber(),
+      cashBalance: clampedCash.toNumber(),
+      totalDepotValue: marketValue.plus(flows.cash).toNumber(),
+      dividendAccumulated: flows.dividends.toNumber(),
+    });
+  }
+
+  return points;
+}
