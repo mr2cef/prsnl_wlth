@@ -1,6 +1,7 @@
 import { format, subMonths, subYears } from "date-fns";
 
-export const RANGE_PRESETS = ["1M", "3M", "6M", "1Y", "All"] as const;
+/** Time ranges of every chart, so all charts offer the same choice. */
+export const RANGE_PRESETS = ["1M", "3M", "6M", "1Y", "5Y", "10Y", "All"] as const;
 export type RangePreset = (typeof RANGE_PRESETS)[number];
 
 /** Inclusive "YYYY-MM-DD" bounds; a missing bound is open. */
@@ -14,6 +15,8 @@ const PRESET_START: Record<RangePreset, (today: Date) => Date | null> = {
   "3M": (d) => subMonths(d, 3),
   "6M": (d) => subMonths(d, 6),
   "1Y": (d) => subYears(d, 1),
+  "5Y": (d) => subYears(d, 5),
+  "10Y": (d) => subYears(d, 10),
   All: () => null,
 };
 

@@ -37,42 +37,45 @@ export function DepotPerformanceSection({
   hasTransactions,
   refreshKey,
 }: DepotPerformanceSectionProps) {
-  const [allData, setAllData] = useState<ChartPoint[]>([]);
   const [option, setOption] = useState<RangeOption>("All");
   const [custom, setCustom] = useState<DateRange>({});
   const [showCustom, setShowCustom] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  // Loading and error follow from whether the result belongs to the current request
+  const requestKey = `${depotId}:${refreshKey ?? 0}`;
+  const [result, setResult] = useState<{ key: string; data: ChartPoint[] | null }>();
 
   useEffect(() => {
-    if (!hasTransactions) {
-      setLoading(false);
-      return;
-    }
+    if (!hasTransactions) return;
+    let current = true;
+    api.depots
+      .performance(depotId)
+      .catch(() => null)
+      .then((data) => current && setResult({ key: requestKey, data }));
+    return () => {
+      current = false;
+    };
+  }, [depotId, hasTransactions, requestKey]);
 
-    async function fetchData() {
-      try {
-        const data = await api.depots.performance(depotId);
-        setAllData(data);
-      } catch {
-        setError(true);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchData();
-  }, [depotId, hasTransactions, refreshKey]);
+  const loading = result?.key !== requestKey;
+  const allData = useMemo(() => (loading ? [] : (result?.data ?? [])), [loading, result]);
 
   const visibleData = useMemo(
     () => filterByRange(allData, option === "Custom" ? custom : presetRange(option)),
     [allData, option, custom],
   );
 
-  const setCustomBound = (bound: keyof DateRange, value: string) => {
-    setOption("Custom");
-    setCustom((prev) => ({ ...prev, [bound]: value || undefined }));
+  const selectOption = (next: RangeOption) => {
+    setOption(next);
+    if (next === "Custom") {
+      setShowCustom((prev) => !prev);
+    } else {
+      setCustom({});
+      setShowCustom(false);
+    }
   };
+
+  const setCustomBound = (bound: keyof DateRange, value: string) =>
+    setCustom((prev) => ({ ...prev, [bound]: value || undefined }));
 
   // Empty state: no transactions
   if (!hasTransactions) {
@@ -101,7 +104,7 @@ export function DepotPerformanceSection({
   }
 
   // Error or no price data state
-  if (error || (allData.length === 0 && hasTransactions)) {
+  if (allData.length === 0) {
     return (
       <div className="space-y-2">
         <SectionHeader title="Performance" />
@@ -123,10 +126,7 @@ export function DepotPerformanceSection({
               label="Time range"
               options={RANGE_OPTIONS}
               value={option}
-              onChange={(next) => {
-                setShowCustom(next === "Custom" && !showCustom);
-                if (next !== "Custom") setOption(next);
-              }}
+              onChange={selectOption}
             />
             {showCustom && (
               <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-1.5 rounded-md border bg-popover px-2 py-1.5 shadow-md">

@@ -31,6 +31,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`)
 - Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
 - Performance-Verlauf: `computePerformanceTimeline()` (`src/lib/performance.ts`) lädt Kurse, `replayTimeline()` (`src/lib/performance-timeline.ts`) rechnet rein
+- Zeiträume für Charts: `RANGE_PRESETS`, `presetRange()`, `filterByRange()` (`src/lib/chart-range.ts`)
 - API aus Client-Komponenten: `api.<bereich>.<aktion>()`, `ApiError`, `errorMessage()`, `toastError()` für Fehler ohne eigene Anzeige, `pollUntil()` (`src/lib/api-client.ts`)
 - Transaktionsformular: `TransactionFormSchema`, `transactionFields()`, `emptyTransactionForm()`, `toTransactionPayload()`, `withThousandSeparators()` (`src/lib/transaction-form.ts`), Typ-Auswahl `TransactionTypeSelect`
 - CSV-Import: `previewCsvRows()`, `importablePayloads()` (`src/lib/csv-import.ts`)

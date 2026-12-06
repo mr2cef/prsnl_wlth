@@ -1,6 +1,6 @@
 "use client";
 
-import { format, parseISO, subMonths, subYears } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { useState, useEffect } from "react";
 import {
   ComposedChart,
@@ -18,6 +18,7 @@ import { AXIS_PROPS, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/component
 import { SegmentedControl } from "@/components/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, toastError } from "@/lib/api-client";
+import { presetRange, RANGE_PRESETS, type RangePreset } from "@/lib/chart-range";
 import { formatAmount, formatCompact, gainLossClass, priceChange, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -27,33 +28,9 @@ interface StockPriceChartProps {
   initialData: Array<{ date: string; close: number | null; volume: number | null }>;
 }
 
-type RangeKey = "1M" | "3M" | "6M" | "1Y" | "5Y" | "10Y" | "Total";
-
-const RANGES: RangeKey[] = ["1M", "3M", "6M", "1Y", "5Y", "10Y", "Total"];
-
-function getRangeTickFormat(range: RangeKey): string {
+function getRangeTickFormat(range: RangePreset): string {
   if (range === "1M" || range === "3M" || range === "6M") return "MMM dd";
   return "MMM yy";
-}
-
-function getFromDate(range: RangeKey): Date | null {
-  const now = new Date();
-  switch (range) {
-    case "1M":
-      return subMonths(now, 1);
-    case "3M":
-      return subMonths(now, 3);
-    case "6M":
-      return subMonths(now, 6);
-    case "1Y":
-      return subYears(now, 1);
-    case "5Y":
-      return subYears(now, 5);
-    case "10Y":
-      return subYears(now, 10);
-    case "Total":
-      return null; // no from date = all history
-  }
 }
 
 interface ChartDataPoint {
@@ -100,7 +77,7 @@ function StockTooltip({ active, payload, label, currency }: StockTooltipProps) {
 }
 
 export function StockPriceChart({ ticker, currency, initialData }: StockPriceChartProps) {
-  const [activeRange, setActiveRange] = useState<RangeKey>("1Y");
+  const [activeRange, setActiveRange] = useState<RangePreset>("1Y");
   const [chartData, setChartData] = useState<ChartDataPoint[]>(initialData);
   const [isLoading, setIsLoading] = useState(initialData.length === 0);
 
@@ -117,7 +94,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
     }
   }, [ticker, initialData.length]);
 
-  async function handleRangeChange(range: RangeKey) {
+  async function handleRangeChange(range: RangePreset) {
     setActiveRange(range);
 
     // For 1Y, revert to initialData without fetching
@@ -129,8 +106,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
     setIsLoading(true);
 
     const to = new Date().toISOString().slice(0, 10);
-    const fromDate = getFromDate(range);
-    const from = fromDate ? fromDate.toISOString().slice(0, 10) : "1900-01-01";
+    const from = presetRange(range).from ?? "1900-01-01";
 
     try {
       const { data } = await api.stocks.priceHistory(ticker, { from, to });
@@ -160,7 +136,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
         {/* Range selectors */}
         <SegmentedControl
           label="Time range"
-          options={RANGES}
+          options={RANGE_PRESETS}
           value={activeRange}
           onChange={handleRangeChange}
           disabled={isLoading}
