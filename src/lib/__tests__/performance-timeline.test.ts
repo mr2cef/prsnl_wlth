@@ -90,25 +90,35 @@ describe("replayTimeline", () => {
 describe("convertPrices", () => {
   const rates: Record<string, Record<string, number>> = {
     USD: { "2026-01-05": 0.9, "2026-01-06": 0.8 },
+    GBP: { "2026-01-05": 1.2 },
   };
   const rateOn = (currency: string, day: string) =>
     currency === "EUR" ? 1 : (rates[currency]?.[day] ?? null);
+  const listed = (currency: string, byDay: Record<number, number>) =>
+    new Map([...closes(byDay)].map(([day, close]) => [day, { close, currency }]));
+  const values = (prices: PriceMap, ticker: string) =>
+    [...(prices.get(ticker)?.values() ?? [])].map(Number);
 
   it("converts each close at the rate of its day", () => {
-    const prices: PriceMap = new Map([["AAPL", closes({ 5: 100, 6: 100 })]]);
-    const result = convertPrices(prices, new Map([["AAPL", "USD"]]), rateOn);
-    expect([...(result.get("AAPL")?.values() ?? [])].map(Number)).toEqual([90, 80]);
+    const result = convertPrices(new Map([["AAPL", listed("USD", { 5: 100, 6: 100 })]]), rateOn);
+    expect(values(result, "AAPL")).toEqual([90, 80]);
+  });
+
+  it("uses the currency of each close, not one per ticker", () => {
+    const mixed = new Map([
+      ...listed("USD", { 5: 100 }),
+      ...new Map([...listed("EUR", { 6: 100 })]),
+    ]);
+    expect(values(convertPrices(new Map([["X", mixed]]), rateOn), "X")).toEqual([90, 100]);
   });
 
   it("drops a close without a rate instead of adding it unconverted", () => {
-    const prices: PriceMap = new Map([["AAPL", closes({ 5: 100, 7: 100 })]]);
-    const result = convertPrices(prices, new Map([["AAPL", "USD"]]), rateOn);
+    const result = convertPrices(new Map([["AAPL", listed("USD", { 5: 100, 7: 100 })]]), rateOn);
     expect([...(result.get("AAPL")?.keys() ?? [])]).toEqual(["2026-01-05"]);
   });
 
   it("keeps closes in the depot currency", () => {
-    const prices: PriceMap = new Map([["SAP.DE", closes({ 5: 200 })]]);
-    const result = convertPrices(prices, new Map([["SAP.DE", "EUR"]]), rateOn);
-    expect(Number(result.get("SAP.DE")?.get("2026-01-05"))).toBe(200);
+    const result = convertPrices(new Map([["SAP.DE", listed("EUR", { 5: 200 })]]), rateOn);
+    expect(values(result, "SAP.DE")).toEqual([200]);
   });
 });

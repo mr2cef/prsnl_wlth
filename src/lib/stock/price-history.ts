@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ensureStocks } from "@/lib/transactions";
 
-import { toMajorUnit } from "./minor-unit";
+import { majorCurrency, toMajorUnit } from "./minor-unit";
 import { yahoo } from "./yahoo-client";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -46,14 +46,14 @@ export async function backfillPrices(
   if (quotes.length === 0) return [];
 
   // London quotes in pence: store pounds so FX lookups find the currency
-  const major = (v: number | null | undefined) => toMajorUnit(v ?? null, meta.currency);
-  const currency = major(null).currency ?? meta.currency;
+  const currency = majorCurrency(meta.currency);
+  const major = (v: number | null | undefined) => toMajorUnit(v ?? null, meta.currency).price;
   const rows = quotes.map((q) => ({
     date: q.date,
-    open: major(q.open).price,
-    high: major(q.high).price,
-    low: major(q.low).price,
-    close: major(q.close).price,
+    open: major(q.open),
+    high: major(q.high),
+    low: major(q.low),
+    close: major(q.close),
     volume: q.volume ?? null,
     currency,
   }));

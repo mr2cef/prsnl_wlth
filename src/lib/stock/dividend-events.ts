@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
+import { majorCurrency } from "./minor-unit";
 import { yahoo as yf } from "./yahoo-client";
 
 /**
@@ -32,7 +33,9 @@ export async function fetchAndUpsertCalendarEvents(ticker: string): Promise<void
 
   const exDate: Date | undefined = result?.calendarEvents?.exDividendDate;
   const dividendRate: number | undefined = result?.summaryDetail?.dividendRate;
-  const currency: string | undefined = result?.summaryDetail?.currency;
+  // Yahoo labels London dividends GBp but gives the rate in pounds: fix only the label
+  const rawCurrency: string | undefined = result?.summaryDetail?.currency;
+  const currency = rawCurrency && majorCurrency(rawCurrency);
   const payDate: Date | undefined = result?.calendarEvents?.dividendDate;
 
   // DIVS-02: tickers with no calendar data silently omitted

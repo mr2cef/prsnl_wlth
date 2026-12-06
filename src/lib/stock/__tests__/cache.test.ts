@@ -231,18 +231,23 @@ describe("writePriceCache", () => {
     );
   });
 
-  it("falls back to USD when quote.currency is null (NOT NULL constraint)", async () => {
-    const quoteNoCurrency: StockQuote = { ...quote, currency: null };
-    mockPrisma.stock.upsert.mockResolvedValue({ ticker: "AAPL" });
+  it("uses the stock's currency when the quote has none", async () => {
+    mockPrisma.stock.upsert.mockResolvedValue({ currency: "EUR" });
     mockPrisma.priceCache.upsert.mockResolvedValue({});
 
-    await writePriceCache("AAPL", quoteNoCurrency);
+    await writePriceCache("SAP.DE", { ...quote, currency: null });
 
     expect(mockPrisma.priceCache.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({ currency: "USD" }),
-      }),
+      expect.objectContaining({ create: expect.objectContaining({ currency: "EUR" }) }),
     );
+  });
+
+  it("does not cache a price whose currency is unknown", async () => {
+    mockPrisma.stock.upsert.mockResolvedValue({ currency: null });
+
+    await writePriceCache("AAPL", { ...quote, currency: null });
+
+    expect(mockPrisma.priceCache.upsert).not.toHaveBeenCalled();
   });
 });
 

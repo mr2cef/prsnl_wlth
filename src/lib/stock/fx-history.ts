@@ -106,8 +106,8 @@ export async function getFxSeries(
 }
 
 /**
- * Trade-day rates to `depotCurrency` for a set of transactions, loaded with one query
- * (and at most one Yahoo call) per currency. Returns a lookup; null means unknown.
+ * Rates to `depotCurrency` on the days of dated amounts (trades, closes), loaded with one
+ * query (and at most one Yahoo call) per currency. Returns a lookup; null means unknown.
  */
 export async function loadTradeDayRates(
   depotCurrency: string,

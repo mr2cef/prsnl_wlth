@@ -55,7 +55,7 @@ export async function isFundamentalsStale(ticker: string): Promise<boolean> {
  * Field mapping from StockQuote:
  * - close = quote.price
  * - open = null, high = null, low = null, volume = null  (single-price quote)
- * - currency = quote.currency ?? 'USD'   (PriceCache.currency is NOT NULL)
+ * - currency = quote.currency ?? Stock.currency; skipped when neither is known
  */
 export async function writePriceCache(ticker: string, quote: StockQuote): Promise<void> {
   // Upsert parent Stock row to satisfy FK constraint.
@@ -65,11 +65,17 @@ export async function writePriceCache(ticker: string, quote: StockQuote): Promis
     ...(quote.name != null ? { name: quote.name } : {}),
     ...(quote.currency != null ? { currency: quote.currency } : {}),
   };
-  await prisma.stock.upsert({
+  const stock = await prisma.stock.upsert({
     where: { ticker },
     create: { ticker, ...stockFields },
     update: stockFields,
+    select: { currency: true },
   });
+
+  // A price without a known currency (Finnhub gives none) would be converted with the
+  // wrong rate later; fall back to the stock's currency, else do not cache it
+  const currency = quote.currency ?? stock.currency;
+  if (currency == null) return;
 
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
@@ -84,12 +90,9 @@ export async function writePriceCache(ticker: string, quote: StockQuote): Promis
       high: null,
       low: null,
       volume: null,
-      currency: quote.currency ?? "USD",
+      currency,
     },
-    update: {
-      close: quote.price,
-      currency: quote.currency ?? "USD",
-    },
+    update: { close: quote.price, currency },
   });
 }
 
