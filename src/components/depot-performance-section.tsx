@@ -64,10 +64,10 @@ export function DepotPerformanceSection({
     fetchData();
   }, [depotId, hasTransactions, refreshKey]);
 
-  const visibleData = useMemo(() => {
-    const filtered = filterByRange(allData, option === "Custom" ? custom : presetRange(option));
-    return filtered.length > 0 ? filtered : allData;
-  }, [allData, option, custom]);
+  const visibleData = useMemo(
+    () => filterByRange(allData, option === "Custom" ? custom : presetRange(option)),
+    [allData, option, custom],
+  );
 
   const setCustomBound = (bound: keyof DateRange, value: string) => {
     setOption("Custom");
@@ -151,17 +151,25 @@ export function DepotPerformanceSection({
         }
       />
 
-      <DepotKpiCards data={visibleData} currency={depotCurrency} />
-
-      <ChartPanel>
-        <ChartLegend
-          items={[
-            { label: "Market value", color: CHART_COLORS.value },
-            { label: "Invested", color: CHART_COLORS.invested, dashed: true },
-          ]}
+      {visibleData.length === 0 ? (
+        <EmptyState
+          title="No data in this range"
+          description="Pick a longer time range or adjust the dates."
         />
-        <DepotPerformanceChart data={visibleData} />
-      </ChartPanel>
+      ) : (
+        <>
+          <DepotKpiCards data={visibleData} currency={depotCurrency} />
+          <ChartPanel>
+            <ChartLegend
+              items={[
+                { label: "Market value", color: CHART_COLORS.value },
+                { label: "Invested", color: CHART_COLORS.invested, dashed: true },
+              ]}
+            />
+            <DepotPerformanceChart data={visibleData} />
+          </ChartPanel>
+        </>
+      )}
     </div>
   );
 }
