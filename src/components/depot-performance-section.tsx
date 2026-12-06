@@ -1,7 +1,6 @@
 "use client";
 
-import { subMonths, subYears, format } from "date-fns";
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { CHART_COLORS, ChartLegend, ChartPanel } from "@/components/chart-theme";
 import { DEPOT_KPI_COLUMNS, DEPOT_KPI_LABELS, DepotKpiCards } from "@/components/depot-kpi-cards";
@@ -13,6 +12,13 @@ import { SegmentedControl } from "@/components/segmented-control";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api-client";
+import {
+  filterByRange,
+  presetRange,
+  RANGE_PRESETS,
+  type DateRange,
+  type RangePreset,
+} from "@/lib/chart-range";
 import type { ChartPoint } from "@/lib/performance-timeline";
 
 interface DepotPerformanceSectionProps {
@@ -22,26 +28,8 @@ interface DepotPerformanceSectionProps {
   refreshKey?: number;
 }
 
-type TimePreset = "1M" | "3M" | "6M" | "1Y" | "All" | "Custom";
-
-const TIME_PRESETS: Exclude<TimePreset, "Custom">[] = ["1M", "3M", "6M", "1Y", "All"];
-const RANGE_OPTIONS: TimePreset[] = [...TIME_PRESETS, "Custom"];
-
-function getPresetDate(preset: Exclude<TimePreset, "Custom">): Date | null {
-  const now = new Date();
-  switch (preset) {
-    case "1M":
-      return subMonths(now, 1);
-    case "3M":
-      return subMonths(now, 3);
-    case "6M":
-      return subMonths(now, 6);
-    case "1Y":
-      return subYears(now, 1);
-    case "All":
-      return null;
-  }
-}
+type RangeOption = RangePreset | "Custom";
+const RANGE_OPTIONS: RangeOption[] = [...RANGE_PRESETS, "Custom"];
 
 export function DepotPerformanceSection({
   depotId,
@@ -49,69 +37,45 @@ export function DepotPerformanceSection({
   hasTransactions,
   refreshKey,
 }: DepotPerformanceSectionProps) {
-  const [allData, setAllData] = useState<ChartPoint[]>([]);
-  const [visibleData, setVisibleData] = useState<ChartPoint[]>([]);
-  const [activePreset, setActivePreset] = useState<TimePreset>("All");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  const [option, setOption] = useState<RangeOption>("All");
+  const [custom, setCustom] = useState<DateRange>({});
   const [showCustom, setShowCustom] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  // Loading and error follow from whether the result belongs to the current request
+  const requestKey = `${depotId}:${refreshKey ?? 0}`;
+  const [result, setResult] = useState<{ key: string; data: ChartPoint[] | null }>();
 
   useEffect(() => {
-    if (!hasTransactions) {
-      setLoading(false);
-      return;
-    }
+    if (!hasTransactions) return;
+    let current = true;
+    api.depots
+      .performance(depotId)
+      .catch(() => null)
+      .then((data) => current && setResult({ key: requestKey, data }));
+    return () => {
+      current = false;
+    };
+  }, [depotId, hasTransactions, requestKey]);
 
-    async function fetchData() {
-      try {
-        const data = await api.depots.performance(depotId);
-        setAllData(data);
-        setVisibleData(data);
-      } catch {
-        setError(true);
-      } finally {
-        setLoading(false);
-      }
-    }
+  const loading = result?.key !== requestKey;
+  const allData = useMemo(() => (loading ? [] : (result?.data ?? [])), [loading, result]);
 
-    fetchData();
-  }, [depotId, hasTransactions, refreshKey]);
+  const visibleData = useMemo(
+    () => filterByRange(allData, option === "Custom" ? custom : presetRange(option)),
+    [allData, option, custom],
+  );
 
-  const applyPreset = useCallback(
-    (preset: Exclude<TimePreset, "Custom">) => {
-      setActivePreset(preset);
-      setCustomFrom("");
-      setCustomTo("");
+  const selectOption = (next: RangeOption) => {
+    setOption(next);
+    if (next === "Custom") {
+      setShowCustom((prev) => !prev);
+    } else {
+      setCustom({});
       setShowCustom(false);
-      const fromDate = getPresetDate(preset);
+    }
+  };
 
-      if (!fromDate) {
-        setVisibleData(allData);
-        return;
-      }
-
-      const fromStr = format(fromDate, "yyyy-MM-dd");
-      const filtered = allData.filter((point) => point.date >= fromStr);
-      setVisibleData(filtered.length > 0 ? filtered : allData);
-    },
-    [allData],
-  );
-
-  const applyCustomRange = useCallback(
-    (from: string, to: string) => {
-      if (!from && !to) return;
-      setActivePreset("Custom");
-      const filtered = allData.filter((point) => {
-        if (from && point.date < from) return false;
-        if (to && point.date > to) return false;
-        return true;
-      });
-      setVisibleData(filtered.length > 0 ? filtered : allData);
-    },
-    [allData],
-  );
+  const setCustomBound = (bound: keyof DateRange, value: string) =>
+    setCustom((prev) => ({ ...prev, [bound]: value || undefined }));
 
   // Empty state: no transactions
   if (!hasTransactions) {
@@ -140,7 +104,7 @@ export function DepotPerformanceSection({
   }
 
   // Error or no price data state
-  if (error || (allData.length === 0 && hasTransactions)) {
+  if (allData.length === 0) {
     return (
       <div className="space-y-2">
         <SectionHeader title="Performance" />
@@ -161,31 +125,23 @@ export function DepotPerformanceSection({
             <SegmentedControl
               label="Time range"
               options={RANGE_OPTIONS}
-              value={activePreset}
-              onChange={(preset) =>
-                preset === "Custom" ? setShowCustom((prev) => !prev) : applyPreset(preset)
-              }
+              value={option}
+              onChange={selectOption}
             />
             {showCustom && (
               <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-1.5 rounded-md border bg-popover px-2 py-1.5 shadow-md">
                 <Input
                   type="date"
-                  value={customFrom}
-                  onChange={(e) => {
-                    setCustomFrom(e.target.value);
-                    applyCustomRange(e.target.value, customTo);
-                  }}
+                  value={custom.from ?? ""}
+                  onChange={(e) => setCustomBound("from", e.target.value)}
                   className="h-7 w-36 px-1.5 text-xs tabular-nums"
                   aria-label="From date"
                 />
                 <span className="text-xs text-muted-foreground">–</span>
                 <Input
                   type="date"
-                  value={customTo}
-                  onChange={(e) => {
-                    setCustomTo(e.target.value);
-                    applyCustomRange(customFrom, e.target.value);
-                  }}
+                  value={custom.to ?? ""}
+                  onChange={(e) => setCustomBound("to", e.target.value)}
                   className="h-7 w-36 px-1.5 text-xs tabular-nums"
                   aria-label="To date"
                 />
@@ -195,17 +151,25 @@ export function DepotPerformanceSection({
         }
       />
 
-      <DepotKpiCards data={visibleData} currency={depotCurrency} />
-
-      <ChartPanel>
-        <ChartLegend
-          items={[
-            { label: "Market value", color: CHART_COLORS.value },
-            { label: "Invested", color: CHART_COLORS.invested, dashed: true },
-          ]}
+      {visibleData.length === 0 ? (
+        <EmptyState
+          title="No data in this range"
+          description="Pick a longer time range or adjust the dates."
         />
-        <DepotPerformanceChart data={visibleData} />
-      </ChartPanel>
+      ) : (
+        <>
+          <DepotKpiCards data={visibleData} currency={depotCurrency} />
+          <ChartPanel>
+            <ChartLegend
+              items={[
+                { label: "Market value", color: CHART_COLORS.value },
+                { label: "Invested", color: CHART_COLORS.invested, dashed: true },
+              ]}
+            />
+            <DepotPerformanceChart data={visibleData} />
+          </ChartPanel>
+        </>
+      )}
     </div>
   );
 }
