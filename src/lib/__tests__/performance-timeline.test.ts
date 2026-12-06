@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
 
-import { replayTimeline, type PriceMap, type TimelineTransaction } from "../performance-timeline";
+import {
+  convertPrices,
+  replayTimeline,
+  type PriceMap,
+  type TimelineTransaction,
+} from "../performance-timeline";
 import { cash, trade } from "./fixtures";
 
 const on = (day: number, txn: ReturnType<typeof trade>): TimelineTransaction => ({
@@ -79,5 +84,31 @@ describe("replayTimeline", () => {
     const txns = [on(5, trade("BUY", "AAA", 10, 10)), on(5, trade("SELL", "AAA", 15, 10))];
     const [point] = replayTimeline(txns, days(5, 5), prices);
     expect(point.stockHoldings).toBe(100);
+  });
+});
+
+describe("convertPrices", () => {
+  const rates: Record<string, Record<string, number>> = {
+    USD: { "2026-01-05": 0.9, "2026-01-06": 0.8 },
+  };
+  const rateOn = (currency: string, day: string) =>
+    currency === "EUR" ? 1 : (rates[currency]?.[day] ?? null);
+
+  it("converts each close at the rate of its day", () => {
+    const prices: PriceMap = new Map([["AAPL", closes({ 5: 100, 6: 100 })]]);
+    const result = convertPrices(prices, new Map([["AAPL", "USD"]]), rateOn);
+    expect([...(result.get("AAPL")?.values() ?? [])].map(Number)).toEqual([90, 80]);
+  });
+
+  it("drops a close without a rate instead of adding it unconverted", () => {
+    const prices: PriceMap = new Map([["AAPL", closes({ 5: 100, 7: 100 })]]);
+    const result = convertPrices(prices, new Map([["AAPL", "USD"]]), rateOn);
+    expect([...(result.get("AAPL")?.keys() ?? [])]).toEqual(["2026-01-05"]);
+  });
+
+  it("keeps closes in the depot currency", () => {
+    const prices: PriceMap = new Map([["SAP.DE", closes({ 5: 200 })]]);
+    const result = convertPrices(prices, new Map([["SAP.DE", "EUR"]]), rateOn);
+    expect(Number(result.get("SAP.DE")?.get("2026-01-05"))).toBe(200);
   });
 });
