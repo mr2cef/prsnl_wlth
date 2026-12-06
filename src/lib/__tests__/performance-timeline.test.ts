@@ -1,0 +1,58 @@
+import { eachDayOfInterval } from "date-fns";
+import { describe, expect, it } from "vitest";
+
+import { replayTimeline, type PriceMap, type TimelineTransaction } from "../performance-timeline";
+import { cash, trade } from "./fixtures";
+
+const on = (day: number, txn: ReturnType<typeof trade>): TimelineTransaction => ({
+  ...txn,
+  date: new Date(2026, 0, day),
+});
+const days = (from: number, to: number) =>
+  eachDayOfInterval({ start: new Date(2026, 0, from), end: new Date(2026, 0, to) });
+const closes = (byDay: Record<number, number>) =>
+  new Map(Object.entries(byDay).map(([d, c]) => [`2026-01-${d.padStart(2, "0")}`, c]));
+
+describe("replayTimeline", () => {
+  it("values held shares at the close of each day", () => {
+    const prices: PriceMap = new Map([["AAA", closes({ 5: 10, 6: 12 })]]);
+    const points = replayTimeline([on(5, trade("BUY", "AAA", 2, 10))], days(5, 6), prices);
+    expect(points.map((p) => p.stockHoldings)).toEqual([20, 24]);
+  });
+
+  it("carries the last close over a day without a close", () => {
+    // AAA has no close on the 6th (holiday of its exchange), BBB has one
+    const prices: PriceMap = new Map([
+      ["AAA", closes({ 5: 10, 7: 11 })],
+      ["BBB", closes({ 5: 1, 6: 2, 7: 3 })],
+    ]);
+    const txns = [on(5, trade("BUY", "AAA", 1, 10)), on(5, trade("BUY", "BBB", 1, 1))];
+    const points = replayTimeline(txns, days(5, 7), prices);
+    expect(points.map((p) => p.date)).toEqual(["2026-01-05", "2026-01-06", "2026-01-07"]);
+    expect(points.map((p) => p.stockHoldings)).toEqual([11, 12, 14]);
+  });
+
+  it("values a ticker without any close at its last trade price", () => {
+    const prices: PriceMap = new Map([["CERT", new Map()]]);
+    const txns = [on(5, trade("BUY", "CERT", 10, 2)), on(7, trade("BUY", "CERT", 10, 3))];
+    const points = replayTimeline(txns, days(5, 8), prices);
+    expect(points.map((p) => p.stockHoldings)).toEqual([20, 20, 60, 60]);
+  });
+
+  it("prefers a close over the trade price once one is known", () => {
+    const prices: PriceMap = new Map([["AAA", closes({ 6: 15 })]]);
+    const txns = [on(5, trade("BUY", "AAA", 1, 10)), on(7, trade("BUY", "AAA", 1, 20))];
+    const points = replayTimeline(txns, days(5, 7), prices);
+    expect(points.map((p) => p.stockHoldings)).toEqual([10, 15, 30]);
+  });
+
+  it("applies transactions before the first day", () => {
+    const prices: PriceMap = new Map([["AAA", closes({ 10: 5 })]]);
+    const txns: TimelineTransaction[] = [
+      { ...cash("CASH_IN", 100), date: new Date(2026, 0, 1) },
+      on(2, trade("BUY", "AAA", 4, 5)),
+    ];
+    const [point] = replayTimeline(txns, days(10, 10), prices);
+    expect(point).toMatchObject({ stockHoldings: 20, cashBalance: 80, totalDepotValue: 100 });
+  });
+});

@@ -19,7 +19,9 @@ export type PriceMap = Map<string, Map<string, number>>;
 
 /**
  * Replays the transactions day by day against the closes and returns one point per day.
- * O(days × held tickers + transactions).
+ * A missing close (weekend, holiday of one exchange) carries the last known one forward;
+ * a ticker without any close so far is valued at its last trade price.
+ * O(days × tickers + transactions).
  *
  * @param transactions - All depot transactions, also those before the first day
  */
@@ -32,6 +34,9 @@ export function replayTimeline(
   const fromDeposits = investsFromDeposits(sortedTxns);
 
   const runningHoldings = new Map<string, Prisma.Decimal>();
+  // Last known price per ticker: closes carry over weekends and holidays
+  const lastPrice = new Map<string, Prisma.Decimal>();
+  const hasClose = new Set<string>();
   let flows = NO_CASH_FLOWS;
   let txnIdx = 0;
   const points: ChartPoint[] = [];
@@ -45,6 +50,8 @@ export function replayTimeline(
       const txn = sortedTxns[txnIdx];
       flows = applyCashFlow(flows, txn, fromDeposits);
       if (txn.ticker != null && txn.quantity != null) {
+        // Until a close is known, the trade price is the best estimate
+        if (!hasClose.has(txn.ticker)) lastPrice.set(txn.ticker, txn.price);
         const current = runningHoldings.get(txn.ticker) ?? new Prisma.Decimal(0);
         if (txn.type === "BUY") {
           runningHoldings.set(txn.ticker, current.plus(txn.quantity));
@@ -61,20 +68,18 @@ export function replayTimeline(
     }
 
     const dateStr = format(day, "yyyy-MM-dd");
-    let allPricesAvailable = true;
-    let marketValue = new Prisma.Decimal(0);
-
-    for (const [ticker, qty] of runningHoldings) {
-      const price = prices.get(ticker)?.get(dateStr);
-      if (price == null) {
-        allPricesAvailable = false;
-        break;
-      }
-      marketValue = marketValue.plus(qty.times(new Prisma.Decimal(price)));
+    for (const [ticker, closes] of prices) {
+      const close = closes.get(dateStr);
+      if (close == null) continue;
+      lastPrice.set(ticker, new Prisma.Decimal(close));
+      hasClose.add(ticker);
     }
 
-    // Skip days with missing prices for any held ticker
-    if (!allPricesAvailable) continue;
+    let marketValue = new Prisma.Decimal(0);
+    for (const [ticker, qty] of runningHoldings) {
+      const price = lastPrice.get(ticker);
+      if (price) marketValue = marketValue.plus(qty.times(price));
+    }
 
     // Clamped for the stacked chart only; the total uses the real balance
     const clampedCash = Prisma.Decimal.max(flows.cash, 0);
