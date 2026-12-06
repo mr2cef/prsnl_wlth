@@ -13,7 +13,7 @@ import { SegmentedControl } from "@/components/segmented-control";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api-client";
-import type { ChartPoint } from "@/lib/performance";
+import type { ChartPoint } from "@/lib/performance-timeline";
 
 interface DepotPerformanceSectionProps {
   depotId: string;

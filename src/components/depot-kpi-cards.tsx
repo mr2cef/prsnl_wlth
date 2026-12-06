@@ -2,7 +2,7 @@
 
 import { KpiGrid } from "@/components/kpi-card";
 import { formatCurrency, formatPercent } from "@/lib/format";
-import type { ChartPoint } from "@/lib/performance";
+import type { ChartPoint } from "@/lib/performance-timeline";
 
 interface DepotKpiCardsProps {
   data: ChartPoint[];

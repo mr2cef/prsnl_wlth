@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Sparkline } from "@/components/sparkline";
 import { Tag } from "@/components/tag";
 import { Money, Percent } from "@/components/value";
-import type { ChartPoint } from "@/lib/performance";
+import type { ChartPoint } from "@/lib/performance-timeline";
 
 interface DepotCardProps {
   id: string;

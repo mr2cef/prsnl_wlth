@@ -14,7 +14,7 @@ import type {
   DcfOverrideSchema,
   UpdateDepotSchema,
 } from "@/lib/api/schemas";
-import type { ChartPoint } from "@/lib/performance";
+import type { ChartPoint } from "@/lib/performance-timeline";
 import type { PriceHistory } from "@/lib/stock/price-history";
 import type { StockFundamentals, StockQuote } from "@/lib/stock/provider";
 import type { TickerSearchResult } from "@/lib/stock/search";

@@ -21,7 +21,7 @@ import {
   gainLossClass,
   formatDate,
 } from "@/lib/format";
-import type { ChartPoint } from "@/lib/performance";
+import type { ChartPoint } from "@/lib/performance-timeline";
 
 interface DepotPerformanceChartProps {
   data: ChartPoint[];
