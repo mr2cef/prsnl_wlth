@@ -14,13 +14,25 @@ export interface ChartPoint {
 
 export type TimelineTransaction = TxnInput & { date: Date };
 
-/** Daily closes per ticker: ticker -> "YYYY-MM-DD" -> close. */
-export type PriceMap = Map<string, Map<string, number>>;
+/** Daily closes per ticker: ticker -> "YYYY-MM-DD" -> close. May start before the first day. */
+export type PriceMap = Map<string, Map<string, Prisma.Decimal>>;
+
+/** Latest close per ticker dated before the given day, as the starting value. */
+function closesBefore(prices: PriceMap, dateStr: string): Map<string, Prisma.Decimal> {
+  const result = new Map<string, Prisma.Decimal>();
+  for (const [ticker, closes] of prices) {
+    const earlier = [...closes.keys()].filter((d) => d < dateStr).sort();
+    const last = earlier.at(-1);
+    if (last) result.set(ticker, closes.get(last) as Prisma.Decimal);
+  }
+  return result;
+}
 
 /**
  * Replays the transactions day by day against the closes and returns one point per day.
  * A missing close (weekend, holiday of one exchange) carries the last known one forward;
- * a ticker without any close so far is valued at its last trade price.
+ * a ticker without any close so far is valued at its last trade price in the depot currency.
+ * Holdings follow computeHoldings: an oversell is skipped.
  * O(days × tickers + transactions).
  *
  * @param transactions - All depot transactions, also those before the first day
@@ -35,8 +47,9 @@ export function replayTimeline(
 
   const runningHoldings = new Map<string, Prisma.Decimal>();
   // Last known price per ticker: closes carry over weekends and holidays
-  const lastPrice = new Map<string, Prisma.Decimal>();
-  const hasClose = new Set<string>();
+  const firstDay = days.length > 0 ? format(days[0], "yyyy-MM-dd") : "";
+  const lastPrice = closesBefore(prices, firstDay);
+  const hasClose = new Set(lastPrice.keys());
   let flows = NO_CASH_FLOWS;
   let txnIdx = 0;
   const points: ChartPoint[] = [];
@@ -51,17 +64,16 @@ export function replayTimeline(
       flows = applyCashFlow(flows, txn, fromDeposits);
       if (txn.ticker != null && txn.quantity != null) {
         // Until a close is known, the trade price is the best estimate
-        if (!hasClose.has(txn.ticker)) lastPrice.set(txn.ticker, txn.price);
+        if (!hasClose.has(txn.ticker)) {
+          lastPrice.set(txn.ticker, txn.price.times(txn.fxRate ?? 1));
+        }
         const current = runningHoldings.get(txn.ticker) ?? new Prisma.Decimal(0);
         if (txn.type === "BUY") {
           runningHoldings.set(txn.ticker, current.plus(txn.quantity));
         } else if (txn.type === "SELL") {
           const remaining = current.minus(txn.quantity);
-          if (remaining.isPositive() && !remaining.isZero()) {
-            runningHoldings.set(txn.ticker, remaining);
-          } else {
-            runningHoldings.delete(txn.ticker);
-          }
+          if (remaining.isZero()) runningHoldings.delete(txn.ticker);
+          else if (remaining.isPositive()) runningHoldings.set(txn.ticker, remaining);
         }
       }
       txnIdx++;
@@ -71,7 +83,7 @@ export function replayTimeline(
     for (const [ticker, closes] of prices) {
       const close = closes.get(dateStr);
       if (close == null) continue;
-      lastPrice.set(ticker, new Prisma.Decimal(close));
+      lastPrice.set(ticker, close);
       hasClose.add(ticker);
     }
 

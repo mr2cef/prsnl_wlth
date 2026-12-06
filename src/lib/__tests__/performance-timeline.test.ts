@@ -1,6 +1,8 @@
 import { eachDayOfInterval } from "date-fns";
 import { describe, expect, it } from "vitest";
 
+import { Prisma } from "@/generated/prisma/client";
+
 import { replayTimeline, type PriceMap, type TimelineTransaction } from "../performance-timeline";
 import { cash, trade } from "./fixtures";
 
@@ -11,7 +13,9 @@ const on = (day: number, txn: ReturnType<typeof trade>): TimelineTransaction => 
 const days = (from: number, to: number) =>
   eachDayOfInterval({ start: new Date(2026, 0, from), end: new Date(2026, 0, to) });
 const closes = (byDay: Record<number, number>) =>
-  new Map(Object.entries(byDay).map(([d, c]) => [`2026-01-${d.padStart(2, "0")}`, c]));
+  new Map(
+    Object.entries(byDay).map(([d, c]) => [`2026-01-${d.padStart(2, "0")}`, new Prisma.Decimal(c)]),
+  );
 
 describe("replayTimeline", () => {
   it("values held shares at the close of each day", () => {
@@ -33,7 +37,7 @@ describe("replayTimeline", () => {
   });
 
   it("values a ticker without any close at its last trade price", () => {
-    const prices: PriceMap = new Map([["CERT", new Map()]]);
+    const prices: PriceMap = new Map([["CERT", closes({})]]);
     const txns = [on(5, trade("BUY", "CERT", 10, 2)), on(7, trade("BUY", "CERT", 10, 3))];
     const points = replayTimeline(txns, days(5, 8), prices);
     expect(points.map((p) => p.stockHoldings)).toEqual([20, 20, 60, 60]);
@@ -54,5 +58,26 @@ describe("replayTimeline", () => {
     ];
     const [point] = replayTimeline(txns, days(10, 10), prices);
     expect(point).toMatchObject({ stockHoldings: 20, cashBalance: 80, totalDepotValue: 100 });
+  });
+
+  it("starts from the last close before the first day", () => {
+    // The first day is a Saturday; the close is from Friday
+    const prices: PriceMap = new Map([["AAA", closes({ 9: 100 })]]);
+    const [point] = replayTimeline([on(2, trade("BUY", "AAA", 1, 10))], days(10, 10), prices);
+    expect(point.stockHoldings).toBe(100);
+  });
+
+  it("converts the trade price fallback into the depot currency", () => {
+    const prices: PriceMap = new Map([["CERT", closes({})]]);
+    const txn = { ...on(5, trade("BUY", "CERT", 10, 100)), fxRate: new Prisma.Decimal("0.9") };
+    const [point] = replayTimeline([txn], days(5, 5), prices);
+    expect(point.stockHoldings).toBe(900);
+  });
+
+  it("skips an oversell like computeHoldings", () => {
+    const prices: PriceMap = new Map([["AAA", closes({ 5: 10 })]]);
+    const txns = [on(5, trade("BUY", "AAA", 10, 10)), on(5, trade("SELL", "AAA", 15, 10))];
+    const [point] = replayTimeline(txns, days(5, 5), prices);
+    expect(point.stockHoldings).toBe(100);
   });
 });
