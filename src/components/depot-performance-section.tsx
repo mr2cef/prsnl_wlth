@@ -1,7 +1,6 @@
 "use client";
 
-import { subMonths, subYears, format } from "date-fns";
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { CHART_COLORS, ChartLegend, ChartPanel } from "@/components/chart-theme";
 import { DEPOT_KPI_COLUMNS, DEPOT_KPI_LABELS, DepotKpiCards } from "@/components/depot-kpi-cards";
@@ -13,6 +12,13 @@ import { SegmentedControl } from "@/components/segmented-control";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api-client";
+import {
+  filterByRange,
+  presetRange,
+  RANGE_PRESETS,
+  type DateRange,
+  type RangePreset,
+} from "@/lib/chart-range";
 import type { ChartPoint } from "@/lib/performance-timeline";
 
 interface DepotPerformanceSectionProps {
@@ -22,26 +28,8 @@ interface DepotPerformanceSectionProps {
   refreshKey?: number;
 }
 
-type TimePreset = "1M" | "3M" | "6M" | "1Y" | "All" | "Custom";
-
-const TIME_PRESETS: Exclude<TimePreset, "Custom">[] = ["1M", "3M", "6M", "1Y", "All"];
-const RANGE_OPTIONS: TimePreset[] = [...TIME_PRESETS, "Custom"];
-
-function getPresetDate(preset: Exclude<TimePreset, "Custom">): Date | null {
-  const now = new Date();
-  switch (preset) {
-    case "1M":
-      return subMonths(now, 1);
-    case "3M":
-      return subMonths(now, 3);
-    case "6M":
-      return subMonths(now, 6);
-    case "1Y":
-      return subYears(now, 1);
-    case "All":
-      return null;
-  }
-}
+type RangeOption = RangePreset | "Custom";
+const RANGE_OPTIONS: RangeOption[] = [...RANGE_PRESETS, "Custom"];
 
 export function DepotPerformanceSection({
   depotId,
@@ -50,10 +38,8 @@ export function DepotPerformanceSection({
   refreshKey,
 }: DepotPerformanceSectionProps) {
   const [allData, setAllData] = useState<ChartPoint[]>([]);
-  const [visibleData, setVisibleData] = useState<ChartPoint[]>([]);
-  const [activePreset, setActivePreset] = useState<TimePreset>("All");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  const [option, setOption] = useState<RangeOption>("All");
+  const [custom, setCustom] = useState<DateRange>({});
   const [showCustom, setShowCustom] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -68,7 +54,6 @@ export function DepotPerformanceSection({
       try {
         const data = await api.depots.performance(depotId);
         setAllData(data);
-        setVisibleData(data);
       } catch {
         setError(true);
       } finally {
@@ -79,39 +64,15 @@ export function DepotPerformanceSection({
     fetchData();
   }, [depotId, hasTransactions, refreshKey]);
 
-  const applyPreset = useCallback(
-    (preset: Exclude<TimePreset, "Custom">) => {
-      setActivePreset(preset);
-      setCustomFrom("");
-      setCustomTo("");
-      setShowCustom(false);
-      const fromDate = getPresetDate(preset);
+  const visibleData = useMemo(() => {
+    const filtered = filterByRange(allData, option === "Custom" ? custom : presetRange(option));
+    return filtered.length > 0 ? filtered : allData;
+  }, [allData, option, custom]);
 
-      if (!fromDate) {
-        setVisibleData(allData);
-        return;
-      }
-
-      const fromStr = format(fromDate, "yyyy-MM-dd");
-      const filtered = allData.filter((point) => point.date >= fromStr);
-      setVisibleData(filtered.length > 0 ? filtered : allData);
-    },
-    [allData],
-  );
-
-  const applyCustomRange = useCallback(
-    (from: string, to: string) => {
-      if (!from && !to) return;
-      setActivePreset("Custom");
-      const filtered = allData.filter((point) => {
-        if (from && point.date < from) return false;
-        if (to && point.date > to) return false;
-        return true;
-      });
-      setVisibleData(filtered.length > 0 ? filtered : allData);
-    },
-    [allData],
-  );
+  const setCustomBound = (bound: keyof DateRange, value: string) => {
+    setOption("Custom");
+    setCustom((prev) => ({ ...prev, [bound]: value || undefined }));
+  };
 
   // Empty state: no transactions
   if (!hasTransactions) {
@@ -161,31 +122,26 @@ export function DepotPerformanceSection({
             <SegmentedControl
               label="Time range"
               options={RANGE_OPTIONS}
-              value={activePreset}
-              onChange={(preset) =>
-                preset === "Custom" ? setShowCustom((prev) => !prev) : applyPreset(preset)
-              }
+              value={option}
+              onChange={(next) => {
+                setShowCustom(next === "Custom" && !showCustom);
+                if (next !== "Custom") setOption(next);
+              }}
             />
             {showCustom && (
               <div className="absolute top-full right-0 z-10 mt-1 flex items-center gap-1.5 rounded-md border bg-popover px-2 py-1.5 shadow-md">
                 <Input
                   type="date"
-                  value={customFrom}
-                  onChange={(e) => {
-                    setCustomFrom(e.target.value);
-                    applyCustomRange(e.target.value, customTo);
-                  }}
+                  value={custom.from ?? ""}
+                  onChange={(e) => setCustomBound("from", e.target.value)}
                   className="h-7 w-36 px-1.5 text-xs tabular-nums"
                   aria-label="From date"
                 />
                 <span className="text-xs text-muted-foreground">–</span>
                 <Input
                   type="date"
-                  value={customTo}
-                  onChange={(e) => {
-                    setCustomTo(e.target.value);
-                    applyCustomRange(customFrom, e.target.value);
-                  }}
+                  value={custom.to ?? ""}
+                  onChange={(e) => setCustomBound("to", e.target.value)}
                   className="h-7 w-36 px-1.5 text-xs tabular-nums"
                   aria-label="To date"
                 />
