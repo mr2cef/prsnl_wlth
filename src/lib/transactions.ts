@@ -1,8 +1,10 @@
 import { z } from "zod";
 
 import { Prisma } from "@/generated/prisma/client";
+import { unavailable } from "@/lib/api/errors";
 import { CurrencySchema, TickerSchema } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
+import { isoDay, loadTradeDayRates } from "@/lib/stock/fx-history";
 import { TRANSACTION_TYPES } from "@/lib/transaction-form";
 
 /** A new transaction as sent by the client (single entry, bulk entry, CSV import). */
@@ -48,9 +50,42 @@ export function toUtcDate(isoDate: string): Date {
   return new Date(isoDate + "T00:00:00.000Z");
 }
 
+/**
+ * The rate transaction currency → depot currency on each trade date. Throws 503 if one
+ * is unknown: a transaction is never stored at a made-up rate.
+ */
+export async function tradeDayFxRates(
+  depotCurrency: string,
+  items: Array<{ currency: string; date: Date }>,
+): Promise<Prisma.Decimal[]> {
+  const rateOn = await loadTradeDayRates(depotCurrency, items);
+  return items.map(({ currency, date }) => {
+    const rate = rateOn(currency, date);
+    if (rate == null) {
+      throw unavailable(
+        `No ${currency}→${depotCurrency} exchange rate for ${isoDay(date)}. Try again later.`,
+      );
+    }
+    return new Prisma.Decimal(rate);
+  });
+}
+
+/** Create data for new transactions, each with its trade-day FX rate. */
+export async function toTransactionsCreateData(
+  depot: { id: string; currency: string },
+  inputs: TransactionInput[],
+): Promise<Prisma.TransactionUncheckedCreateInput[]> {
+  const rates = await tradeDayFxRates(
+    depot.currency,
+    inputs.map((i) => ({ currency: i.currency, date: toUtcDate(i.date) })),
+  );
+  return inputs.map((input, i) => toTransactionCreateData(depot.id, input, rates[i]));
+}
+
 export function toTransactionCreateData(
   depotId: string,
   input: TransactionInput,
+  fxRate: Prisma.Decimal,
 ): Prisma.TransactionUncheckedCreateInput {
   return {
     depotId,
@@ -61,16 +96,18 @@ export function toTransactionCreateData(
     price: new Prisma.Decimal(input.price),
     fees: new Prisma.Decimal(input.fees),
     currency: input.currency,
-    // TODO(#1): store the historical FX rate instead of 1
-    fxRate: new Prisma.Decimal(1),
+    fxRate,
     notes: input.notes ?? null,
   };
 }
 
+/** Update data; `fxRate` is the trade-day rate for the resulting date and currency. */
 export function toTransactionUpdateData(
   input: z.output<typeof TransactionUpdateSchema>,
+  fxRate?: Prisma.Decimal,
 ): Prisma.TransactionUpdateInput {
   return {
+    ...(fxRate !== undefined && { fxRate }),
     ...(input.date !== undefined && { date: toUtcDate(input.date) }),
     ...(input.quantity !== undefined && { quantity: new Prisma.Decimal(input.quantity) }),
     ...(input.price !== undefined && { price: new Prisma.Decimal(input.price) }),
@@ -78,6 +115,21 @@ export function toTransactionUpdateData(
     ...(input.currency !== undefined && { currency: input.currency }),
     ...(input.notes !== undefined && { notes: input.notes }),
   };
+}
+
+/**
+ * Updates of every transaction of a depot to rates for `depotCurrency`, for a change of
+ * the depot currency and the backfill script. Run them in one $transaction.
+ */
+export async function fxRateUpdates(depotId: string, depotCurrency: string) {
+  const transactions = await prisma.transaction.findMany({
+    where: { depotId },
+    select: { id: true, currency: true, date: true },
+  });
+  const rates = await tradeDayFxRates(depotCurrency, transactions);
+  return transactions.map((t, i) =>
+    prisma.transaction.update({ where: { id: t.id }, data: { fxRate: rates[i] } }),
+  );
 }
 
 /** Transactions and watchlist entries reference Stock by ticker, so the row must exist first. */

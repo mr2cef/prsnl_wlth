@@ -20,6 +20,11 @@ export function trade(
   };
 }
 
+/** The transaction booked in `currency` at the trade-day rate `fxRate` to the depot currency. */
+export function inCurrency(txn: TxnInput, currency: string, fxRate: Num): TxnInput {
+  return { ...txn, currency, fxRate: new Prisma.Decimal(fxRate) };
+}
+
 export function cash(
   type: "CASH_IN" | "CASH_OUT" | "DIVIDEND",
   amount: Num,

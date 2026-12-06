@@ -22,13 +22,13 @@ Coding-Regeln stehen in `.claude/rules/` und werden passend zum bearbeiteten Pfa
 
 Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier eintragen:
 
-- API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler `notFound()`, `badRequest()`, `conflict()` (`src/lib/api/errors.ts`)
+- API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler `notFound()`, `badRequest()`, `conflict()`, `unavailable()` (`src/lib/api/errors.ts`)
 - Request-Schemas für Params, Query und Body, geteilt von Route und Client (`src/lib/api/schemas.ts`)
 - Depot-Zugriff: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`)
 - Session: `requireUser()`/`requireAdmin()` in Seiten, `assertUser()`/`assertAdmin()` in Server-Actions (`src/lib/session.ts`)
-- Transaktionen: `TransactionInputSchema`, `toTransactionCreateData()`, `ensureStocks()` (`src/lib/transactions.ts`)
+- Transaktionen: `TransactionInputSchema`, `toTransactionsCreateData()` (mit Kurs des Handelstags), `tradeDayFxRates()`, `fxRateUpdates()`, `ensureStocks()` (`src/lib/transactions.ts`)
 - Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
-- Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`)
+- Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`); FX-Historie: `getFxSeries()`, `rateOnOrBefore()`, `loadTradeDayRates()` (`src/lib/stock/fx-history.ts`)
 - Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
 - Performance-Verlauf: `computePerformanceTimeline()` (`src/lib/performance.ts`) lädt Kurse, `replayTimeline()` (`src/lib/performance-timeline.ts`) rechnet rein
 - Zeiträume für Charts: `RANGE_PRESETS`, `presetRange()`, `filterByRange()` (`src/lib/chart-range.ts`)
@@ -43,7 +43,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 
 - Das Transaktionslog ist die einzige Quelle der Wahrheit. Holdings, WACB, P&L und Cash werden daraus berechnet. Kein Cash-Konto, keine Snapshot-Tabelle.
 - `Transaction.ticker`/`quantity` sind nullable (CASH_IN, CASH_OUT, DIVIDEND).
-- FX: aktueller Wert zum aktuellen Kurs, Einstand zum `Transaction.fxRate` des Handelstags. FX-Kurse in `FxRateCache`, getrennt von `PriceCache`.
+- FX: aktueller Wert zum aktuellen Kurs (`FxRateCache`), Einstand, Cash und Dividenden zum `Transaction.fxRate` des Handelstags (Tageskurse in `FxRateHistory`). Jeder Schreibpfad setzt `fxRate`; ohne Kurs wird nicht gespeichert (503). Ein Wechsel der Depotwährung rechnet alle `fxRate` neu. Bestandsdaten: `npx tsx scripts/backfill-fx-rates.ts`.
 - Kurse nach SWR (`getCachedQuoteSWR`): Renders blockieren nie, Skeleton und danach Polling.
 - Sichtbarkeit pro Depot: public/private plus Freigabe read/write an einzelne User. Jeder User hat genau eine Watchlist.
 - Bulk-/CSV-Import atomar in `prisma.$transaction`, Duplikate vorher über Datum+Typ+Ticker+Preis+Menge erkennen.

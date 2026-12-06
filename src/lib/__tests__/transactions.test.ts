@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { Prisma } from "@/generated/prisma/client";
+
 import {
   TransactionInputSchema,
   TransactionUpdateSchema,
   toTransactionCreateData,
   toTransactionUpdateData,
 } from "../transactions";
+
+const RATE = new Prisma.Decimal("0.92");
 
 const buy = {
   type: "BUY",
@@ -55,8 +59,9 @@ describe("TransactionUpdateSchema", () => {
 
 describe("toTransactionCreateData", () => {
   it("stores the date as UTC midnight and amounts as Decimal", () => {
-    const data = toTransactionCreateData("d1", TransactionInputSchema.parse(buy));
+    const data = toTransactionCreateData("d1", TransactionInputSchema.parse(buy), RATE);
     expect(data).toMatchObject({ depotId: "d1", ticker: "AAPL", notes: null });
+    expect(String(data.fxRate)).toBe("0.92");
     expect((data.date as Date).toISOString()).toBe("2026-01-05T00:00:00.000Z");
     expect(String(data.quantity)).toBe("10");
     expect(String(data.fees)).toBe("0");
@@ -69,16 +74,20 @@ describe("toTransactionCreateData", () => {
       price: 1000,
       currency: "EUR",
     });
-    expect(toTransactionCreateData("d1", input)).toMatchObject({ ticker: null, quantity: null });
+    expect(toTransactionCreateData("d1", input, RATE)).toMatchObject({
+      ticker: null,
+      quantity: null,
+    });
   });
 });
 
 describe("toTransactionUpdateData", () => {
-  it("contains only the fields that were sent", () => {
+  it("contains the fields that were sent and the recomputed rate", () => {
     const data = toTransactionUpdateData(
       TransactionUpdateSchema.parse({ price: 155, notes: null }),
+      RATE,
     );
-    expect(Object.keys(data).sort()).toEqual(["notes", "price"]);
+    expect(Object.keys(data).sort()).toEqual(["fxRate", "notes", "price"]);
     expect(String(data.price)).toBe("155");
   });
 });

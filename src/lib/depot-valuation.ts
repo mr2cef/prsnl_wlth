@@ -19,12 +19,11 @@ export async function loadDepotValuation(depot: { id: string; currency: string }
     await Promise.all(tickers.map(async (t) => [t, await getCachedQuoteSWR(t)] as const)),
   );
 
-  // Listing currencies of the holdings and currencies the trades were booked in
+  // Today's rates for the listing currencies; transactions carry their trade-day rate
   const currencies = new Set(
-    [
-      ...[...quotes.values()].map((q) => q?.currency),
-      ...transactions.map((t) => t.currency),
-    ].filter((c): c is string => c != null && c !== depot.currency),
+    [...quotes.values()]
+      .map((q) => q?.currency)
+      .filter((c): c is string => c != null && c !== depot.currency),
   );
   const fxRates = new Map(
     await Promise.all(
