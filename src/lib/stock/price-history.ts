@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ensureStocks } from "@/lib/transactions";
 
+import { majorCurrency, toMajorUnit } from "./minor-unit";
 import { yahoo } from "./yahoo-client";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -29,14 +30,14 @@ export function needsBackfill(cachedDays: number, from: Date, to: Date): boolean
 }
 
 /**
- * Loads daily prices from Yahoo into PriceCache and returns the closes.
+ * Loads daily prices from Yahoo into PriceCache and returns the closes with their currency.
  * The currency comes from Yahoo, so prices of non-USD listings are labelled correctly.
  */
 export async function backfillPrices(
   ticker: string,
   from: Date,
   to: Date,
-): Promise<Array<{ date: Date; close: number }>> {
+): Promise<Array<{ date: Date; close: number; currency: string }>> {
   const { meta, quotes } = await yahoo.chart(ticker, {
     period1: from,
     period2: to,
@@ -44,25 +45,30 @@ export async function backfillPrices(
   });
   if (quotes.length === 0) return [];
 
+  // London quotes in pence: store pounds so FX lookups find the currency
+  const currency = majorCurrency(meta.currency);
+  const major = (v: number | null | undefined) => toMajorUnit(v ?? null, meta.currency).price;
+  const rows = quotes.map((q) => ({
+    date: q.date,
+    open: major(q.open),
+    high: major(q.high),
+    low: major(q.low),
+    close: major(q.close),
+    volume: q.volume ?? null,
+    currency,
+  }));
+
   await ensureStocks([ticker]);
   await prisma.$transaction(
-    quotes.map((q) => {
-      const prices = {
-        open: q.open ?? null,
-        high: q.high ?? null,
-        low: q.low ?? null,
-        close: q.close ?? null,
-        volume: q.volume ?? null,
-        currency: meta.currency,
-      };
-      return prisma.priceCache.upsert({
-        where: { ticker_date: { ticker, date: q.date } },
-        create: { ticker, date: q.date, ...prices },
+    rows.map(({ date, ...prices }) =>
+      prisma.priceCache.upsert({
+        where: { ticker_date: { ticker, date } },
+        create: { ticker, date, ...prices },
         update: prices,
-      });
-    }),
+      }),
+    ),
   );
-  return quotes.flatMap((q) => (q.close != null ? [{ date: q.date, close: q.close }] : []));
+  return rows.flatMap((r) => (r.close != null ? [{ date: r.date, close: r.close, currency }] : []));
 }
 
 /** Daily closes for a ticker, loading missing history from Yahoo on demand. */

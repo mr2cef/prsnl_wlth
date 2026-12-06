@@ -2,28 +2,30 @@ import { eachDayOfInterval, format, startOfDay, subDays } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
 import {
+  convertPrices,
   replayTimeline,
   type ChartPoint,
-  type PriceMap,
+  type ListedPriceMap,
   type TimelineTransaction,
 } from "@/lib/performance-timeline";
 import { prisma } from "@/lib/prisma";
+import { loadTradeDayRates } from "@/lib/stock/fx-history";
 import { backfillPrices, needsBackfill } from "@/lib/stock/price-history";
 
 /** Look-back for the starting close, so a weekend or holiday at the start has a price. */
 const SEED_DAYS = 14;
 
 /** Loads the closes of the traded tickers from the cache, backfilling from Yahoo where it is thin. */
-async function loadPrices(tickers: string[], from: Date, to: Date): Promise<PriceMap> {
-  const prices: PriceMap = new Map(tickers.map((t) => [t, new Map()]));
+async function loadPrices(tickers: string[], from: Date, to: Date): Promise<ListedPriceMap> {
+  const prices: ListedPriceMap = new Map(tickers.map((t) => [t, new Map()]));
   if (tickers.length === 0) return prices;
 
   const cached = await prisma.priceCache.findMany({
     where: { ticker: { in: tickers }, date: { gte: subDays(from, SEED_DAYS), lte: to } },
-    select: { ticker: true, date: true, close: true },
+    select: { ticker: true, date: true, close: true, currency: true },
   });
-  for (const p of cached) {
-    if (p.close != null) prices.get(p.ticker)?.set(format(p.date, "yyyy-MM-dd"), p.close);
+  for (const { ticker, date, close, currency } of cached) {
+    if (close != null) prices.get(ticker)?.set(format(date, "yyyy-MM-dd"), { close, currency });
   }
 
   const fromStr = format(from, "yyyy-MM-dd");
@@ -31,8 +33,8 @@ async function loadPrices(tickers: string[], from: Date, to: Date): Promise<Pric
     const cachedDays = [...closes.keys()].filter((d) => d >= fromStr).length;
     if (!needsBackfill(cachedDays, from, to)) continue;
     try {
-      for (const row of await backfillPrices(ticker, from, to)) {
-        closes.set(format(row.date, "yyyy-MM-dd"), new Prisma.Decimal(row.close));
+      for (const { date, close, currency } of await backfillPrices(ticker, from, to)) {
+        closes.set(format(date, "yyyy-MM-dd"), { close: new Prisma.Decimal(close), currency });
       }
     } catch (err) {
       // Not fatal: the timeline carries the last known price
@@ -42,11 +44,22 @@ async function loadPrices(tickers: string[], from: Date, to: Date): Promise<Pric
   return prices;
 }
 
+/** Rate lookup into the depot currency for every close, loaded per currency in one go. */
+async function loadRates(prices: ListedPriceMap, depotCurrency: string) {
+  const asDate = (day: string) => new Date(`${day}T00:00:00.000Z`);
+  const items = [...prices.values()].flatMap((closes) =>
+    [...closes].map(([day, { currency }]) => ({ currency, date: asDate(day) })),
+  );
+  const rateOn = await loadTradeDayRates(depotCurrency, items);
+  return (currency: string, day: string) => rateOn(currency, asDate(day));
+}
+
 /**
- * Daily performance timeline of a depot: transactions replayed against historical prices.
+ * Daily performance timeline of a depot: transactions replayed against historical prices,
+ * all amounts in the depot currency.
  *
  * @param transactions - All depot transactions
- * @param depotCurrency - The depot's base currency (for display/context)
+ * @param depotCurrency - Market values are converted into it at each day's rate
  * @param from - Optional start date for the range
  * @param to - Optional end date for the range
  */
@@ -70,5 +83,6 @@ export async function computePerformanceTimeline(
     ),
   ];
   const prices = await loadPrices(tickers, start, end);
-  return replayTimeline(transactions, eachDayOfInterval({ start, end }), prices);
+  const converted = convertPrices(prices, await loadRates(prices, depotCurrency));
+  return replayTimeline(transactions, eachDayOfInterval({ start, end }), converted);
 }

@@ -17,6 +17,35 @@ export type TimelineTransaction = TxnInput & { date: Date };
 /** Daily closes per ticker: ticker -> "YYYY-MM-DD" -> close. May start before the first day. */
 export type PriceMap = Map<string, Map<string, Prisma.Decimal>>;
 
+/** A cached close with the currency of its own row. */
+export interface ListedClose {
+  close: Prisma.Decimal;
+  currency: string;
+}
+
+/** Closes per ticker in their listing currency: ticker -> "YYYY-MM-DD" -> close. */
+export type ListedPriceMap = Map<string, Map<string, ListedClose>>;
+
+/**
+ * Closes in the depot currency at the rate of their day. A close without a rate is
+ * dropped rather than added unconverted, so the last converted close carries forward.
+ */
+export function convertPrices(
+  prices: ListedPriceMap,
+  rateOn: (currency: string, day: string) => number | null,
+): PriceMap {
+  return new Map(
+    [...prices].map(([ticker, closes]) => {
+      const converted = new Map<string, Prisma.Decimal>();
+      for (const [day, { close, currency }] of closes) {
+        const rate = rateOn(currency, day);
+        if (rate != null) converted.set(day, close.times(rate));
+      }
+      return [ticker, converted];
+    }),
+  );
+}
+
 /** Latest close per ticker dated before the given day, as the starting value. */
 function closesBefore(prices: PriceMap, dateStr: string): Map<string, Prisma.Decimal> {
   const result = new Map<string, Prisma.Decimal>();
