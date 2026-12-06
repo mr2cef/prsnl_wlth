@@ -76,6 +76,12 @@ After pulling commits that include new migrations, re-run:
 npx prisma migrate deploy
 ```
 
+Coming from v0.3.0 or earlier, also store the trade-day FX rate on existing transactions once. Until then, foreign-currency transactions are valued at a rate of 1:
+
+```bash
+npx tsx scripts/backfill-fx-rates.ts
+```
+
 ### Inspect the database
 
 ```bash

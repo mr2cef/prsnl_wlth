@@ -22,6 +22,7 @@ export interface HoldingValuation {
   dividends: Prisma.Decimal;
   /** Unrealized gain plus dividends, in the listing currency. */
   pnl: Prisma.Decimal | null;
+  /** convertedPnl to depotCost when the rate is known, else pnl to totalCost. */
   pnlPct: Prisma.Decimal | null;
   /** Listing currency → depot currency; null when the rate is missing. */
   fxRate: Prisma.Decimal | null;
@@ -100,17 +101,23 @@ export function valueDepot(
     const rate = currency != null ? rateTo(currency) : null;
     const fxRate = rate != null ? new Prisma.Decimal(rate) : null;
     const marketValue = price && fxRate ? price.times(h.quantity).times(fxRate) : null;
+    const convertedPnl = marketValue ? marketValue.minus(h.depotCost).plus(dividends.depot) : null;
     return {
       ...h,
       currency,
       price,
       dividends: dividends.native,
       pnl,
-      pnlPct: pnl ? percentOf(pnl, h.totalCost) : null,
+      // Same basis as the P&L shown next to it: converted when the rate is known
+      pnlPct: convertedPnl
+        ? percentOf(convertedPnl, h.depotCost)
+        : pnl
+          ? percentOf(pnl, h.totalCost)
+          : null,
       fxRate,
       nativeMarketValue: price ? price.times(h.quantity) : null,
       marketValue,
-      convertedPnl: marketValue ? marketValue.minus(h.depotCost).plus(dividends.depot) : null,
+      convertedPnl,
     };
   });
 

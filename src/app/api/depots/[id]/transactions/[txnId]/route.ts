@@ -29,13 +29,13 @@ export const PUT = apiRoute(
     });
     if (!current) throw notFound();
 
-    // The rate follows the resulting date and currency
-    const [fxRate] = await tradeDayFxRates(current.depot.currency, [
-      {
-        currency: body.currency ?? current.currency,
-        date: body.date ? toUtcDate(body.date) : current.date,
-      },
-    ]);
+    // The rate follows date and currency; other edits keep the stored rate
+    const currency = body.currency ?? current.currency;
+    const date = body.date ? toUtcDate(body.date) : current.date;
+    const rateChanges = currency !== current.currency || date.getTime() !== current.date.getTime();
+    const [fxRate] = rateChanges
+      ? await tradeDayFxRates(current.depot.currency, [{ currency, date }])
+      : [undefined];
     return prisma.transaction.update({
       where: { id: params.txnId },
       data: toTransactionUpdateData(body, fxRate),

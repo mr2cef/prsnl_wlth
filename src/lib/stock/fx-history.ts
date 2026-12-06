@@ -49,16 +49,14 @@ async function backfillSeries(from: string, to: string, start: Date, end: Date):
     period2: new Date(end.getTime() + MS_PER_DAY),
     interval: "1d",
   });
-  const closes = quotes.flatMap((q) =>
-    q.close != null
-      ? [
-          {
-            date: new Date(`${tradingDay(q.date, meta.exchangeTimezoneName)}T00:00:00.000Z`),
-            rate: q.close,
-          },
-        ]
-      : [],
-  );
+  // Today's bar is still open: its close is the live rate, not the day's close
+  const today = tradingDay(new Date(), meta.exchangeTimezoneName);
+  const closes = quotes.flatMap((q) => {
+    const day = tradingDay(q.date, meta.exchangeTimezoneName);
+    return q.close != null && day < today
+      ? [{ date: new Date(`${day}T00:00:00.000Z`), rate: q.close }]
+      : [];
+  });
   await prisma.$transaction(
     closes.map(({ date, rate }) =>
       prisma.fxRateHistory.upsert({
@@ -85,7 +83,17 @@ export async function getFxSeries(
 ): Promise<FxSeries> {
   const since = new Date(start.getTime() - MAX_FX_GAP_DAYS * MS_PER_DAY);
   let series = await readSeries(from, to, since, end);
-  const incomplete = (s: FxSeries) => required.some((day) => rateOnOrBefore(s, day) == null);
+  // A past day needs its own close once later closes could exist; a fallback to an
+  // earlier one is only fine for weekends, holidays and today
+  const today = isoDay(new Date());
+  const incomplete = (s: FxSeries) => {
+    const latest = [...s.keys()].sort().at(-1) ?? "";
+    return required.some((day) => {
+      const key = isoDay(day);
+      if (rateOnOrBefore(s, day) == null) return true;
+      return !s.has(key) && key < today && latest < key;
+    });
+  };
   if (needsBackfill(series.size, since, end) || incomplete(series)) {
     try {
       await backfillSeries(from, to, since, end);

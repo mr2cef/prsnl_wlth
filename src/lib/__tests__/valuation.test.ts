@@ -172,7 +172,7 @@ describe("toHoldingDto", () => {
       totalCost: "300.00",
       currentPrice: "110.0000",
       unrealizedPnl: "30.00",
-      unrealizedPnlPct: "10.00",
+      unrealizedPnlPct: "23.75", // 57 / 240, same basis as convertedPnl
       currency: "USD",
       nativeMarketValue: "330.00",
       convertedMarketValue: "297.00",

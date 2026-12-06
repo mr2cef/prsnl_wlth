@@ -104,10 +104,10 @@ export function toTransactionCreateData(
 /** Update data; `fxRate` is the trade-day rate for the resulting date and currency. */
 export function toTransactionUpdateData(
   input: z.output<typeof TransactionUpdateSchema>,
-  fxRate: Prisma.Decimal,
+  fxRate?: Prisma.Decimal,
 ): Prisma.TransactionUpdateInput {
   return {
-    fxRate,
+    ...(fxRate !== undefined && { fxRate }),
     ...(input.date !== undefined && { date: toUtcDate(input.date) }),
     ...(input.quantity !== undefined && { quantity: new Prisma.Decimal(input.quantity) }),
     ...(input.price !== undefined && { price: new Prisma.Decimal(input.price) }),
