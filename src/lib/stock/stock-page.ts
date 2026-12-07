@@ -4,6 +4,21 @@ import { type Prisma } from "@/generated/prisma/client";
 import { positionsByDepot } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
 
+import { readFundamentals } from "./cache";
+
+/** An open position in one depot, serialized for the stock page. */
+export interface DepotPosition {
+  depotId: string;
+  depotName: string;
+  depotCurrency: string;
+  quantity: number;
+  avgCost: number;
+  totalCost: number;
+  marketValue: number;
+  pnl: number;
+  pnlPercent: number;
+}
+
 const num = (value: Prisma.Decimal | null | undefined) => value?.toNumber() ?? null;
 const big = (value: bigint | null | undefined) => (value != null ? Number(value) : null);
 
@@ -20,7 +35,7 @@ export async function loadStockPage(ticker: string, userId: string) {
         orderBy: { date: "asc" },
         select: { date: true, close: true, volume: true },
       }),
-      prisma.fundamentalsCache.findUnique({ where: { ticker } }),
+      readFundamentals(ticker),
       prisma.dcfOverride.findUnique({ where: { userId_ticker: { userId, ticker } } }),
       prisma.priceCache.findFirst({
         where: { ticker },
@@ -47,8 +62,8 @@ export async function loadStockPage(ticker: string, userId: string) {
     ]);
 
   const depotById = new Map(depots.map((d) => [d.id, d]));
-  const positions = latest?.close
-    ? positionsByDepot(trades, ticker, latest.close).flatMap((p) => {
+  const positions: DepotPosition[] = latest?.close
+    ? positionsByDepot(trades, ticker, latest.close).flatMap((p): DepotPosition[] => {
         const depot = depotById.get(p.depotId);
         return depot
           ? [

@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { groupBy } from "@/lib/utils";
 
 export interface Holding {
   ticker: string;
@@ -197,6 +198,8 @@ export function computeCashBalance(transactions: TxnInput[]): Prisma.Decimal {
 export interface DepotPositionValue {
   depotId: string;
   quantity: Prisma.Decimal;
+  /** Cost in the depot currency at the trade-day rates. */
+  depotCost: Prisma.Decimal;
   avgCost: Prisma.Decimal;
   totalCost: Prisma.Decimal;
   marketValue: Prisma.Decimal;
@@ -215,7 +218,7 @@ export function positionsByDepot(
   ticker: string,
   price: Prisma.Decimal,
 ): DepotPositionValue[] {
-  const byDepot = Map.groupBy(transactions, (t) => t.depotId);
+  const byDepot = groupBy(transactions, (t) => t.depotId);
   return [...byDepot].flatMap(([depotId, txns]) => {
     const holding = computeHoldings(txns).get(ticker);
     if (!holding) return [];
@@ -224,6 +227,7 @@ export function positionsByDepot(
     const pnlPct = holding.totalCost.isZero()
       ? new Prisma.Decimal(0)
       : pnl.dividedBy(holding.totalCost).times(100);
-    return [{ depotId, ...holding, marketValue, pnl, pnlPct }];
+    const { quantity, avgCost, totalCost, depotCost } = holding;
+    return [{ depotId, quantity, avgCost, totalCost, depotCost, marketValue, pnl, pnlPct }];
   });
 }

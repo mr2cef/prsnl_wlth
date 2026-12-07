@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { groupBy } from "@/lib/utils";
 import type { DepotValuation } from "@/lib/valuation";
 
 /** Totals of all depots in one currency, serialized for the client. */
@@ -31,7 +32,7 @@ const sum = (values: Prisma.Decimal[]) => values.reduce((a, b) => a.plus(b), ZER
  * added up. `incomplete` marks a group whose value leaves out unvalued holdings.
  */
 export function summarizeByCurrency(depots: ValuedDepot[]) {
-  return [...Map.groupBy(depots, (d) => d.currency)].map(([currency, group]) => {
+  return [...groupBy(depots, (d) => d.currency)].map(([currency, group]) => {
     const value = sum(group.map((d) => d.valuation.totalValue));
     const invested = sum(group.map((d) => d.valuation.invested));
     // A depot with an unvalued holding has its cost in `invested` but not its value

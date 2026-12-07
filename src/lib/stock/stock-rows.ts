@@ -65,5 +65,5 @@ export async function loadStockRows(tickers: string[]): Promise<(ticker: string)
   for (const c of closes) {
     if (c.close != null) rows.get(c.ticker)?.sparklineData.push({ close: c.close.toNumber() });
   }
-  return (ticker) => rows.get(ticker) ?? EMPTY;
+  return (ticker) => rows.get(ticker) ?? { ...EMPTY, sparklineData: [] };
 }
