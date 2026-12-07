@@ -13,17 +13,26 @@ import { DAY_MS, isStale } from "./cache";
 import { yahoo } from "./yahoo-client";
 
 const FX_TTL_MS = DAY_MS;
-const refreshing = new Set<string>();
+const refreshing = new Map<string, Promise<void>>();
 
 const pair = (fromCurrency: string, toCurrency: string) => ({
   fromCurrency_toCurrency: { fromCurrency, toCurrency },
 });
 
-/** Fetches the live rate from Yahoo ("EURUSD=X") and caches it; once per pair at a time. */
-export async function refreshFxRate(fromCurrency: string, toCurrency: string): Promise<void> {
+/**
+ * Fetches the live rate from Yahoo ("EURUSD=X") and caches it. A refresh of the same pair
+ * that is already running is shared, so a caller waits for its result.
+ */
+export function refreshFxRate(fromCurrency: string, toCurrency: string): Promise<void> {
   const key = `${fromCurrency}${toCurrency}`;
-  if (refreshing.has(key)) return;
-  refreshing.add(key);
+  const running = refreshing.get(key);
+  if (running) return running;
+  const started = fetchFxRate(fromCurrency, toCurrency, key).finally(() => refreshing.delete(key));
+  refreshing.set(key, started);
+  return started;
+}
+
+async function fetchFxRate(fromCurrency: string, toCurrency: string, key: string) {
   try {
     const quote = await yahoo.quote(`${key}=X`).catch(() => null);
     const rate = quote?.regularMarketPrice;
@@ -36,8 +45,6 @@ export async function refreshFxRate(fromCurrency: string, toCurrency: string): P
     });
   } catch (err) {
     console.error(`[fx] could not refresh ${key}:`, err);
-  } finally {
-    refreshing.delete(key);
   }
 }
 

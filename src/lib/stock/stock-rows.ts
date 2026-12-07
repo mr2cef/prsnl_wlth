@@ -3,7 +3,7 @@ import { subDays } from "date-fns";
 import { prisma } from "@/lib/prisma";
 
 import { fundamentalsStale } from "./cache";
-import { refreshFundamentalsLater } from "./service";
+import { refreshLater } from "./service";
 
 /** Cached KPIs as fixed-point strings and the last 30 closes, for tables of many stocks. */
 export interface StockRowData {
@@ -68,7 +68,7 @@ export async function loadStockRows(tickers: string[]): Promise<(ticker: string)
   }
   // Missing or old fundamentals are fetched after the response, for the next visit
   const fetchedAt = new Map(fundamentals.map((f) => [f.ticker, f.fetchedAt]));
-  refreshFundamentalsLater(tickers.filter((t) => fundamentalsStale(fetchedAt.get(t))));
+  refreshLater(tickers.filter((t) => fundamentalsStale(fetchedAt.get(t))));
 
   // Decimal cannot cross the RSC boundary; a sparkline only needs the shape
   for (const c of closes) {

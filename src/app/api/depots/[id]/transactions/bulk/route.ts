@@ -5,7 +5,7 @@ import { apiRoute } from "@/lib/api/handler";
 import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
-import { refreshTickersLater } from "@/lib/stock/service";
+import { refreshLater } from "@/lib/stock/service";
 import { TransactionInputSchema, ensureStocks, toTransactionsCreateData } from "@/lib/transactions";
 
 export const POST = apiRoute(
@@ -24,7 +24,7 @@ export const POST = apiRoute(
     // All rows or none
     const rows = await prisma.$transaction(data.map((d) => prisma.transaction.create({ data: d })));
     // Prices and KPIs of the imported stocks, so the depot page has them
-    refreshTickersLater(tickers);
+    refreshLater(tickers);
     return { created: rows.length, rows };
   },
 );

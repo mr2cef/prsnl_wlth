@@ -2,36 +2,24 @@ import { notFound, tooManyRequests } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
 import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
-import { computeHoldings } from "@/lib/holdings";
-import { prisma } from "@/lib/prisma";
-import { claimRefresh, MANUAL_REFRESH_INTERVAL_MS } from "@/lib/refresh-limit";
-import { refreshFxRate } from "@/lib/stock/fx-rate";
-import { refreshTickersNow } from "@/lib/stock/service";
+import { refreshDepotNow } from "@/lib/depot-refresh";
+import { claimRefresh, MANUAL_REFRESH_INTERVAL_MS, releaseRefresh } from "@/lib/refresh-limit";
 
-/** Refreshes quotes, fundamentals and FX rates of a depot's holdings now, rate-limited. */
+/** Refreshes a depot's market data now; each user may do so once every 15 minutes. */
 export const POST = apiRoute({ params: IdParams }, async ({ user, params }) => {
   const depot = await findDepotForUser(params.id, user.id, "read");
   if (!depot) throw notFound();
 
-  const nextAt = claimRefresh(depot.id);
-  if (nextAt) {
-    throw tooManyRequests("This depot was refreshed recently", { nextAt: nextAt.toISOString() });
+  // Per user: a viewer of a shared depot cannot block its owner, and one user with
+  // several depots cannot multiply the load on Yahoo
+  const retryAfterMs = claimRefresh(user.id);
+  if (retryAfterMs > 0) throw tooManyRequests("Refreshed recently", { retryAfterMs });
+
+  try {
+    await refreshDepotNow(depot);
+  } catch (err) {
+    releaseRefresh(user.id);
+    throw err;
   }
-
-  const transactions = await prisma.transaction.findMany({
-    where: { depotId: depot.id },
-    orderBy: { date: "asc" },
-  });
-  const tickers = [...computeHoldings(transactions).keys()];
-  await refreshTickersNow(tickers);
-
-  const stocks = await prisma.stock.findMany({
-    where: { ticker: { in: tickers } },
-    select: { currency: true },
-  });
-  const currencies = new Set(stocks.flatMap((s) => (s.currency ? [s.currency] : [])));
-  currencies.delete(depot.currency);
-  await Promise.all([...currencies].map((c) => refreshFxRate(c, depot.currency)));
-
-  return { nextAt: new Date(Date.now() + MANUAL_REFRESH_INTERVAL_MS).toISOString() };
+  return { retryAfterMs: MANUAL_REFRESH_INTERVAL_MS };
 });

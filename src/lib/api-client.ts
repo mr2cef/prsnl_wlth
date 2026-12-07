@@ -109,7 +109,7 @@ export const api = {
       request<DepotDto>(`/depots/${enc(id)}`, { method: "PATCH", body }),
     remove: (id: string) => request<void>(`/depots/${enc(id)}`, { method: "DELETE" }),
     refresh: (id: string) =>
-      request<{ nextAt: string }>(`/depots/${enc(id)}/refresh`, { method: "POST" }),
+      request<{ retryAfterMs: number }>(`/depots/${enc(id)}/refresh`, { method: "POST" }),
     performance: (id: string, range: DateRange = {}) =>
       request<ChartPoint[]>(`/depots/${enc(id)}/performance${query(range)}`),
   },

@@ -10,16 +10,19 @@ import { Button } from "@/components/ui/button";
 import { api, ApiError, toastError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
-/** The time the server allows the next refresh, from a 429 answer. */
-function nextAtOf(err: unknown): Date | null {
+/** How long until the server allows the next refresh, from a 429 answer. */
+function retryAfterOf(err: unknown): number | null {
   if (!(err instanceof ApiError) || err.status !== 429) return null;
   const details = err.details;
-  return typeof details === "object" && details !== null && "nextAt" in details
-    ? new Date(String(details.nextAt))
+  return typeof details === "object" && details !== null && "retryAfterMs" in details
+    ? Number(details.retryAfterMs)
     : null;
 }
 
-/** Reloads prices, KPIs and FX rates of a depot now; the server allows it every 15 minutes. */
+// A duration from the server, counted on the client clock, so clock skew does not matter
+const after = (ms: number) => new Date(Date.now() + ms);
+
+/** Reloads prices, KPIs and FX rates of a depot now; the server allows it every 15 minutes per user. */
 export function DepotRefreshButton({ depotId }: { depotId: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -36,12 +39,13 @@ export function DepotRefreshButton({ depotId }: { depotId: string }) {
     setPending(true);
     try {
       const result = await api.depots.refresh(depotId);
-      setNextAt(new Date(result.nextAt));
+      setNextAt(after(result.retryAfterMs));
       router.refresh();
       toast.success("Prices and KPIs refreshed");
     } catch (err) {
-      const allowedAt = nextAtOf(err);
-      if (allowedAt) {
+      const retryAfterMs = retryAfterOf(err);
+      if (retryAfterMs != null) {
+        const allowedAt = after(retryAfterMs);
         setNextAt(allowedAt);
         toast.info(`Refreshed recently. Next refresh from ${format(allowedAt, "HH:mm")}.`);
       } else {
