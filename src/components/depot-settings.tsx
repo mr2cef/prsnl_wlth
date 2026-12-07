@@ -61,7 +61,12 @@ export function DepotSettings({ depot }: { depot: DepotSettingsValues }) {
           >
             <FormError message={saved.error} />
             <FormSuccess message={saved.success} />
-            <DepotFields defaults={depot} isPublic={isPublic} onIsPublicChange={setIsPublic} />
+            <DepotFields
+              defaults={depot}
+              isPublic={isPublic}
+              onIsPublicChange={setIsPublic}
+              disabled={isSaving}
+            />
             <Button type="submit" disabled={isSaving}>
               {isSaving ? "Saving..." : "Save changes"}
             </Button>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -15,12 +17,13 @@ interface DepotFieldsProps {
 
 /** Name, description, currency and visibility of a depot, for creating and editing. */
 export function DepotFields({ defaults, isPublic, onIsPublicChange, disabled }: DepotFieldsProps) {
+  const id = useId();
   return (
     <>
       <div className="space-y-2">
-        <Label htmlFor="name">Name</Label>
+        <Label htmlFor={`${id}-name`}>Name</Label>
         <Input
-          id="name"
+          id={`${id}-name`}
           name="name"
           defaultValue={defaults?.name}
           placeholder="Long-term holdings"
@@ -30,9 +33,9 @@ export function DepotFields({ defaults, isPublic, onIsPublicChange, disabled }: 
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="description">Description (optional)</Label>
+        <Label htmlFor={`${id}-description`}>Description (optional)</Label>
         <Textarea
-          id="description"
+          id={`${id}-description`}
           name="description"
           defaultValue={defaults?.description ?? ""}
           placeholder="What's this depot for?"
@@ -42,9 +45,9 @@ export function DepotFields({ defaults, isPublic, onIsPublicChange, disabled }: 
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="currency">Base currency</Label>
+        <Label htmlFor={`${id}-currency`}>Base currency</Label>
         <Input
-          id="currency"
+          id={`${id}-currency`}
           name="currency"
           defaultValue={defaults?.currency ?? "EUR"}
           placeholder="EUR"
@@ -55,7 +58,7 @@ export function DepotFields({ defaults, isPublic, onIsPublicChange, disabled }: 
       </div>
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-0.5">
-          <Label htmlFor="isPublic">Public depot</Label>
+          <Label htmlFor={`${id}-isPublic`}>Public depot</Label>
           <p className="text-xs text-muted-foreground">
             {isPublic
               ? "Other logged-in users can view this depot (read-only)"
@@ -63,7 +66,7 @@ export function DepotFields({ defaults, isPublic, onIsPublicChange, disabled }: 
           </p>
         </div>
         <Switch
-          id="isPublic"
+          id={`${id}-isPublic`}
           checked={isPublic}
           onCheckedChange={onIsPublicChange}
           disabled={disabled}
@@ -78,7 +81,8 @@ export function depotFieldValues(form: FormData, isPublic: boolean) {
   return {
     name: formText(form, "name"),
     description: formText(form, "description") || null,
-    currency: formText(form, "currency") || "EUR",
+    // Empty stays empty, so a cleared field in the settings fails validation
+    currency: formText(form, "currency"),
     isPublic,
   };
 }

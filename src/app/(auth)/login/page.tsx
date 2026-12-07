@@ -13,20 +13,25 @@ import { authClient } from "@/lib/auth-client";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [error, signIn, pending] = useActionState<string | null, FormData>(async (_prev, form) => {
-    try {
-      const { error: authError } = await authClient.signIn.email({
-        email: formText(form, "email"),
-        password: formText(form, "password"),
-      });
-      if (authError) return authError.message ?? "Invalid email or password";
-    } catch {
-      return "Could not reach the server. Try again.";
-    }
-    router.push("/dashboard");
-    router.refresh();
-    return null;
-  }, null);
+  const [state, signIn, pending] = useActionState<{ error?: string; done?: boolean }, FormData>(
+    async (_prev, form) => {
+      try {
+        const { error: authError } = await authClient.signIn.email({
+          email: formText(form, "email"),
+          password: formText(form, "password"),
+        });
+        if (authError) return { error: authError.message ?? "Invalid email or password" };
+      } catch {
+        return { error: "Could not reach the server. Try again." };
+      }
+      router.push("/dashboard");
+      router.refresh();
+      // Stays disabled while the dashboard loads
+      return { done: true };
+    },
+    {},
+  );
+  const busy = pending || state.done === true;
 
   return (
     <Card className="w-full">
@@ -44,7 +49,7 @@ export default function LoginPage() {
           }}
           className="space-y-4"
         >
-          <FormError message={error} />
+          <FormError message={!pending && state.error} />
 
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
@@ -55,7 +60,7 @@ export default function LoginPage() {
               placeholder="you@example.com"
               required
               autoComplete="email"
-              disabled={pending}
+              disabled={busy}
             />
           </div>
 
@@ -67,12 +72,12 @@ export default function LoginPage() {
               type="password"
               required
               autoComplete="current-password"
-              disabled={pending}
+              disabled={busy}
             />
           </div>
 
-          <Button type="submit" className="w-full" disabled={pending}>
-            {pending ? "Signing in..." : "Sign in"}
+          <Button type="submit" className="w-full" disabled={busy}>
+            {busy ? "Signing in..." : "Sign in"}
           </Button>
         </form>
       </CardContent>
