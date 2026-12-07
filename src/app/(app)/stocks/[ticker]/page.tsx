@@ -3,14 +3,13 @@ import { ExpandableText } from "@/components/expandable-text";
 import { SectionHeader } from "@/components/page-header";
 import { StockFundamentalsCard } from "@/components/stock-fundamentals-card";
 import { StockHeaderActions } from "@/components/stock-header-actions";
-import { StockPositionCard, type DepotPosition } from "@/components/stock-position-card";
+import { StockPositionCard } from "@/components/stock-position-card";
 import { StockPriceChart } from "@/components/stock-price-chart";
 import { Tag } from "@/components/tag";
 import { TickerSearchNav } from "@/components/ticker-search-nav";
 import { formatCurrency, gainLossClass, priceChange } from "@/lib/format";
-import { computeHoldings } from "@/lib/holdings";
-import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { loadStockPage } from "@/lib/stock/stock-page";
 import { cn } from "@/lib/utils";
 
 export default async function StockPage({ params }: { params: Promise<{ ticker: string }> }) {
@@ -18,174 +17,9 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
   const user = await requireUser();
 
   const upper = ticker.toUpperCase();
-
-  const oneYearAgo = new Date();
-  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-
-  const [
-    priceRows,
-    fundamentalsRow,
-    overrideRow,
-    latestPriceRow,
-    stockRow,
-    watchlistEntry,
-    userDepots,
-    tickerTransactions,
-  ] = await Promise.all([
-    prisma.priceCache.findMany({
-      where: { ticker: upper, date: { gte: oneYearAgo } },
-      orderBy: { date: "asc" },
-      select: { date: true, close: true, volume: true, currency: true },
-    }),
-    prisma.fundamentalsCache.findUnique({ where: { ticker: upper } }),
-    prisma.dcfOverride.findUnique({
-      where: { userId_ticker: { userId: user.id, ticker: upper } },
-    }),
-    prisma.priceCache.findFirst({
-      where: { ticker: upper },
-      orderBy: { date: "desc" },
-      select: { close: true, currency: true },
-    }),
-    prisma.stock.findUnique({
-      where: { ticker: upper },
-      select: { name: true, sector: true, industry: true, currency: true },
-    }),
-    // Watchlist entry for this user + ticker
-    prisma.watchlistEntry.findUnique({
-      where: { userId_ticker: { userId: user.id, ticker: upper } },
-      select: { id: true },
-    }),
-    // User's depots for buy dialog
-    prisma.depot.findMany({
-      where: { ownerId: user.id },
-      select: { id: true, name: true, currency: true },
-      orderBy: { name: "asc" },
-    }),
-    // User's transactions for this ticker across all owned depots
-    prisma.transaction.findMany({
-      where: {
-        ticker: upper,
-        depot: { ownerId: user.id },
-        type: { in: ["BUY", "SELL"] },
-      },
-      include: { depot: { select: { id: true, name: true, currency: true } } },
-      orderBy: { date: "asc" },
-    }),
-  ]);
-
-  // Serialize price chart data across RSC boundary
-  const chartData = priceRows.map((r) => ({
-    date: r.date.toISOString().slice(0, 10),
-    close: r.close?.toNumber() ?? null,
-    volume: r.volume ?? null,
-  }));
-
-  // Current price and currency
-  const currentPrice = latestPriceRow?.close?.toNumber() ?? null;
-  const currency = latestPriceRow?.currency ?? stockRow?.currency ?? null;
-
-  const dailyChange = priceChange(
-    priceRows.at(-2)?.close?.toNumber(),
-    priceRows.at(-1)?.close?.toNumber(),
-    currency,
-  );
-
-  // Fundamentals serialization
-  const fundamentalsProps = fundamentalsRow
-    ? {
-        peRatio: fundamentalsRow.peRatio?.toNumber() ?? null,
-        pbRatio: fundamentalsRow.pbRatio?.toNumber() ?? null,
-        debtEquity: fundamentalsRow.debtEquity?.toNumber() ?? null,
-        evEbitda: fundamentalsRow.evEbitda?.toNumber() ?? null,
-        dividendYield: fundamentalsRow.dividendYield?.toNumber() ?? null,
-        eps: fundamentalsRow.eps?.toNumber() ?? null,
-        revenue: fundamentalsRow.revenue != null ? Number(fundamentalsRow.revenue) : null,
-        freeCashFlow:
-          fundamentalsRow.freeCashFlow != null ? Number(fundamentalsRow.freeCashFlow) : null,
-        marketCap: fundamentalsRow.marketCap != null ? Number(fundamentalsRow.marketCap) : null,
-        fetchedAt: fundamentalsRow.fetchedAt.toISOString(),
-      }
-    : {
-        peRatio: null,
-        pbRatio: null,
-        debtEquity: null,
-        evEbitda: null,
-        dividendYield: null,
-        eps: null,
-        revenue: null,
-        freeCashFlow: null,
-        marketCap: null,
-        fetchedAt: null,
-      };
-
-  // DCF props serialization (same pattern as /dcf/[ticker]/page.tsx)
-  const apiDefaults = {
-    fcf: fundamentalsRow?.freeCashFlow != null ? Number(fundamentalsRow.freeCashFlow) : null,
-    sharesOutstanding:
-      fundamentalsRow?.sharesOutstanding != null ? Number(fundamentalsRow.sharesOutstanding) : null,
-  };
-
-  const savedOverride = overrideRow
-    ? {
-        baseFcf: overrideRow.baseFcf?.toNumber() ?? null,
-        growthRate1: overrideRow.growthRate1?.toNumber() ?? null,
-        growthRate2: overrideRow.growthRate2?.toNumber() ?? null,
-        terminalGrowthRate: overrideRow.terminalGrowthRate?.toNumber() ?? null,
-        discountRate: overrideRow.discountRate?.toNumber() ?? null,
-        stage1Years: overrideRow.stage1Years ?? null,
-        stage2Years: overrideRow.stage2Years ?? null,
-      }
-    : null;
-
-  const description = fundamentalsRow?.description ?? null;
-
-  // Compute position data per depot
-  const positions: DepotPosition[] = [];
-  if (currentPrice != null && tickerTransactions.length > 0) {
-    // Group transactions by depotId
-    const byDepot = new Map<string, typeof tickerTransactions>();
-    for (const txn of tickerTransactions) {
-      const group = byDepot.get(txn.depotId) ?? [];
-      group.push(txn);
-      byDepot.set(txn.depotId, group);
-    }
-
-    for (const [depotId, txns] of byDepot) {
-      const depotInfo = txns[0].depot;
-      // computeHoldings expects TxnInput-compatible objects
-      const holdingsMap = computeHoldings(
-        txns.map((t) => ({
-          ticker: t.ticker,
-          type: t.type,
-          quantity: t.quantity,
-          price: t.price,
-          fees: t.fees,
-        })),
-      );
-
-      const holding = holdingsMap.get(upper);
-      if (!holding || holding.quantity.isZero()) continue; // closed position
-
-      const qty = holding.quantity.toNumber();
-      const avgCost = holding.avgCost.toNumber();
-      const totalCost = holding.totalCost.toNumber();
-      const marketValue = qty * currentPrice;
-      const pnl = marketValue - totalCost;
-      const pnlPercent = totalCost !== 0 ? (pnl / totalCost) * 100 : 0;
-
-      positions.push({
-        depotId,
-        depotName: depotInfo.name,
-        depotCurrency: depotInfo.currency,
-        quantity: qty,
-        avgCost,
-        totalCost,
-        marketValue,
-        pnl,
-        pnlPercent,
-      });
-    }
-  }
+  const data = await loadStockPage(upper, user.id);
+  const { stock, currentPrice, currency, chartData, description, positions } = data;
+  const dailyChange = priceChange(chartData.at(-2)?.close, chartData.at(-1)?.close, currency);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
@@ -194,9 +28,7 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-baseline gap-3">
             <h1 className="font-mono text-[22px] leading-tight font-semibold">{upper}</h1>
-            {stockRow?.name && (
-              <span className="text-base text-muted-foreground">{stockRow.name}</span>
-            )}
+            {stock?.name && <span className="text-base text-muted-foreground">{stock.name}</span>}
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {currentPrice != null && currency && (
@@ -223,8 +55,8 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
             ticker={upper}
             currentPrice={currentPrice}
             currency={currency}
-            initialWatchlistId={watchlistEntry?.id ?? null}
-            depots={userDepots.map((d) => ({ id: d.id, name: d.name }))}
+            initialWatchlistId={data.watchlistId}
+            depots={data.depots}
           />
         </div>
       </div>
@@ -236,14 +68,14 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
       <StockPriceChart ticker={upper} currency={currency} initialData={chartData} />
 
       {/* COMPANY INFO SECTION */}
-      {(description || stockRow?.sector || stockRow?.industry) && (
+      {(description || stock?.sector || stock?.industry) && (
         <div>
           <SectionHeader title="About" className="mb-3" />
           <div className="space-y-3 rounded-lg border border-border p-4">
-            {(stockRow?.sector || stockRow?.industry) && (
+            {(stock?.sector || stock?.industry) && (
               <div className="flex flex-wrap gap-2">
-                {stockRow?.sector && <Tag>{stockRow.sector}</Tag>}
-                {stockRow?.industry && <Tag>{stockRow.industry}</Tag>}
+                {stock?.sector && <Tag>{stock.sector}</Tag>}
+                {stock?.industry && <Tag>{stock.industry}</Tag>}
               </div>
             )}
             {description && (
@@ -258,15 +90,15 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
       )}
 
       {/* FUNDAMENTALS SECTION */}
-      <StockFundamentalsCard {...fundamentalsProps} />
+      <StockFundamentalsCard {...data.fundamentals} />
 
       {/* DCF CALCULATOR SECTION */}
       <div>
         <SectionHeader title="DCF valuation" className="mb-3" />
         <DcfCalculator
           ticker={upper}
-          apiDefaults={apiDefaults}
-          savedOverride={savedOverride}
+          apiDefaults={data.dcfDefaults}
+          savedOverride={data.dcfOverride}
           currentPrice={currentPrice}
           currency={currency}
         />

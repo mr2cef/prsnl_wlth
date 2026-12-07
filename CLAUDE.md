@@ -30,6 +30,9 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
 - Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`); FX-Historie: `getFxSeries()`, `rateOnOrBefore()`, `loadTradeDayRates()` (`src/lib/stock/fx-history.ts`)
 - Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
+- Positionen eines Tickers je Depot: `positionsByDepot()` (`src/lib/holdings.ts`); Summen je Währung fürs Dashboard: `summarizeByCurrency()` (`src/lib/depot-summary.ts`)
+- Aktien in Tabellen (Kennzahlen + Sparkline): `loadStockRows()` (`src/lib/stock/stock-rows.ts`); Aktienseite: `loadStockPage()` (`src/lib/stock/stock-page.ts`)
+- Gruppieren: `groupBy()` (`src/lib/utils.ts`), nicht `Map.groupBy` (erst ab Node 21)
 - Performance-Verlauf: `computePerformanceTimeline()` (`src/lib/performance.ts`) lädt Kurse, `convertPrices()` und `replayTimeline()` (`src/lib/performance-timeline.ts`) rechnen rein
 - Yahoo-Kurse in Pence u. ä.: `toMajorUnit()`, `majorCurrency()` (`src/lib/stock/minor-unit.ts`) an jeder Stelle, an der Yahoo-Daten hereinkommen
 - Zeiträume für Charts: `RANGE_PRESETS`, `presetRange()`, `filterByRange()` (`src/lib/chart-range.ts`)

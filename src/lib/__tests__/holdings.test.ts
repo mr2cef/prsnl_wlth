@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
 
-import { computeCashBalance, computeHoldings } from "../holdings";
+import { computeCashBalance, computeHoldings, positionsByDepot } from "../holdings";
 import { cash, inCurrency, trade } from "./fixtures";
 
 describe("computeHoldings", () => {
@@ -231,5 +231,41 @@ describe("computeHoldings with nullable ticker/quantity", () => {
       },
     ]);
     expect(holdings.size).toBe(0);
+  });
+});
+
+describe("positionsByDepot", () => {
+  const inDepot = (depotId: string, txn: ReturnType<typeof trade>) => ({ ...txn, depotId });
+
+  it("values the open position of each depot at the price", () => {
+    const positions = positionsByDepot(
+      [
+        inDepot("a", trade("BUY", "AAPL", 10, 100)),
+        inDepot("b", trade("BUY", "AAPL", 5, 200)),
+        inDepot("a", trade("SELL", "AAPL", 4, 120)),
+      ],
+      "AAPL",
+      new Prisma.Decimal(150),
+    );
+    expect(
+      positions.map((p) => [
+        p.depotId,
+        p.quantity.toNumber(),
+        p.pnl.toNumber(),
+        p.pnlPct.toNumber(),
+      ]),
+    ).toEqual([
+      ["a", 6, 300, 50],
+      ["b", 5, -250, -25],
+    ]);
+  });
+
+  it("leaves out closed positions", () => {
+    const positions = positionsByDepot(
+      [inDepot("a", trade("BUY", "AAPL", 1, 100)), inDepot("a", trade("SELL", "AAPL", 1, 110))],
+      "AAPL",
+      new Prisma.Decimal(150),
+    );
+    expect(positions).toEqual([]);
   });
 });

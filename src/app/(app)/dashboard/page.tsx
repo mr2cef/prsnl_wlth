@@ -5,19 +5,13 @@ import { DepotCard } from "@/components/depot-card";
 import { EmptyState } from "@/components/empty-state";
 import { GroupLabel, PageHeader } from "@/components/page-header";
 import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
-import type { AllocationEntry } from "@/components/portfolio-allocation-chart";
-import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
 import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
 import { Button } from "@/components/ui/button";
-import { Prisma } from "@/generated/prisma/client";
+import { summarizeByCurrency } from "@/lib/depot-summary";
 import { loadDepotValuation } from "@/lib/depot-valuation";
 import { computePerformanceTimeline } from "@/lib/performance";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-
-const ZERO = new Prisma.Decimal(0);
-
-const sum = (values: Prisma.Decimal[]) => values.reduce((a, b) => a.plus(b), ZERO);
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -46,30 +40,13 @@ export default async function DashboardPage() {
     }),
   );
 
-  // Depots in different currencies are not added up
-  const byCurrency = new Map<string, typeof depots>();
-  for (const d of depots) {
-    byCurrency.set(d.depot.currency, [...(byCurrency.get(d.depot.currency) ?? []), d]);
-  }
-  const currencyGroups = [...byCurrency].map(([currency, group]) => {
-    const value = sum(group.map((d) => d.valuation.totalValue));
-    const invested = sum(group.map((d) => d.valuation.invested));
-    // A depot with an unvalued holding has its cost in `invested` but not its value
-    const incomplete = group.some((d) => d.valuation.pnl == null);
-    const pnl = incomplete ? null : value.minus(invested);
-    const summary: CurrencyGroupSummary = {
-      currency,
-      totalMarketValue: value.toNumber(),
-      totalInvested: invested.toNumber(),
-      pnl: pnl?.toNumber() ?? null,
-      pnlPct: pnl && invested.gt(0) ? pnl.dividedBy(invested).times(100).toNumber() : null,
-    };
-    const allocation: AllocationEntry[] = group.map(({ depot, valuation }) => ({
+  const currencyGroups = summarizeByCurrency(
+    depots.map(({ depot, valuation }) => ({
       name: depot.name,
-      value: valuation.totalValue.toNumber(),
-    }));
-    return { summary, allocation, incomplete };
-  });
+      currency: depot.currency,
+      valuation,
+    })),
+  );
 
   return (
     <div className="space-y-4 p-4 md:space-y-6 md:p-6">

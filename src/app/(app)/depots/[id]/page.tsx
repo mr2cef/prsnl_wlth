@@ -9,9 +9,9 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { findDepotForUser } from "@/lib/depot-access";
 import { loadDepotValuation } from "@/lib/depot-valuation";
-import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { getOldestFxTimestamp } from "@/lib/stock/fx-cache";
+import { loadStockRows } from "@/lib/stock/stock-rows";
 import { toHoldingDto } from "@/lib/valuation";
 
 export default async function DepotPage({ params }: { params: Promise<{ id: string }> }) {
@@ -34,27 +34,8 @@ export default async function DepotPage({ params }: { params: Promise<{ id: stri
   const { transactions, valuation } = await loadDepotValuation(depot);
   const tickers = valuation.holdings.map((h) => h.ticker);
 
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-  const [fundamentalsRows, priceHistoryRows, fxTimestamp, canWrite] = await Promise.all([
-    prisma.fundamentalsCache.findMany({
-      where: { ticker: { in: tickers } },
-      select: {
-        ticker: true,
-        peRatio: true,
-        pbRatio: true,
-        dividendYield: true,
-        debtEquity: true,
-        evEbitda: true,
-      },
-    }),
-    // 30-day closes for the sparklines, oldest first
-    prisma.priceCache.findMany({
-      where: { ticker: { in: tickers }, date: { gte: thirtyDaysAgo } },
-      select: { ticker: true, close: true },
-      orderBy: { date: "asc" },
-    }),
+  const [stockRow, fxTimestamp, canWrite] = await Promise.all([
+    loadStockRows(tickers),
     valuation.foreignCurrencies.length > 0
       ? getOldestFxTimestamp(
           valuation.foreignCurrencies.map((c) => ({ from: c, to: depot.currency })),
@@ -62,29 +43,11 @@ export default async function DepotPage({ params }: { params: Promise<{ id: stri
       : null,
     isOwner || findDepotForUser(id, user.id, "write").then((d) => d !== null),
   ]);
-  const fundamentalsMap = new Map(fundamentalsRows.map((row) => [row.ticker, row]));
 
-  const sparklineMap = new Map<string, Array<{ close: number }>>();
-  for (const row of priceHistoryRows) {
-    if (row.close == null) continue;
-    const points = sparklineMap.get(row.ticker) ?? [];
-    points.push({ close: row.close.toNumber() });
-    sparklineMap.set(row.ticker, points);
-  }
-
-  const holdingRows = valuation.holdings.map((h) => {
-    const fundamentals = fundamentalsMap.get(h.ticker);
-    return {
-      ...toHoldingDto(h),
-      peRatio: fundamentals?.peRatio?.toFixed(2) ?? null,
-      pbRatio: fundamentals?.pbRatio?.toFixed(2) ?? null,
-      // Fraction (0.023456); the table shows it as a percentage
-      dividendYield: fundamentals?.dividendYield?.toFixed(6) ?? null,
-      debtEquity: fundamentals?.debtEquity?.toFixed(2) ?? null,
-      evEbitda: fundamentals?.evEbitda?.toFixed(2) ?? null,
-      sparklineData: sparklineMap.get(h.ticker) ?? [],
-    };
-  });
+  const holdingRows = valuation.holdings.map((h) => ({
+    ...toHoldingDto(h),
+    ...stockRow(h.ticker),
+  }));
 
   const sellOptions = valuation.holdings.map((h) => ({
     symbol: h.ticker,

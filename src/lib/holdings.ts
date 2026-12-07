@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { groupBy } from "@/lib/utils";
 
 export interface Holding {
   ticker: string;
@@ -191,4 +192,42 @@ export function computeCashFlows(transactions: TxnInput[]): CashFlows {
 
 export function computeCashBalance(transactions: TxnInput[]): Prisma.Decimal {
   return computeCashFlows(transactions).cash;
+}
+
+/** An open position of one ticker in one depot, in the listing currency. */
+export interface DepotPositionValue {
+  depotId: string;
+  quantity: Prisma.Decimal;
+  /** Cost in the depot currency at the trade-day rates. */
+  depotCost: Prisma.Decimal;
+  avgCost: Prisma.Decimal;
+  totalCost: Prisma.Decimal;
+  marketValue: Prisma.Decimal;
+  pnl: Prisma.Decimal;
+  /** Percent of totalCost; 0 for a position without cost. */
+  pnlPct: Prisma.Decimal;
+}
+
+/**
+ * Open positions of `ticker` per depot, valued at `price`. Closed positions are left out.
+ *
+ * @param transactions - Trades of the ticker across depots, sorted by date ASC
+ */
+export function positionsByDepot(
+  transactions: Array<TxnInput & { depotId: string }>,
+  ticker: string,
+  price: Prisma.Decimal,
+): DepotPositionValue[] {
+  const byDepot = groupBy(transactions, (t) => t.depotId);
+  return [...byDepot].flatMap(([depotId, txns]) => {
+    const holding = computeHoldings(txns).get(ticker);
+    if (!holding) return [];
+    const marketValue = holding.quantity.times(price);
+    const pnl = marketValue.minus(holding.totalCost);
+    const pnlPct = holding.totalCost.isZero()
+      ? new Prisma.Decimal(0)
+      : pnl.dividedBy(holding.totalCost).times(100);
+    const { quantity, avgCost, totalCost, depotCost } = holding;
+    return [{ depotId, quantity, avgCost, totalCost, depotCost, marketValue, pnl, pnlPct }];
+  });
 }

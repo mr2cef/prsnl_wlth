@@ -1,18 +1,7 @@
 import { SectionHeader } from "@/components/page-header";
 import { Money } from "@/components/value";
 import { formatCurrency, formatPercent, formatQuantity, gainLossClass } from "@/lib/format";
-
-export interface DepotPosition {
-  depotId: string;
-  depotName: string;
-  depotCurrency: string;
-  quantity: number;
-  avgCost: number;
-  totalCost: number;
-  marketValue: number; // quantity * currentPrice
-  pnl: number; // marketValue - totalCost
-  pnlPercent: number; // (marketValue - totalCost) / totalCost * 100
-}
+import type { DepotPosition } from "@/lib/stock/stock-page";
 
 interface StockPositionCardProps {
   positions: DepotPosition[];
