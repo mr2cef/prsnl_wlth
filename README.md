@@ -34,7 +34,7 @@ Open [http://localhost:3000](http://localhost:3000) and log in with `admin@depot
 
 ## Environment Variables
 
-All five variables are required. Copy `.env.example` to `.env` and set each one.
+All four variables are required. Copy `.env.example` to `.env` and set each one.
 
 | Variable              | Purpose                          | How to get it                                                        | Example                 | Required |
 | --------------------- | -------------------------------- | -------------------------------------------------------------------- | ----------------------- | -------- |
