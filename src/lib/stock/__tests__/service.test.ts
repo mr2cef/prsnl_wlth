@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("@/lib/stock/cache", () => ({
   readCachedQuote: vi.fn(),
   readCachedFundamentals: vi.fn(),
@@ -17,7 +19,11 @@ import {
   writePriceCache,
 } from "@/lib/stock/cache";
 import type { StockFundamentals, StockQuote } from "@/lib/stock/provider";
-import { getCachedFundamentals, getCachedQuote } from "@/lib/stock/service";
+import {
+  getCachedFundamentals,
+  getCachedQuote,
+  refreshFundamentalsLater,
+} from "@/lib/stock/service";
 import { yahooProvider } from "@/lib/stock/yahoo-provider";
 
 const yahoo = vi.mocked(yahooProvider);
@@ -86,5 +92,25 @@ describe("getCachedFundamentals", () => {
     yahoo.getFundamentals.mockResolvedValue(fundamentals);
     expect(await getCachedFundamentals("AAPL")).toBe(fundamentals);
     expect(writeFundamentalsCache).toHaveBeenCalledWith("AAPL", fundamentals);
+  });
+});
+
+describe("refreshFundamentalsLater", () => {
+  it("fetches the given tickers one after another after the response", async () => {
+    vi.useFakeTimers();
+    yahoo.getFundamentals.mockResolvedValue(fundamentals);
+    refreshFundamentalsLater(["A", "B"]);
+    const task = vi.mocked(after).mock.calls[0][0] as () => Promise<void>;
+    const done = task();
+    await vi.runAllTimersAsync();
+    await done;
+    expect(yahoo.getFundamentals.mock.calls.map(([t]) => t)).toEqual(["A", "B"]);
+    expect(writeFundamentalsCache).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it("schedules nothing when all fundamentals are fresh", () => {
+    refreshFundamentalsLater([]);
+    expect(after).not.toHaveBeenCalled();
   });
 });

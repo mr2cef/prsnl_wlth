@@ -4,7 +4,8 @@ import { type Prisma } from "@/generated/prisma/client";
 import { positionsByDepot } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
 
-import { readFundamentals } from "./cache";
+import { fundamentalsStale, readFundamentals } from "./cache";
+import { refreshFundamentalsLater } from "./service";
 
 /** An open position in one depot, serialized for the stock page. */
 export interface DepotPosition {
@@ -60,6 +61,8 @@ export async function loadStockPage(ticker: string, userId: string) {
         orderBy: { date: "asc" },
       }),
     ]);
+
+  if (fundamentalsStale(fundamentals?.fetchedAt)) refreshFundamentalsLater([ticker]);
 
   const depotById = new Map(depots.map((d) => [d.id, d]));
   const positions: DepotPosition[] = latest?.close

@@ -2,6 +2,9 @@ import { subDays } from "date-fns";
 
 import { prisma } from "@/lib/prisma";
 
+import { fundamentalsStale } from "./cache";
+import { refreshFundamentalsLater } from "./service";
+
 /** Cached KPIs as fixed-point strings and the last 30 closes, for tables of many stocks. */
 export interface StockRowData {
   peRatio: string | null;
@@ -26,7 +29,8 @@ const EMPTY: StockRowData = {
 };
 
 /**
- * KPIs and sparkline per ticker in two queries, never one per row.
+ * KPIs and sparkline per ticker in two queries, never one per row. Schedules a background
+ * refresh of missing or stale KPIs.
  * Returns a lookup; a ticker without cached data gets nulls and an empty sparkline.
  */
 export async function loadStockRows(tickers: string[]): Promise<(ticker: string) => StockRowData> {
@@ -40,6 +44,7 @@ export async function loadStockRows(tickers: string[]): Promise<(ticker: string)
         dividendYield: true,
         debtEquity: true,
         evEbitda: true,
+        fetchedAt: true,
       },
     }),
     prisma.priceCache.findMany({
@@ -61,6 +66,10 @@ export async function loadStockRows(tickers: string[]): Promise<(ticker: string)
     row.debtEquity = f.debtEquity?.toFixed(2) ?? null;
     row.evEbitda = f.evEbitda?.toFixed(2) ?? null;
   }
+  // Missing or old fundamentals are fetched after the response, for the next visit
+  const fetchedAt = new Map(fundamentals.map((f) => [f.ticker, f.fetchedAt]));
+  refreshFundamentalsLater(tickers.filter((t) => fundamentalsStale(fetchedAt.get(t))));
+
   // Decimal cannot cross the RSC boundary; a sparkline only needs the shape
   for (const c of closes) {
     if (c.close != null) rows.get(c.ticker)?.sparklineData.push({ close: c.close.toNumber() });

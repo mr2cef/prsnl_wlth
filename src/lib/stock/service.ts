@@ -96,3 +96,32 @@ export async function warmTickerCacheOnAdd(ticker: string): Promise<void> {
   if (quote === null) await warmTickerCache(ticker);
   else after(() => warmTickerCache(ticker));
 }
+
+/** Pause between tickers in background refreshes: Yahoo answers bursts with 429. */
+const BACKGROUND_DELAY_MS = 500;
+const pause = () => new Promise((resolve) => setTimeout(resolve, BACKGROUND_DELAY_MS));
+
+/**
+ * For pages that show fundamentals: the given (missing or stale) ones are fetched one
+ * ticker after another once the response is sent, so the next visit shows them.
+ */
+export function refreshFundamentalsLater(tickers: string[]): void {
+  if (tickers.length === 0) return;
+  after(async () => {
+    for (const ticker of tickers) {
+      await refreshFundamentals(ticker);
+      await pause();
+    }
+  });
+}
+
+/** After an import: quotes and fundamentals of all tickers, one after another. */
+export function refreshTickersLater(tickers: string[]): void {
+  if (tickers.length === 0) return;
+  after(async () => {
+    for (const ticker of tickers) {
+      await Promise.all([refreshQuote(ticker), refreshFundamentals(ticker)]);
+      await pause();
+    }
+  });
+}
