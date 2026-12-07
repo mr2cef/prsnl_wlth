@@ -1,18 +1,12 @@
 "use client";
 
-import { X, Tag as TagIcon, Plus } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { Sparkline } from "@/components/sparkline";
 import { Tag } from "@/components/tag";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -23,16 +17,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Money } from "@/components/value";
-import { api, toastError } from "@/lib/api-client";
+import { TagBadge, TagEditor, TagFilter } from "@/components/watchlist-tags";
+import { api, type TagDto } from "@/lib/api-client";
 import { formatKpi, formatYield } from "@/lib/format-kpi";
-import { TAG_COLORS, getTagColor } from "@/lib/tag-colors";
-import { cn } from "@/lib/utils";
 
 export interface WatchlistRow {
   id: string;
   ticker: string;
   name: string | null;
-  tags: Array<{ id: string; name: string; color: string | null }>;
+  tags: TagDto[];
   currentPrice: string | null;
   currency: string | null;
   peRatio: string | null; // toFixed(2) or null
@@ -43,188 +36,11 @@ export interface WatchlistRow {
 
 interface WatchlistTableProps {
   rows: WatchlistRow[];
-  allTags: Array<{ id: string; name: string; color: string | null }>;
+  allTags: TagDto[];
   ownedTickers: string[];
   onRemove: (id: string) => void;
-  onTagsUpdated: (
-    entryId: string,
-    newTags: Array<{ id: string; name: string; color: string | null }>,
-  ) => void;
-  onTagCreated: (tag: { id: string; name: string; color: string | null }) => void;
-}
-
-function TagDot({ color }: { color: string | null }) {
-  return (
-    <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${getTagColor(color).dot}`} />
-  );
-}
-
-function TagBadge({ tag }: { tag: { name: string; color: string | null } }) {
-  return (
-    <Tag>
-      <TagDot color={tag.color} />
-      {tag.name}
-    </Tag>
-  );
-}
-
-interface TagEditorProps {
-  entryId: string;
-  entryTags: Array<{ id: string; name: string; color: string | null }>;
-  allTags: Array<{ id: string; name: string; color: string | null }>;
-  onTagsUpdated: (
-    entryId: string,
-    newTags: Array<{ id: string; name: string; color: string | null }>,
-  ) => void;
-  onTagCreated: (tag: { id: string; name: string; color: string | null }) => void;
-}
-
-function TagEditor({ entryId, entryTags, allTags, onTagsUpdated, onTagCreated }: TagEditorProps) {
-  const [open, setOpen] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(entryTags.map((t) => t.id)));
-  const [newTagName, setNewTagName] = useState("");
-  const [newTagColor, setNewTagColor] = useState<string>("gray");
-  const [saving, setSaving] = useState(false);
-  const [creating, setCreating] = useState(false);
-
-  async function handleSave() {
-    setSaving(true);
-    try {
-      await api.watchlist.setTags(entryId, [...selectedIds]);
-      onTagsUpdated(
-        entryId,
-        allTags.filter((t) => selectedIds.has(t.id)),
-      );
-      setOpen(false);
-    } catch (err) {
-      // The dialog stays open, so the user can try again
-      toastError(err, "Could not save tags");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleCreateTag() {
-    const name = newTagName.trim();
-    if (!name) return;
-    setCreating(true);
-    const tag = await api.watchlist.createTag({ name, color: newTagColor }).catch(() => null);
-    setCreating(false);
-    if (tag) {
-      onTagCreated(tag);
-      setSelectedIds((prev) => new Set([...prev, tag.id]));
-      setNewTagName("");
-      setNewTagColor("gray");
-    }
-  }
-
-  function toggleTag(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  function handleOpenChange(isOpen: boolean) {
-    if (isOpen) {
-      setSelectedIds(new Set(entryTags.map((t) => t.id)));
-      setNewTagName("");
-      setNewTagColor("gray");
-    }
-    setOpen(isOpen);
-  }
-
-  return (
-    <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="ml-1 h-6 w-6 flex-shrink-0 p-0">
-          <TagIcon className="h-3 w-3" />
-          <span className="sr-only">Edit tags</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        className="w-60 p-2"
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        <p className="mb-2 px-1 text-xs font-medium text-muted-foreground">Assign tags</p>
-        <div className="mb-2 max-h-36 space-y-1 overflow-y-auto">
-          {allTags.length === 0 && (
-            <p className="px-1 text-xs text-muted-foreground">No tags yet. Create one below.</p>
-          )}
-          {allTags.map((tag) => {
-            const c = getTagColor(tag.color);
-            return (
-              <button
-                key={tag.id}
-                type="button"
-                onClick={() => toggleTag(tag.id)}
-                className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-accent"
-              >
-                <span
-                  className={`inline-block h-3 w-3 flex-shrink-0 rounded-sm border ${
-                    selectedIds.has(tag.id)
-                      ? `${c.dot} border-transparent`
-                      : "border-muted-foreground"
-                  }`}
-                />
-                <span className={`flex-1 ${selectedIds.has(tag.id) ? "font-medium" : ""}`}>
-                  {tag.name}
-                </span>
-                <TagDot color={tag.color} />
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mb-2 border-t pt-2">
-          <p className="mb-1.5 px-1 text-xs font-medium text-muted-foreground">New tag</p>
-          <div className="mb-2 flex gap-1 px-1">
-            {TAG_COLORS.map((c) => (
-              <button
-                key={c.key}
-                type="button"
-                title={c.label}
-                onClick={() => setNewTagColor(c.key)}
-                className={`h-4 w-4 rounded-full ${c.dot} ring-offset-1 transition-all ${
-                  newTagColor === c.key ? "ring-2 ring-foreground" : "opacity-60 hover:opacity-100"
-                }`}
-              />
-            ))}
-          </div>
-          <div className="flex gap-1">
-            <Input
-              placeholder="Tag name..."
-              value={newTagName}
-              onChange={(e) => setNewTagName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleCreateTag();
-                }
-              }}
-              className="h-7 text-xs"
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 flex-shrink-0 px-2"
-              onClick={handleCreateTag}
-              disabled={!newTagName.trim() || creating}
-            >
-              <Plus className="h-3 w-3" />
-            </Button>
-          </div>
-        </div>
-
-        <Button size="sm" className="h-7 w-full" onClick={handleSave} disabled={saving}>
-          {saving ? "Saving..." : "Save"}
-        </Button>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  onTagsUpdated: (entryId: string, tags: TagDto[]) => void;
+  onTagCreated: (tag: TagDto) => void;
 }
 
 export function WatchlistTable({
@@ -236,15 +52,6 @@ export function WatchlistTable({
   onTagCreated,
 }: WatchlistTableProps) {
   const [selectedTagIds, setSelectedTagIds] = useState<Set<string>>(new Set());
-
-  function toggleFilter(id: string) {
-    setSelectedTagIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
 
   async function handleRemove(id: string) {
     const removed = await api.watchlist.remove(id).then(
@@ -261,40 +68,7 @@ export function WatchlistTable({
 
   return (
     <div className="space-y-4">
-      {allTags.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-muted-foreground">Filter:</span>
-          {allTags.map((tag) => {
-            const active = selectedTagIds.has(tag.id);
-            return (
-              <button
-                key={tag.id}
-                type="button"
-                onClick={() => toggleFilter(tag.id)}
-                aria-pressed={active}
-                className={cn(
-                  "inline-flex h-6 items-center gap-1.5 rounded-sm border px-2 text-xs font-medium transition-colors",
-                  active
-                    ? "border-foreground/40 bg-secondary text-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <TagDot color={tag.color} />
-                {tag.name}
-              </button>
-            );
-          })}
-          {selectedTagIds.size > 0 && (
-            <button
-              type="button"
-              onClick={() => setSelectedTagIds(new Set())}
-              className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-      )}
+      <TagFilter tags={allTags} selected={selectedTagIds} onChange={setSelectedTagIds} />
 
       <div>
         <Table>
