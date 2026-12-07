@@ -1,6 +1,6 @@
 import { computeHoldings } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
-import { getCachedFxRate } from "@/lib/stock/fx-service";
+import { getCachedFxRate } from "@/lib/stock/fx-rate";
 import { getCachedQuoteSWR } from "@/lib/stock/service";
 import { valueDepot, type DepotValuation } from "@/lib/valuation";
 

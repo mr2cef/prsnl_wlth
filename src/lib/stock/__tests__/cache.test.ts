@@ -1,3 +1,4 @@
+import { Decimal } from "@prisma/client/runtime/client";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock prisma before importing the module under test
@@ -19,12 +20,11 @@ vi.mock("@/lib/prisma", () => ({
 
 import { prisma } from "@/lib/prisma";
 import {
-  isPriceStale,
-  isFundamentalsStale,
-  writePriceCache,
+  isStale,
+  readCachedFundamentals,
+  readCachedQuote,
   writeFundamentalsCache,
-  readLatestPrice,
-  readFundamentals,
+  writePriceCache,
 } from "@/lib/stock/cache";
 import type { StockQuote, StockFundamentals } from "@/lib/stock/provider";
 
@@ -41,108 +41,72 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
 });
 
-// ────────────────────────────────────────────────────────────────────────────
-// isPriceStale
-// ────────────────────────────────────────────────────────────────────────────
+describe("isStale", () => {
+  const DAY = 24 * 60 * 60 * 1000;
 
-describe("isPriceStale", () => {
-  it("returns true when no cache entry exists", async () => {
-    mockPrisma.priceCache.findFirst.mockResolvedValue(null);
-    const result = await isPriceStale("AAPL");
-    expect(result).toBe(true);
+  it("is stale without an entry", () => {
+    expect(isStale(null, DAY)).toBe(true);
   });
 
-  it("returns false when entry is 12 hours old (within 24h TTL)", async () => {
-    const twelveHoursAgo = new Date(NOW - 12 * 60 * 60 * 1000);
-    mockPrisma.priceCache.findFirst.mockResolvedValue({
-      ticker: "AAPL",
-      date: twelveHoursAgo,
-      close: "150.00",
-      currency: "USD",
-    });
-    const result = await isPriceStale("AAPL");
-    expect(result).toBe(false);
-  });
-
-  it("returns true when entry is 25 hours old (past 24h TTL)", async () => {
-    const twentyFiveHoursAgo = new Date(NOW - 25 * 60 * 60 * 1000);
-    mockPrisma.priceCache.findFirst.mockResolvedValue({
-      ticker: "AAPL",
-      date: twentyFiveHoursAgo,
-      close: "150.00",
-      currency: "USD",
-    });
-    const result = await isPriceStale("AAPL");
-    expect(result).toBe(true);
-  });
-
-  it("uses date field (not fetchedAt) for TTL — the PriceCache asymmetry", async () => {
-    // PriceCache uses `date`; FundamentalsCache uses `fetchedAt` — different fields
-    const recentDate = new Date(NOW - 1 * 60 * 60 * 1000); // 1 hour ago
-    mockPrisma.priceCache.findFirst.mockResolvedValue({
-      ticker: "AAPL",
-      date: recentDate,
-      close: "150.00",
-      currency: "USD",
-    });
-    const result = await isPriceStale("AAPL");
-    expect(result).toBe(false);
-    // Verify correct query: orders by date desc, returns first (most recent)
-    expect(mockPrisma.priceCache.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { ticker: "AAPL" },
-        orderBy: { date: "desc" },
-      }),
-    );
+  it("is fresh within the TTL and stale after it", () => {
+    expect(isStale(new Date(NOW - 12 * 60 * 60 * 1000), DAY)).toBe(false);
+    expect(isStale(new Date(NOW - 25 * 60 * 60 * 1000), DAY)).toBe(true);
   });
 });
 
-// ────────────────────────────────────────────────────────────────────────────
-// isFundamentalsStale
-// ────────────────────────────────────────────────────────────────────────────
-
-describe("isFundamentalsStale", () => {
-  it("returns true when no cache entry exists", async () => {
-    mockPrisma.fundamentalsCache.findUnique.mockResolvedValue(null);
-    const result = await isFundamentalsStale("SAP.DE");
-    expect(result).toBe(true);
+describe("readCachedQuote", () => {
+  it("maps the latest row and judges staleness by its date", async () => {
+    mockPrisma.priceCache.findFirst.mockResolvedValue({
+      ticker: "AAPL",
+      date: new Date(NOW - 25 * 60 * 60 * 1000),
+      close: new Decimal("150.25"),
+      currency: "USD",
+    });
+    expect(await readCachedQuote("AAPL")).toEqual({
+      quote: {
+        ticker: "AAPL",
+        price: 150.25,
+        currency: "USD",
+        name: null,
+        exchange: null,
+        marketState: null,
+      },
+      stale: true,
+    });
   });
 
-  it("returns false when fetchedAt is 3 days old (within 7-day TTL)", async () => {
-    const threeDaysAgo = new Date(NOW - 3 * 24 * 60 * 60 * 1000);
-    mockPrisma.fundamentalsCache.findUnique.mockResolvedValue({
-      ticker: "SAP.DE",
-      fetchedAt: threeDaysAgo,
-      peRatio: "25.5",
-    });
-    const result = await isFundamentalsStale("SAP.DE");
-    expect(result).toBe(false);
+  it("is null and stale for a ticker never cached", async () => {
+    mockPrisma.priceCache.findFirst.mockResolvedValue(null);
+    expect(await readCachedQuote("NEW")).toEqual({ quote: null, stale: true });
   });
+});
 
-  it("returns true when fetchedAt is 8 days old (past 7-day TTL)", async () => {
-    const eightDaysAgo = new Date(NOW - 8 * 24 * 60 * 60 * 1000);
+describe("readCachedFundamentals", () => {
+  it("returns ratios as numbers and is fresh within a week of fetchedAt", async () => {
     mockPrisma.fundamentalsCache.findUnique.mockResolvedValue({
-      ticker: "SAP.DE",
-      fetchedAt: eightDaysAgo,
-      peRatio: "25.5",
+      ticker: "AAPL",
+      peRatio: new Decimal("28.5"),
+      pbRatio: null,
+      evEbitda: null,
+      debtEquity: null,
+      dividendYield: new Decimal("0.006"),
+      eps: null,
+      revenue: BigInt(400),
+      freeCashFlow: null,
+      marketCap: null,
+      sharesOutstanding: null,
+      totalDebt: null,
+      totalCash: null,
+      description: null,
+      fetchedAt: new Date(NOW - 3 * 24 * 60 * 60 * 1000),
     });
-    const result = await isFundamentalsStale("SAP.DE");
-    expect(result).toBe(true);
-  });
-
-  it("uses fetchedAt field (not date) for TTL — the FundamentalsCache asymmetry", async () => {
-    // FundamentalsCache is a single "latest" record per ticker — no date series
-    const recentFetch = new Date(NOW - 1 * 24 * 60 * 60 * 1000); // 1 day ago
-    mockPrisma.fundamentalsCache.findUnique.mockResolvedValue({
-      ticker: "SAP.DE",
-      fetchedAt: recentFetch,
+    const { fundamentals, stale } = await readCachedFundamentals("AAPL");
+    expect(stale).toBe(false);
+    expect(fundamentals).toMatchObject({
+      peRatio: 28.5,
+      dividendYield: 0.006,
+      revenue: BigInt(400),
     });
-    await isFundamentalsStale("SAP.DE");
-    expect(mockPrisma.fundamentalsCache.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { ticker: "SAP.DE" },
-      }),
-    );
   });
 });
 
@@ -304,56 +268,5 @@ describe("writeFundamentalsCache", () => {
       marketCap: fundamentals.marketCap,
     });
     expect(call.create.fetchedAt).toBeInstanceOf(Date);
-  });
-});
-
-// ────────────────────────────────────────────────────────────────────────────
-// readLatestPrice
-// ────────────────────────────────────────────────────────────────────────────
-
-describe("readLatestPrice", () => {
-  it("returns null when no price exists", async () => {
-    mockPrisma.priceCache.findFirst.mockResolvedValue(null);
-    const result = await readLatestPrice("AAPL");
-    expect(result).toBeNull();
-  });
-
-  it("returns the most recent PriceCache row", async () => {
-    const row = {
-      ticker: "AAPL",
-      date: new Date(NOW),
-      close: 150.25,
-      open: null,
-      high: null,
-      low: null,
-      volume: null,
-      currency: "USD",
-    };
-    mockPrisma.priceCache.findFirst.mockResolvedValue(row);
-    const result = await readLatestPrice("AAPL");
-    expect(result).toEqual(row);
-  });
-});
-
-// ────────────────────────────────────────────────────────────────────────────
-// readFundamentals
-// ────────────────────────────────────────────────────────────────────────────
-
-describe("readFundamentals", () => {
-  it("returns null when no fundamentals exist", async () => {
-    mockPrisma.fundamentalsCache.findUnique.mockResolvedValue(null);
-    const result = await readFundamentals("SAP.DE");
-    expect(result).toBeNull();
-  });
-
-  it("returns the FundamentalsCache row", async () => {
-    const row = {
-      ticker: "SAP.DE",
-      peRatio: "25.5",
-      fetchedAt: new Date(NOW),
-    };
-    mockPrisma.fundamentalsCache.findUnique.mockResolvedValue(row);
-    const result = await readFundamentals("SAP.DE");
-    expect(result).toEqual(row);
   });
 });
