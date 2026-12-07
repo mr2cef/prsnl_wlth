@@ -3,17 +3,14 @@
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useState } from "react";
 
+import { DepotFields, depotFieldValues } from "@/components/depot-fields";
 import { DepotShareManager } from "@/components/depot-share-manager";
 import { FormError, FormSuccess } from "@/components/form-message";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
-import { api, errorMessage, formText } from "@/lib/api-client";
+import { api, errorMessage } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 export interface DepotSettingsValues {
@@ -33,12 +30,7 @@ export function DepotSettings({ depot }: { depot: DepotSettingsValues }) {
   const [saved, save, isSaving] = useActionState<{ error?: string; success?: string }, FormData>(
     async (_prev, form) => {
       try {
-        await api.depots.update(depotId, {
-          name: formText(form, "name"),
-          description: formText(form, "description") || null,
-          isPublic,
-          currency: formText(form, "currency"),
-        });
+        await api.depots.update(depotId, depotFieldValues(form, isPublic));
         // Reload the server props (header, depot page in the router cache)
         router.refresh();
         return { success: "Depot settings saved" };
@@ -69,39 +61,12 @@ export function DepotSettings({ depot }: { depot: DepotSettingsValues }) {
           >
             <FormError message={saved.error} />
             <FormSuccess message={saved.success} />
-            <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" name="name" defaultValue={depot.name} required maxLength={100} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                name="description"
-                defaultValue={depot.description ?? ""}
-                rows={3}
-                maxLength={500}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="currency">Base currency</Label>
-              <Input
-                id="currency"
-                name="currency"
-                defaultValue={depot.currency}
-                maxLength={3}
-                className="w-24"
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <Label htmlFor="isPublic">Public depot</Label>
-                <p className="text-xs text-muted-foreground">
-                  Other logged-in users can view this depot (read-only)
-                </p>
-              </div>
-              <Switch id="isPublic" checked={isPublic} onCheckedChange={setIsPublic} />
-            </div>
+            <DepotFields
+              defaults={depot}
+              isPublic={isPublic}
+              onIsPublicChange={setIsPublic}
+              disabled={isSaving}
+            />
             <Button type="submit" disabled={isSaving}>
               {isSaving ? "Saving..." : "Save changes"}
             </Button>

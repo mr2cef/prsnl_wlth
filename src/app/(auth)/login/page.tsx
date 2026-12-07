@@ -1,43 +1,37 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useActionState } from "react";
 
 import { FormError } from "@/components/form-message";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formText } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    setIsLoading(true);
-
-    const formData = new FormData(event.currentTarget);
-    const email = formData.get("email") as string;
-    const password = formData.get("password") as string;
-
-    const { error: authError } = await authClient.signIn.email({
-      email,
-      password,
-    });
-
-    if (authError) {
-      setError(authError.message ?? "Invalid email or password");
-      setIsLoading(false);
-      return;
-    }
-
-    router.push("/dashboard");
-    router.refresh();
-  }
+  const [state, signIn, pending] = useActionState<{ error?: string; done?: boolean }, FormData>(
+    async (_prev, form) => {
+      try {
+        const { error: authError } = await authClient.signIn.email({
+          email: formText(form, "email"),
+          password: formText(form, "password"),
+        });
+        if (authError) return { error: authError.message ?? "Invalid email or password" };
+      } catch {
+        return { error: "Could not reach the server. Try again." };
+      }
+      router.push("/dashboard");
+      router.refresh();
+      // Stays disabled while the dashboard loads
+      return { done: true };
+    },
+    {},
+  );
+  const busy = pending || state.done === true;
 
   return (
     <Card className="w-full">
@@ -46,8 +40,16 @@ export default function LoginPage() {
         <CardDescription>Enter your email and password to access your depots</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <FormError message={error} />
+        <form
+          onSubmit={(e) => {
+            // Without the automatic reset, a failed attempt keeps the email
+            e.preventDefault();
+            const form = new FormData(e.currentTarget);
+            startTransition(() => signIn(form));
+          }}
+          className="space-y-4"
+        >
+          <FormError message={!pending && state.error} />
 
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
@@ -58,7 +60,7 @@ export default function LoginPage() {
               placeholder="you@example.com"
               required
               autoComplete="email"
-              disabled={isLoading}
+              disabled={busy}
             />
           </div>
 
@@ -70,12 +72,12 @@ export default function LoginPage() {
               type="password"
               required
               autoComplete="current-password"
-              disabled={isLoading}
+              disabled={busy}
             />
           </div>
 
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? "Signing in..." : "Sign in"}
+          <Button type="submit" className="w-full" disabled={busy}>
+            {busy ? "Signing in..." : "Sign in"}
           </Button>
         </form>
       </CardContent>
