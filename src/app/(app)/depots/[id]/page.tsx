@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import { DepotVisibility } from "@/components/depot-card";
 import { DepotPageClient } from "@/components/depot-page-client";
+import { DepotRefreshButton } from "@/components/depot-refresh-button";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { findDepotForUser } from "@/lib/depot-access";
@@ -90,14 +91,17 @@ export default async function DepotPage({ params }: { params: Promise<{ id: stri
           ) : undefined
         }
         actions={
-          isOwner && (
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/depots/${id}/settings`}>
-                <Settings className="h-4 w-4" />
-                Settings
-              </Link>
-            </Button>
-          )
+          <div className="flex gap-2">
+            <DepotRefreshButton depotId={id} />
+            {isOwner && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/depots/${id}/settings`}>
+                  <Settings className="h-4 w-4" />
+                  Settings
+                </Link>
+              </Button>
+            )}
+          </div>
         }
       />
 

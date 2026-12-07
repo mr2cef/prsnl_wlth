@@ -125,3 +125,16 @@ export function refreshTickersLater(tickers: string[]): void {
     }
   });
 }
+/** Tickers refreshed in parallel when the user asks; small, so Yahoo does not throttle. */
+const MANUAL_CONCURRENCY = 4;
+
+/** Fresh quotes and fundamentals now, regardless of their age (the "Refresh" button). */
+export async function refreshTickersNow(tickers: string[]): Promise<void> {
+  for (let i = 0; i < tickers.length; i += MANUAL_CONCURRENCY) {
+    await Promise.all(
+      tickers
+        .slice(i, i + MANUAL_CONCURRENCY)
+        .map((t) => Promise.all([refreshQuote(t), refreshFundamentals(t)])),
+    );
+  }
+}

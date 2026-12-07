@@ -20,7 +20,7 @@ const pair = (fromCurrency: string, toCurrency: string) => ({
 });
 
 /** Fetches the live rate from Yahoo ("EURUSD=X") and caches it; once per pair at a time. */
-async function refreshFxRate(fromCurrency: string, toCurrency: string): Promise<void> {
+export async function refreshFxRate(fromCurrency: string, toCurrency: string): Promise<void> {
   const key = `${fromCurrency}${toCurrency}`;
   if (refreshing.has(key)) return;
   refreshing.add(key);

@@ -29,7 +29,8 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Transaktionen: `TransactionInputSchema`, `toTransactionsCreateData()` (mit Kurs des Handelstags), `tradeDayFxRates()`, `fxRateUpdates()`, `ensureStocks()` (`src/lib/transactions.ts`)
 - Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
 - Kurse und Fundamentaldaten: `getCachedQuoteSWR()` in Seiten (blockiert nie), `getCachedQuote()`/`getCachedFundamentals()` wo auf frische Daten gewartet wird (`src/lib/stock/service.ts`); Cache lesen: `readCachedQuote()`, `readCachedFundamentals()` (`src/lib/stock/cache.ts`)
-- Aktueller FX-Kurs: `getCachedFxRate()`, `getOldestFxTimestamp()` (`src/lib/stock/fx-rate.ts`)
+- Aktueller FX-Kurs: `getCachedFxRate()`, `getOldestFxTimestamp()`, `refreshFxRate()` (`src/lib/stock/fx-rate.ts`)
+- Kursdaten nachladen: `refreshFundamentalsLater()`, `refreshTickersLater()` nach der Antwort, `refreshTickersNow()` sofort (`src/lib/stock/service.ts`); manuelles Aktualisieren begrenzen: `claimRefresh()` (`src/lib/refresh-limit.ts`)
 - Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`); FX-Historie: `getFxSeries()`, `rateOnOrBefore()`, `loadTradeDayRates()` (`src/lib/stock/fx-history.ts`)
 - Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
 - Positionen eines Tickers je Depot: `positionsByDepot()` (`src/lib/holdings.ts`); Summen je Währung fürs Dashboard: `summarizeByCurrency()` (`src/lib/depot-summary.ts`)
