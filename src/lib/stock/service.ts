@@ -1,7 +1,6 @@
 /**
- * Stock data from the cache, refreshed from the providers when stale: Yahoo first,
- * Finnhub when Yahoo has nothing or fails. Never throws to the caller; when no provider
- * answers, the last cached value is returned.
+ * Stock data from the cache, refreshed from Yahoo when stale. Never throws to the
+ * caller; when Yahoo has nothing, the last cached value is returned.
  */
 
 import { after } from "next/server";
@@ -12,30 +11,11 @@ import {
   writeFundamentalsCache,
   writePriceCache,
 } from "./cache";
-import { finnhubProvider } from "./finnhub-provider";
-import type { StockFundamentals, StockProvider, StockQuote } from "./provider";
+import type { StockFundamentals, StockQuote } from "./provider";
 import { yahooProvider } from "./yahoo-provider";
 
-const PROVIDERS: StockProvider[] = [yahooProvider, finnhubProvider];
-
-/** The first useful result across the providers; a failing provider counts as none. */
-async function fromProviders<T>(
-  fetch: (p: StockProvider) => Promise<T | null>,
-  useful: (result: T) => boolean = () => true,
-): Promise<T | null> {
-  for (const provider of PROVIDERS) {
-    try {
-      const result = await fetch(provider);
-      if (result !== null && useful(result)) return result;
-    } catch {
-      // Try the next provider
-    }
-  }
-  return null;
-}
-
 // Refreshes in flight per ticker: a page polled while the cache is stale must not
-// start a new provider call on every request
+// start a new Yahoo call on every request
 const refreshing = new Map<string, Promise<unknown>>();
 
 /** Runs `refresh` once per key at a time; later callers share the running one. */
@@ -50,12 +30,10 @@ function once<T>(key: string, refresh: () => Promise<T>): Promise<T> {
 /** Fetches a fresh quote with a price and caches it; null if none. Never throws. */
 function refreshQuote(ticker: string): Promise<StockQuote | null> {
   return once(`quote:${ticker}`, async () => {
-    // Yahoo answers unknown tickers with a quote without price: ask Finnhub then
-    const quote = await fromProviders(
-      (p) => p.getQuote(ticker),
-      (q) => q.price != null,
-    );
-    if (quote !== null) await cacheSafely(ticker, () => writePriceCache(ticker, quote));
+    // Yahoo answers unknown tickers with a quote without price: nothing to cache
+    const quote = await yahooProvider.getQuote(ticker);
+    if (quote?.price == null) return null;
+    await cacheSafely(ticker, () => writePriceCache(ticker, quote));
     return quote;
   });
 }
@@ -63,7 +41,7 @@ function refreshQuote(ticker: string): Promise<StockQuote | null> {
 /** Fetches fresh fundamentals and caches them; null if none. Never throws. */
 function refreshFundamentals(ticker: string): Promise<StockFundamentals | null> {
   return once(`fundamentals:${ticker}`, async () => {
-    const fundamentals = await fromProviders((p) => p.getFundamentals(ticker));
+    const fundamentals = await yahooProvider.getFundamentals(ticker);
     if (fundamentals !== null) {
       await cacheSafely(ticker, () => writeFundamentalsCache(ticker, fundamentals));
     }

@@ -9,9 +9,6 @@ vi.mock("@/lib/stock/cache", () => ({
 vi.mock("@/lib/stock/yahoo-provider", () => ({
   yahooProvider: { getQuote: vi.fn(), getFundamentals: vi.fn() },
 }));
-vi.mock("@/lib/stock/finnhub-provider", () => ({
-  finnhubProvider: { getQuote: vi.fn(), getFundamentals: vi.fn() },
-}));
 
 import {
   readCachedFundamentals,
@@ -19,13 +16,11 @@ import {
   writeFundamentalsCache,
   writePriceCache,
 } from "@/lib/stock/cache";
-import { finnhubProvider } from "@/lib/stock/finnhub-provider";
 import type { StockFundamentals, StockQuote } from "@/lib/stock/provider";
 import { getCachedFundamentals, getCachedQuote } from "@/lib/stock/service";
 import { yahooProvider } from "@/lib/stock/yahoo-provider";
 
 const yahoo = vi.mocked(yahooProvider);
-const finnhub = vi.mocked(finnhubProvider);
 
 const quote = (price: number): StockQuote => ({
   ticker: "AAPL",
@@ -53,40 +48,20 @@ describe("getCachedQuote", () => {
     yahoo.getQuote.mockResolvedValue(quote(151));
     expect(await getCachedQuote("AAPL")).toEqual(quote(151));
     expect(writePriceCache).toHaveBeenCalledWith("AAPL", quote(151));
-    expect(finnhub.getQuote).not.toHaveBeenCalled();
   });
 
-  it("falls back to Finnhub when Yahoo fails or has nothing", async () => {
+  it("caches nothing when Yahoo has no quote or one without a price", async () => {
     vi.mocked(readCachedQuote).mockResolvedValue({ quote: null, stale: true });
-    yahoo.getQuote.mockRejectedValueOnce(new Error("429"));
-    finnhub.getQuote.mockResolvedValueOnce(quote(152));
-    expect(await getCachedQuote("AAPL")).toEqual(quote(152));
-
     yahoo.getQuote.mockResolvedValueOnce(null);
-    finnhub.getQuote.mockResolvedValueOnce(quote(153));
-    expect(await getCachedQuote("AAPL")).toEqual(quote(153));
-  });
-
-  it("returns null without throwing when no provider has a quote", async () => {
-    vi.mocked(readCachedQuote).mockResolvedValue({ quote: null, stale: true });
-    yahoo.getQuote.mockRejectedValue(new Error("down"));
-    finnhub.getQuote.mockRejectedValue(new Error("down"));
+    expect(await getCachedQuote("AAPL")).toBeNull();
+    yahoo.getQuote.mockResolvedValueOnce({ ...quote(0), price: null });
     expect(await getCachedQuote("AAPL")).toBeNull();
     expect(writePriceCache).not.toHaveBeenCalled();
   });
 
-  it("asks Finnhub when Yahoo answers without a price", async () => {
-    vi.mocked(readCachedQuote).mockResolvedValue({ quote: null, stale: true });
-    yahoo.getQuote.mockResolvedValue({ ...quote(0), price: null });
-    finnhub.getQuote.mockResolvedValue(quote(154));
-    expect(await getCachedQuote("AAPL")).toEqual(quote(154));
-    expect(writePriceCache).toHaveBeenCalledWith("AAPL", quote(154));
-  });
-
-  it("keeps the last cached quote when no provider answers", async () => {
+  it("keeps the last cached quote when Yahoo has nothing", async () => {
     vi.mocked(readCachedQuote).mockResolvedValue({ quote: quote(150), stale: true });
     yahoo.getQuote.mockResolvedValue(null);
-    finnhub.getQuote.mockResolvedValue(null);
     expect(await getCachedQuote("AAPL")).toEqual(quote(150));
   });
 
@@ -106,10 +81,9 @@ describe("getCachedFundamentals", () => {
     expect(yahoo.getFundamentals).not.toHaveBeenCalled();
   });
 
-  it("fetches and caches when stale, with the same fallback", async () => {
+  it("fetches and caches when stale", async () => {
     vi.mocked(readCachedFundamentals).mockResolvedValue({ fundamentals: null, stale: true });
-    yahoo.getFundamentals.mockRejectedValue(new Error("down"));
-    finnhub.getFundamentals.mockResolvedValue(fundamentals);
+    yahoo.getFundamentals.mockResolvedValue(fundamentals);
     expect(await getCachedFundamentals("AAPL")).toBe(fundamentals);
     expect(writeFundamentalsCache).toHaveBeenCalledWith("AAPL", fundamentals);
   });
