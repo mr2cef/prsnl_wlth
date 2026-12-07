@@ -1,53 +1,77 @@
 /**
- * DB cache helpers for PriceCache and FundamentalsCache.
- *
- * TTL asymmetry (important — documented in RESEARCH.md):
- * - PriceCache:        uses `date` field for TTL (date-series table; query most recent entry)
- * - FundamentalsCache: uses `fetchedAt` field for TTL (single "latest" record per ticker)
- *
- * FK constraint: Both cache tables FK to Stock.ticker.
- * Always upsert Stock first before writing either cache table.
+ * PriceCache and FundamentalsCache: reads with staleness, writes from provider data.
+ * A price is fresh for a day after its date, fundamentals for a week after fetchedAt.
+ * Both tables reference Stock, so writes upsert the Stock row first.
  */
 
+import type { FundamentalsCache, PriceCache } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 import type { StockFundamentals, StockQuote } from "./provider";
 
-// ─── TTL constants ────────────────────────────────────────────────────────────
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PRICE_TTL_MS = DAY_MS;
+const FUNDAMENTALS_TTL_MS = 7 * DAY_MS;
 
-const PRICE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-const FUNDAMENTALS_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
-
-// ─── Staleness checks ─────────────────────────────────────────────────────────
-
-/**
- * isPriceStale — true if no PriceCache entry for ticker OR most recent `date` is older than 24h.
- * Uses `date` field (date-series table; query most-recent entry ordered by date desc).
- */
-export async function isPriceStale(ticker: string): Promise<boolean> {
-  const row = await prisma.priceCache.findFirst({
-    where: { ticker },
-    orderBy: { date: "desc" },
-    select: { date: true },
-  });
-  if (!row) return true;
-  return Date.now() - new Date(row.date).getTime() > PRICE_TTL_MS;
+/** True without an entry, or when it is older than the TTL. */
+export function isStale(at: Date | null | undefined, ttlMs: number, now = Date.now()): boolean {
+  return at == null || now - at.getTime() > ttlMs;
 }
 
-/**
- * isFundamentalsStale — true if no FundamentalsCache entry OR `fetchedAt` older than 7 days.
- * Uses `fetchedAt` field (single record per ticker — no date series).
- */
-export async function isFundamentalsStale(ticker: string): Promise<boolean> {
-  const row = await prisma.fundamentalsCache.findUnique({
-    where: { ticker },
-    select: { fetchedAt: true },
-  });
-  if (!row) return true;
-  return Date.now() - new Date(row.fetchedAt).getTime() > FUNDAMENTALS_TTL_MS;
+/** A cached price as a quote; name, exchange and market state are not cached. */
+export function toQuote(row: PriceCache): StockQuote {
+  return {
+    ticker: row.ticker,
+    price: row.close?.toNumber() ?? null,
+    currency: row.currency,
+    name: null,
+    exchange: null,
+    marketState: null,
+  };
 }
 
-// ─── Write helpers ────────────────────────────────────────────────────────────
+/** The cache stores ratios as Decimal; callers and JSON expect plain numbers. */
+export function toFundamentals(row: FundamentalsCache): StockFundamentals {
+  const num = (value: unknown) => (value == null ? null : Number(value));
+  return {
+    ticker: row.ticker,
+    peRatio: num(row.peRatio),
+    pbRatio: num(row.pbRatio),
+    evEbitda: num(row.evEbitda),
+    debtEquity: num(row.debtEquity),
+    dividendYield: num(row.dividendYield),
+    eps: num(row.eps),
+    revenue: row.revenue,
+    freeCashFlow: row.freeCashFlow,
+    marketCap: row.marketCap,
+    sharesOutstanding: row.sharesOutstanding,
+    totalDebt: row.totalDebt,
+    totalCash: row.totalCash,
+    description: row.description,
+    sector: null, // not cached
+    industry: null,
+  };
+}
+
+/** The latest cached quote of a ticker (null if never cached) and whether it is stale. */
+export async function readCachedQuote(ticker: string) {
+  const row = await prisma.priceCache.findFirst({ where: { ticker }, orderBy: { date: "desc" } });
+  return { quote: row && toQuote(row), stale: isStale(row?.date, PRICE_TTL_MS) };
+}
+
+/** Cached fundamentals of a ticker (null if never cached) and whether they are stale. */
+export async function readCachedFundamentals(ticker: string) {
+  const row = await readFundamentals(ticker);
+  return {
+    fundamentals: row && toFundamentals(row),
+    stale: isStale(row?.fetchedAt, FUNDAMENTALS_TTL_MS),
+  };
+}
+
+/** The FundamentalsCache row of a ticker, or null. */
+export function readFundamentals(ticker: string) {
+  return prisma.fundamentalsCache.findUnique({ where: { ticker } });
+}
 
 /**
  * writePriceCache — upsert Stock (FK) then upsert PriceCache for today's date.
@@ -96,87 +120,24 @@ export async function writePriceCache(ticker: string, quote: StockQuote): Promis
   });
 }
 
-/**
- * writeFundamentalsCache — upsert Stock (FK) then upsert FundamentalsCache.
- * Sets fetchedAt = now().
- */
+/** Stores fundamentals with fetchedAt = now; sector and industry only when known. */
 export async function writeFundamentalsCache(
   ticker: string,
   fundamentals: StockFundamentals,
 ): Promise<void> {
-  // Upsert parent Stock row to satisfy FK constraint
-  // Write sector/industry when available — use ?? undefined so null values do not
-  // overwrite previously stored non-null values (Prisma treats undefined as "skip field").
+  const { ticker: _ticker, sector, industry, ...values } = fundamentals;
+  // undefined skips the field, so a missing sector keeps the stored one
+  const stockFields = { sector: sector ?? undefined, industry: industry ?? undefined };
   await prisma.stock.upsert({
     where: { ticker },
-    create: {
-      ticker,
-      sector: fundamentals.sector ?? undefined,
-      industry: fundamentals.industry ?? undefined,
-    },
-    update: {
-      sector: fundamentals.sector ?? undefined,
-      industry: fundamentals.industry ?? undefined,
-    },
+    create: { ticker, ...stockFields },
+    update: stockFields,
   });
 
-  const fetchedAt = new Date();
-
+  const data = { ...values, fetchedAt: new Date() };
   await prisma.fundamentalsCache.upsert({
     where: { ticker },
-    create: {
-      ticker,
-      peRatio: fundamentals.peRatio,
-      pbRatio: fundamentals.pbRatio,
-      evEbitda: fundamentals.evEbitda,
-      debtEquity: fundamentals.debtEquity,
-      dividendYield: fundamentals.dividendYield,
-      eps: fundamentals.eps,
-      revenue: fundamentals.revenue,
-      freeCashFlow: fundamentals.freeCashFlow,
-      marketCap: fundamentals.marketCap,
-      sharesOutstanding: fundamentals.sharesOutstanding,
-      totalDebt: fundamentals.totalDebt,
-      totalCash: fundamentals.totalCash,
-      description: fundamentals.description,
-      fetchedAt,
-    },
-    update: {
-      peRatio: fundamentals.peRatio,
-      pbRatio: fundamentals.pbRatio,
-      evEbitda: fundamentals.evEbitda,
-      debtEquity: fundamentals.debtEquity,
-      dividendYield: fundamentals.dividendYield,
-      eps: fundamentals.eps,
-      revenue: fundamentals.revenue,
-      freeCashFlow: fundamentals.freeCashFlow,
-      marketCap: fundamentals.marketCap,
-      sharesOutstanding: fundamentals.sharesOutstanding,
-      totalDebt: fundamentals.totalDebt,
-      totalCash: fundamentals.totalCash,
-      description: fundamentals.description,
-      fetchedAt,
-    },
-  });
-}
-
-// ─── Read helpers ─────────────────────────────────────────────────────────────
-
-/**
- * readLatestPrice — returns the most recent PriceCache row for ticker, or null.
- */
-export async function readLatestPrice(ticker: string) {
-  return prisma.priceCache.findFirst({
-    where: { ticker },
-    orderBy: { date: "desc" },
-  });
-}
-
-/**
- * readFundamentals — returns the FundamentalsCache row for ticker, or null.
- */
-export async function readFundamentals(ticker: string) {
-  return prisma.fundamentalsCache.findUnique({
-    where: { ticker },
+    create: { ticker, ...data },
+    update: data,
   });
 }
