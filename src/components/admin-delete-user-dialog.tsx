@@ -30,7 +30,7 @@ export function AdminDeleteUserDialog({ user, onClose }: AdminDeleteUserDialogPr
     <AlertDialog open={user !== null} onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         {/* Inside the content, so closing the dialog resets it */}
-        {user && <DeleteUser user={user} onClose={onClose} />}
+        {user && <DeleteUser key={user.id} user={user} onClose={onClose} />}
       </AlertDialogContent>
     </AlertDialog>
   );
@@ -59,12 +59,14 @@ function DeleteUser({ user, onClose }: { user: User; onClose: () => void }) {
   async function handleDelete() {
     setError(null);
     setIsDeleting(true);
-    try {
-      await adminDeleteUser(user.id);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete user");
+    const result = await adminDeleteUser(user.id).catch(() => ({
+      error: "Failed to delete user",
+    }));
+    if ("error" in result) {
+      setError(result.error);
       setIsDeleting(false);
+    } else {
+      onClose();
     }
   }
 

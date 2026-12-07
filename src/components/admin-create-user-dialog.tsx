@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, useState } from "react";
 
 import { FormError } from "@/components/form-message";
 import { TempPasswordField } from "@/components/temp-password-field";
@@ -23,25 +23,36 @@ interface AdminCreateUserDialogProps {
 }
 
 export function AdminCreateUserDialog({ open, onOpenChange }: AdminCreateUserDialogProps) {
+  // While creating, the dialog stays open: closing would lose the temporary password
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+    <Dialog open={open} onOpenChange={(next) => (next || !busy) && onOpenChange(next)}>
+      <DialogContent className="sm:max-w-[425px]" showCloseButton={!busy}>
         {/* Inside the content, so closing the dialog resets the form */}
-        <CreateUserForm onDone={() => onOpenChange(false)} />
+        <CreateUserForm onDone={() => onOpenChange(false)} setBusy={setBusy} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function CreateUserForm({ onDone }: { onDone: () => void }) {
+function CreateUserForm({
+  onDone,
+  setBusy,
+}: {
+  onDone: () => void;
+  setBusy: (busy: boolean) => void;
+}) {
   const [state, create, pending] = useActionState<
     { error?: string; tempPassword?: string },
     FormData
   >(async (_prev, form) => {
+    setBusy(true);
     try {
-      return { tempPassword: (await adminCreateUser(form)).tempPassword };
-    } catch (err) {
-      return { error: err instanceof Error ? err.message : "Failed to create user" };
+      return await adminCreateUser(form);
+    } catch {
+      return { error: "Failed to create user" };
+    } finally {
+      setBusy(false);
     }
   }, {});
 
@@ -71,7 +82,15 @@ function CreateUserForm({ onDone }: { onDone: () => void }) {
           A temporary password will be auto-generated and shown once after creation.
         </DialogDescription>
       </DialogHeader>
-      <form action={create} className="flex flex-col gap-4">
+      <form
+        onSubmit={(e) => {
+          // Without the automatic reset, a failed attempt keeps name and email
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          startTransition(() => create(form));
+        }}
+        className="flex flex-col gap-4"
+      >
         <div className="flex flex-col gap-2">
           <Label htmlFor="name">Name</Label>
           <Input id="name" name="name" placeholder="Jane Smith" required autoComplete="off" />

@@ -22,11 +22,13 @@ interface AdminResetPasswordDialogProps {
 }
 
 export function AdminResetPasswordDialog({ user, onClose }: AdminResetPasswordDialogProps) {
+  // While resetting, the dialog stays open: closing would lose the temporary password
+  const [busy, setBusy] = useState(false);
   return (
-    <AlertDialog open={user !== null} onOpenChange={(open) => !open && onClose()}>
+    <AlertDialog open={user !== null} onOpenChange={(open) => !open && !busy && onClose()}>
       <AlertDialogContent className="sm:max-w-[425px]">
         {/* Inside the content, so closing the dialog resets it */}
-        {user && <ResetPassword user={user} onClose={onClose} />}
+        {user && <ResetPassword key={user.id} user={user} onClose={onClose} setBusy={setBusy} />}
       </AlertDialogContent>
     </AlertDialog>
   );
@@ -35,9 +37,11 @@ export function AdminResetPasswordDialog({ user, onClose }: AdminResetPasswordDi
 function ResetPassword({
   user,
   onClose,
+  setBusy,
 }: {
   user: { id: string; name: string };
   onClose: () => void;
+  setBusy: (busy: boolean) => void;
 }) {
   const [tempPassword, setTempPassword] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,14 +50,15 @@ function ResetPassword({
   // A normal Button, not AlertDialogAction: Radix would close before the reset ends
   async function handleReset() {
     setPending(true);
+    setBusy(true);
     setError(null);
-    try {
-      setTempPassword((await adminResetUserPassword(user.id)).tempPassword);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reset password");
-    } finally {
-      setPending(false);
-    }
+    const result = await adminResetUserPassword(user.id).catch(() => ({
+      error: "Failed to reset password",
+    }));
+    if ("error" in result) setError(result.error);
+    else setTempPassword(result.tempPassword);
+    setPending(false);
+    setBusy(false);
   }
 
   if (tempPassword) {
