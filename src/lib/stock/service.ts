@@ -1,6 +1,7 @@
 /**
  * Stock data from the cache, refreshed from the providers when stale: Yahoo first,
- * Finnhub when Yahoo has nothing or fails. Never throws to the caller.
+ * Finnhub when Yahoo has nothing or fails. Never throws to the caller; when no provider
+ * answers, the last cached value is returned.
  */
 
 import { after } from "next/server";
@@ -17,12 +18,15 @@ import { yahooProvider } from "./yahoo-provider";
 
 const PROVIDERS: StockProvider[] = [yahooProvider, finnhubProvider];
 
-/** The first non-null result across the providers; a failing provider counts as none. */
-async function fromProviders<T>(fetch: (p: StockProvider) => Promise<T | null>) {
+/** The first useful result across the providers; a failing provider counts as none. */
+async function fromProviders<T>(
+  fetch: (p: StockProvider) => Promise<T | null>,
+  useful: (result: T) => boolean = () => true,
+): Promise<T | null> {
   for (const provider of PROVIDERS) {
     try {
       const result = await fetch(provider);
-      if (result !== null) return result;
+      if (result !== null && useful(result)) return result;
     } catch {
       // Try the next provider
     }
@@ -30,30 +34,63 @@ async function fromProviders<T>(fetch: (p: StockProvider) => Promise<T | null>) 
   return null;
 }
 
-/** Fetches a fresh quote and caches it; null if no provider has one. */
-async function refreshQuote(ticker: string): Promise<StockQuote | null> {
-  const quote = await fromProviders((p) => p.getQuote(ticker));
-  if (quote !== null) await writePriceCache(ticker, quote);
-  return quote;
+// Refreshes in flight per ticker: a page polled while the cache is stale must not
+// start a new provider call on every request
+const refreshing = new Map<string, Promise<unknown>>();
+
+/** Runs `refresh` once per key at a time; later callers share the running one. */
+function once<T>(key: string, refresh: () => Promise<T>): Promise<T> {
+  const running = refreshing.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  const started = refresh().finally(() => refreshing.delete(key));
+  refreshing.set(key, started);
+  return started;
 }
 
-/** Fetches fresh fundamentals and caches them; null if no provider has them. */
-async function refreshFundamentals(ticker: string): Promise<StockFundamentals | null> {
-  const fundamentals = await fromProviders((p) => p.getFundamentals(ticker));
-  if (fundamentals !== null) await writeFundamentalsCache(ticker, fundamentals);
-  return fundamentals;
+/** Fetches a fresh quote with a price and caches it; null if none. Never throws. */
+function refreshQuote(ticker: string): Promise<StockQuote | null> {
+  return once(`quote:${ticker}`, async () => {
+    // Yahoo answers unknown tickers with a quote without price: ask Finnhub then
+    const quote = await fromProviders(
+      (p) => p.getQuote(ticker),
+      (q) => q.price != null,
+    );
+    if (quote !== null) await cacheSafely(ticker, () => writePriceCache(ticker, quote));
+    return quote;
+  });
+}
+
+/** Fetches fresh fundamentals and caches them; null if none. Never throws. */
+function refreshFundamentals(ticker: string): Promise<StockFundamentals | null> {
+  return once(`fundamentals:${ticker}`, async () => {
+    const fundamentals = await fromProviders((p) => p.getFundamentals(ticker));
+    if (fundamentals !== null) {
+      await cacheSafely(ticker, () => writeFundamentalsCache(ticker, fundamentals));
+    }
+    return fundamentals;
+  });
+}
+
+/** A failed cache write must not fail the request: the fresh value is still returned. */
+async function cacheSafely(ticker: string, write: () => Promise<void>): Promise<void> {
+  try {
+    await write();
+  } catch (err) {
+    console.error(`[stock] could not cache ${ticker}:`, err);
+  }
 }
 
 /** The cached quote, or a fresh one when the cache is stale. Waits for the providers. */
 export async function getCachedQuote(ticker: string): Promise<StockQuote | null> {
   const { quote, stale } = await readCachedQuote(ticker);
-  return stale ? refreshQuote(ticker) : quote;
+  // Without a fresh one, the last known quote beats none
+  return stale ? ((await refreshQuote(ticker)) ?? quote) : quote;
 }
 
 /** The cached fundamentals, or fresh ones when the cache is stale. Waits for the providers. */
 export async function getCachedFundamentals(ticker: string): Promise<StockFundamentals | null> {
   const { fundamentals, stale } = await readCachedFundamentals(ticker);
-  return stale ? refreshFundamentals(ticker) : fundamentals;
+  return stale ? ((await refreshFundamentals(ticker)) ?? fundamentals) : fundamentals;
 }
 
 /**

@@ -74,6 +74,29 @@ describe("getCachedQuote", () => {
     expect(await getCachedQuote("AAPL")).toBeNull();
     expect(writePriceCache).not.toHaveBeenCalled();
   });
+
+  it("asks Finnhub when Yahoo answers without a price", async () => {
+    vi.mocked(readCachedQuote).mockResolvedValue({ quote: null, stale: true });
+    yahoo.getQuote.mockResolvedValue({ ...quote(0), price: null });
+    finnhub.getQuote.mockResolvedValue(quote(154));
+    expect(await getCachedQuote("AAPL")).toEqual(quote(154));
+    expect(writePriceCache).toHaveBeenCalledWith("AAPL", quote(154));
+  });
+
+  it("keeps the last cached quote when no provider answers", async () => {
+    vi.mocked(readCachedQuote).mockResolvedValue({ quote: quote(150), stale: true });
+    yahoo.getQuote.mockResolvedValue(null);
+    finnhub.getQuote.mockResolvedValue(null);
+    expect(await getCachedQuote("AAPL")).toEqual(quote(150));
+  });
+
+  it("returns a fresh quote even when caching it fails", async () => {
+    vi.mocked(readCachedQuote).mockResolvedValue({ quote: null, stale: true });
+    yahoo.getQuote.mockResolvedValue(quote(155));
+    vi.mocked(writePriceCache).mockRejectedValueOnce(new Error("SQLITE_BUSY"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await getCachedQuote("AAPL")).toEqual(quote(155));
+  });
 });
 
 describe("getCachedFundamentals", () => {

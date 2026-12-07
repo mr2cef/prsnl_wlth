@@ -9,26 +9,36 @@ import { after } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
-import { isStale } from "./cache";
+import { DAY_MS, isStale } from "./cache";
 import { yahoo } from "./yahoo-client";
 
-const FX_TTL_MS = 24 * 60 * 60 * 1000;
+const FX_TTL_MS = DAY_MS;
+const refreshing = new Set<string>();
 
 const pair = (fromCurrency: string, toCurrency: string) => ({
   fromCurrency_toCurrency: { fromCurrency, toCurrency },
 });
 
-/** Fetches the live rate from Yahoo ("EURUSD=X") and caches it. */
+/** Fetches the live rate from Yahoo ("EURUSD=X") and caches it; once per pair at a time. */
 async function refreshFxRate(fromCurrency: string, toCurrency: string): Promise<void> {
-  const quote = await yahoo.quote(`${fromCurrency}${toCurrency}=X`).catch(() => null);
-  const rate = quote?.regularMarketPrice;
-  if (rate == null) return;
-  const data = { rate: new Prisma.Decimal(rate), fetchedAt: new Date() };
-  await prisma.fxRateCache.upsert({
-    where: pair(fromCurrency, toCurrency),
-    create: { fromCurrency, toCurrency, ...data },
-    update: data,
-  });
+  const key = `${fromCurrency}${toCurrency}`;
+  if (refreshing.has(key)) return;
+  refreshing.add(key);
+  try {
+    const quote = await yahoo.quote(`${key}=X`).catch(() => null);
+    const rate = quote?.regularMarketPrice;
+    if (rate == null) return;
+    const data = { rate: new Prisma.Decimal(rate), fetchedAt: new Date() };
+    await prisma.fxRateCache.upsert({
+      where: pair(fromCurrency, toCurrency),
+      create: { fromCurrency, toCurrency, ...data },
+      update: data,
+    });
+  } catch (err) {
+    console.error(`[fx] could not refresh ${key}:`, err);
+  } finally {
+    refreshing.delete(key);
+  }
 }
 
 /** The cached rate (1 for the same currency), null if never cached. Never waits for Yahoo. */

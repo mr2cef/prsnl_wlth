@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 
 import type { StockFundamentals, StockQuote } from "./provider";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 const PRICE_TTL_MS = DAY_MS;
 const FUNDAMENTALS_TTL_MS = 7 * DAY_MS;
 
@@ -125,16 +125,32 @@ export async function writeFundamentalsCache(
   ticker: string,
   fundamentals: StockFundamentals,
 ): Promise<void> {
-  const { ticker: _ticker, sector, industry, ...values } = fundamentals;
+  const f = fundamentals;
   // undefined skips the field, so a missing sector keeps the stored one
-  const stockFields = { sector: sector ?? undefined, industry: industry ?? undefined };
+  const stockFields = { sector: f.sector ?? undefined, industry: f.industry ?? undefined };
   await prisma.stock.upsert({
     where: { ticker },
     create: { ticker, ...stockFields },
     update: stockFields,
   });
 
-  const data = { ...values, fetchedAt: new Date() };
+  // Listed field by field: a spread would let a provider field without a column through
+  const data = {
+    peRatio: f.peRatio,
+    pbRatio: f.pbRatio,
+    evEbitda: f.evEbitda,
+    debtEquity: f.debtEquity,
+    dividendYield: f.dividendYield,
+    eps: f.eps,
+    revenue: f.revenue,
+    freeCashFlow: f.freeCashFlow,
+    marketCap: f.marketCap,
+    sharesOutstanding: f.sharesOutstanding,
+    totalDebt: f.totalDebt,
+    totalCash: f.totalCash,
+    description: f.description,
+    fetchedAt: new Date(),
+  };
   await prisma.fundamentalsCache.upsert({
     where: { ticker },
     create: { ticker, ...data },
