@@ -1,11 +1,13 @@
 "use client";
 
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
+
 interface PasswordStrengthBarProps {
   password: string;
 }
 
 function getPasswordStrength(password: string): "weak" | "medium" | "strong" {
-  if (password.length < 8) return "weak";
+  if (password.length < MIN_PASSWORD_LENGTH) return "weak";
 
   let score = 0;
   if (password.length >= 12) score++;

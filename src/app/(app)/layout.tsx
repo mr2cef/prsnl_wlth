@@ -1,5 +1,5 @@
 import { AppShell } from "@/components/app-shell";
-import { ForcedPasswordChangeModal } from "@/components/forced-password-change-modal";
+import { PasswordChangeDialog } from "@/components/password-change-dialog";
 import { requireUser } from "@/lib/session";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -8,7 +8,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <AppShell isAdmin={user.role === "admin"}>{children}</AppShell>
-      {user.mustChangePassword && <ForcedPasswordChangeModal />}
+      {user.mustChangePassword && <PasswordChangeDialog required />}
     </>
   );
 }
