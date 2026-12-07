@@ -1,15 +1,6 @@
 import { KpiGrid } from "@/components/kpi-card";
+import type { CurrencyGroupSummary } from "@/lib/depot-summary";
 import { formatCurrency, formatPercent } from "@/lib/format";
-
-export interface CurrencyGroupSummary {
-  currency: string;
-  /** Null when a depot's cash is unknown (missing FX rate). */
-  totalMarketValue: number | null;
-  totalInvested: number | null;
-  /** Null while prices or FX rates are missing. */
-  pnl: number | null;
-  pnlPct: number | null;
-}
 
 interface PortfolioKpiCardsProps {
   group: CurrencyGroupSummary;
