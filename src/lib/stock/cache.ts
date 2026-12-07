@@ -96,8 +96,8 @@ export async function writePriceCache(ticker: string, quote: StockQuote): Promis
     select: { currency: true },
   });
 
-  // A price without a known currency (Finnhub gives none) would be converted with the
-  // wrong rate later; fall back to the stock's currency, else do not cache it
+  // A price without a known currency would be converted with the wrong rate later;
+  // fall back to the stock's currency, else do not cache it
   const currency = quote.currency ?? stock.currency;
   if (currency == null) return;
 

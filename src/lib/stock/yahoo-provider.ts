@@ -1,5 +1,5 @@
 import { toMajorUnit } from "./minor-unit";
-import type { StockFundamentals, StockProvider, StockQuote } from "./provider";
+import type { StockFundamentals, StockQuote } from "./provider";
 import { yahoo as yf } from "./yahoo-client";
 
 async function getQuote(ticker: string): Promise<StockQuote | null> {
@@ -63,4 +63,4 @@ async function getFundamentals(ticker: string): Promise<StockFundamentals | null
   };
 }
 
-export const yahooProvider: StockProvider = { getQuote, getFundamentals };
+export const yahooProvider = { getQuote, getFundamentals };
