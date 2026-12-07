@@ -15,7 +15,7 @@ import { api, toastError, type TagDto } from "@/lib/api-client";
 import { TAG_COLORS, getTagColor } from "@/lib/tag-colors";
 import { cn, toggled } from "@/lib/utils";
 
-export function TagDot({ color }: { color: string | null }) {
+function TagDot({ color }: { color: string | null }) {
   return (
     <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${getTagColor(color).dot}`} />
   );
@@ -71,7 +71,8 @@ export function TagEditor({
 
   async function handleCreateTag() {
     const name = newTagName.trim();
-    if (!name) return;
+    // Enter can fire again while the first request runs
+    if (!name || creating) return;
     setCreating(true);
     try {
       const tag = await api.watchlist.createTag({ name, color: newTagColor });
@@ -196,7 +197,7 @@ export function TagFilter({
 }: {
   tags: TagDto[];
   selected: Set<string>;
-  onChange: (selected: Set<string>) => void;
+  onChange: React.Dispatch<React.SetStateAction<Set<string>>>;
 }) {
   if (tags.length === 0) return null;
   return (
@@ -208,7 +209,7 @@ export function TagFilter({
           <button
             key={tag.id}
             type="button"
-            onClick={() => onChange(toggled(selected, tag.id))}
+            onClick={() => onChange((prev) => toggled(prev, tag.id))}
             aria-pressed={active}
             className={cn(
               "inline-flex h-6 items-center gap-1.5 rounded-sm border px-2 text-xs font-medium transition-colors",

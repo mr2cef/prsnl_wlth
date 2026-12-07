@@ -64,10 +64,7 @@ export function WatchlistClient({
   }
 
   function handleTagCreated(tag: TagDto) {
-    setAllTags((prev) => {
-      if (prev.some((t) => t.id === tag.id)) return prev;
-      return [...prev, tag].sort((a, b) => a.name.localeCompare(b.name));
-    });
+    setAllTags((prev) => [...prev, tag].sort((a, b) => a.name.localeCompare(b.name)));
   }
 
   return (
