@@ -31,7 +31,7 @@ export const CurrencySchema = z
 
 export const CreateDepotSchema = z.object({
   name: z.string().min(1, "Name is required").max(100, "Name too long"),
-  description: z.string().max(500).optional(),
+  description: z.string().max(500).nullable().optional(),
   currency: CurrencySchema.default("EUR"),
   isPublic: z.boolean().default(false),
 });
