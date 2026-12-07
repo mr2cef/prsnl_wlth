@@ -32,7 +32,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
 - Positionen eines Tickers je Depot: `positionsByDepot()` (`src/lib/holdings.ts`); Summen je Währung fürs Dashboard: `summarizeByCurrency()` (`src/lib/depot-summary.ts`)
 - Aktien in Tabellen (Kennzahlen + Sparkline): `loadStockRows()` (`src/lib/stock/stock-rows.ts`); Aktienseite: `loadStockPage()` (`src/lib/stock/stock-page.ts`)
-- Gruppieren: `groupBy()` (`src/lib/utils.ts`), nicht `Map.groupBy` (erst ab Node 21)
+- Gruppieren: `groupBy()` (`src/lib/utils.ts`), nicht `Map.groupBy` (erst ab Node 21); Element in Set an/aus: `toggled()` (`src/lib/utils.ts`)
 - Performance-Verlauf: `computePerformanceTimeline()` (`src/lib/performance.ts`) lädt Kurse, `convertPrices()` und `replayTimeline()` (`src/lib/performance-timeline.ts`) rechnen rein
 - Yahoo-Kurse in Pence u. ä.: `toMajorUnit()`, `majorCurrency()` (`src/lib/stock/minor-unit.ts`) an jeder Stelle, an der Yahoo-Daten hereinkommen
 - Zeiträume für Charts: `RANGE_PRESETS`, `presetRange()`, `filterByRange()` (`src/lib/chart-range.ts`)
@@ -40,7 +40,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Transaktionsformular: `TransactionFormSchema`, `transactionFields()`, `emptyTransactionForm()`, `toTransactionPayload()`, `withThousandSeparators()` (`src/lib/transaction-form.ts`), Typ-Auswahl `TransactionTypeSelect`
 - CSV-Import: `previewCsvRows()`, `importablePayloads()` (`src/lib/csv-import.ts`)
 - DCF: `buildDcfDraft()`, `toDcfInputs()`, `valueWithDcf()`, `computeSensitivity()` (`src/lib/dcf.ts`)
-- UI: `SidebarShell`, `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`/`KpiGridSkeleton`, `Money`, `Percent`, `Tag`, `DepotVisibility`, `SegmentedControl`, `Sparkline`, `EmptyState`, `FormError`/`FormSuccess`/`FormWarning`, Charts über `chart-theme.tsx` (`AXIS_PROPS`, `GRID_PROPS`, `TOOLTIP_STYLE`, `CHART_COLORS`, `ChartPanel`, `ChartLegend`). Übersicht und Aussehen: `docs/STYLE-GUIDE.md`, `docs/design/reference.html`
+- UI: `SidebarShell`, `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`/`KpiGridSkeleton`, `Money`, `Percent`, `Tag`, `DepotVisibility`, `SegmentedControl`, `Sparkline`, `EmptyState`, Watchlist-Tags `TagBadge`/`TagEditor`/`TagFilter`, `FormError`/`FormSuccess`/`FormWarning`, Charts über `chart-theme.tsx` (`AXIS_PROPS`, `GRID_PROPS`, `TOOLTIP_STYLE`, `CHART_COLORS`, `ChartPanel`, `ChartLegend`). Übersicht und Aussehen: `docs/STYLE-GUIDE.md`, `docs/design/reference.html`
 - Zahlen anzeigen: `formatNumber()`, `formatCompact()`, `formatCurrency(v, cur, { compact, signed })`, `formatAmount()`, `formatPercent()`, `formatQuantity()`, `formatDate()`, `gainLossClass()`, `priceChange()` (`src/lib/format.ts`), `formatKpi()`, `formatYield()` (`src/lib/format-kpi.ts`)
 
 ## Architekturentscheidungen
