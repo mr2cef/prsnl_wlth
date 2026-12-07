@@ -105,7 +105,6 @@ export const api = {
   depots: {
     create: (body: z.input<typeof CreateDepotSchema>) =>
       request<DepotDto>("/depots", { method: "POST", body }),
-    get: (id: string) => request<DepotDto>(`/depots/${enc(id)}`),
     update: (id: string, body: z.input<typeof UpdateDepotSchema>) =>
       request<DepotDto>(`/depots/${enc(id)}`, { method: "PATCH", body }),
     remove: (id: string) => request<void>(`/depots/${enc(id)}`, { method: "DELETE" }),

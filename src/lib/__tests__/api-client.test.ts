@@ -68,7 +68,7 @@ describe("errors", () => {
         throw new TypeError("Failed to fetch");
       }),
     );
-    const error = await api.depots.get("d1").catch((e: unknown) => e);
+    const error = await api.shares.list("d1").catch((e: unknown) => e);
     expect(error).toMatchObject({ status: 0 });
     expect(errorMessage(error, "Failed to load")).toMatch(/^Network error/);
   });
