@@ -6,17 +6,6 @@ import { findDepotForUser } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
 import { fxRateUpdates } from "@/lib/transactions";
 
-export const GET = apiRoute({ params: IdParams }, async ({ user, params }) => {
-  const depot = await findDepotForUser(params.id, user.id, "read", {
-    include: {
-      owner: { select: { id: true, name: true } },
-      _count: { select: { transactions: true } },
-    },
-  });
-  if (!depot) throw notFound();
-  return depot;
-});
-
 export const PATCH = apiRoute(
   { params: IdParams, body: UpdateDepotSchema },
   async ({ user, params, body }) => {

@@ -28,52 +28,30 @@ export interface DepotSettingsValues {
 export function DepotSettings({ depot }: { depot: DepotSettingsValues }) {
   const router = useRouter();
   const depotId = depot.id;
-  const [name, setName] = useState(depot.name);
   const [isPublic, setIsPublic] = useState(depot.isPublic);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const [saved, save, isSaving] = useActionState<{ error?: string; success?: string }, FormData>(
     async (_prev, form) => {
       try {
-        const updated = await api.depots.update(depotId, {
+        await api.depots.update(depotId, {
           name: formText(form, "name"),
           description: formText(form, "description") || null,
           isPublic,
           currency: formText(form, "currency"),
         });
-        setName(updated.name);
+        // Reload the server props (header, depot page in the router cache)
+        router.refresh();
         return { success: "Depot settings saved" };
       } catch (err) {
+        setIsPublic(depot.isPublic);
         return { error: errorMessage(err, "Failed to save") };
       }
     },
     {},
   );
-  const error = deleteError ?? saved.error;
-
-  async function handleDelete() {
-    if (!confirmDelete) {
-      setConfirmDelete(true);
-      return;
-    }
-
-    setIsDeleting(true);
-    try {
-      await api.depots.remove(depotId);
-      router.push("/depots");
-      router.refresh();
-    } catch {
-      setDeleteError("Failed to delete depot");
-      setIsDeleting(false);
-      setConfirmDelete(false);
-    }
-  }
-
   return (
     <div className="w-full max-w-lg space-y-4 p-4 md:space-y-6 md:p-6">
-      <PageHeader title="Depot settings" description={name} />
+      <PageHeader title="Depot settings" description={depot.name} />
 
       <Card>
         <CardHeader>
@@ -89,7 +67,7 @@ export function DepotSettings({ depot }: { depot: DepotSettingsValues }) {
             }}
             className="space-y-4"
           >
-            <FormError message={error} />
+            <FormError message={saved.error} />
             <FormSuccess message={saved.success} />
             <div className="space-y-2">
               <Label htmlFor="name">Name</Label>
@@ -154,25 +132,54 @@ export function DepotSettings({ depot }: { depot: DepotSettingsValues }) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button
-            variant={confirmDelete ? "destructive" : "outline"}
-            className={cn(!confirmDelete && "border-destructive/50 text-destructive")}
-            onClick={handleDelete}
-            disabled={isDeleting}
-          >
-            {isDeleting
-              ? "Deleting..."
-              : confirmDelete
-                ? "Click again to confirm delete"
-                : "Delete depot"}
-          </Button>
-          {confirmDelete && !isDeleting && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Click the button again to permanently delete. This cannot be undone.
-            </p>
-          )}
+          <DeleteDepotButton depotId={depotId} />
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+/** Deletes after a second click; a failure shows next to the button. */
+function DeleteDepotButton({ depotId }: { depotId: string }) {
+  const router = useRouter();
+  const [confirm, setConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleDelete() {
+    setError(null);
+    if (!confirm) {
+      setConfirm(true);
+      return;
+    }
+    setIsDeleting(true);
+    try {
+      await api.depots.remove(depotId);
+      router.push("/depots");
+      router.refresh();
+    } catch (err) {
+      setError(errorMessage(err, "Failed to delete depot"));
+      setIsDeleting(false);
+      setConfirm(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <Button
+        variant={confirm ? "destructive" : "outline"}
+        className={cn(!confirm && "border-destructive/50 text-destructive")}
+        onClick={handleDelete}
+        disabled={isDeleting}
+      >
+        {isDeleting ? "Deleting..." : confirm ? "Click again to confirm delete" : "Delete depot"}
+      </Button>
+      {confirm && !isDeleting && (
+        <p className="text-xs text-muted-foreground">
+          Click the button again to permanently delete. This cannot be undone.
+        </p>
+      )}
+      <FormError message={error} />
     </div>
   );
 }
