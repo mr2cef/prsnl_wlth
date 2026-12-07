@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { clearMustChangePassword } from "@/lib/actions/auth";
 import { formText } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
@@ -82,10 +81,8 @@ function PasswordChangeForm({
         revokeOtherSessions: required,
       });
       if (error) return { error: error.message ?? FAILED };
-      if (required) {
-        await clearMustChangePassword();
-        router.refresh();
-      }
+      // The server lifts the must-change flag with the change itself
+      if (required) router.refresh();
       return { done: true };
     } catch (err) {
       return { error: err instanceof Error ? err.message : FAILED };

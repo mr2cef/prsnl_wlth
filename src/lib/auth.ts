@@ -1,7 +1,9 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 
+import { changedPasswordUserId } from "@/lib/auth-hooks";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 import { prisma } from "./prisma";
@@ -30,12 +32,27 @@ export const auth = betterAuth({
       defaultRole: "user",
     }),
   ],
-  session: {
-    cookieCache: {
-      enabled: true,
-      maxAge: 60 * 60 * 24 * 7, // 7 days (AUTH-03: persist across browser refresh)
-    },
+  hooks: {
+    // A successful password change lifts the must-change flag. Done here, not by the
+    // client, so the flag cannot be cleared without actually changing the password.
+    after: createAuthMiddleware(async (ctx) => {
+      const userId = changedPasswordUserId(ctx.path, ctx.context.returned);
+      if (!userId) return;
+      try {
+        await prisma.user.updateMany({
+          where: { id: userId, mustChangePassword: true },
+          data: { mustChangePassword: false },
+        });
+      } catch (err) {
+        // The password is changed already; failing the request would hide that. The
+        // dialog then asks again, and the new password works as the "temporary" one.
+        console.error("[auth] could not clear mustChangePassword:", err);
+      }
+    }),
   },
+  // No cookie cache: it kept the user for days, so a cleared or newly set
+  // mustChangePassword (and revoked sessions) only took effect after it expired.
+  // One indexed query per request is cheap on SQLite.
 });
 
 export type Session = typeof auth.$Infer.Session;
