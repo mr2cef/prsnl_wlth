@@ -108,6 +108,8 @@ export const api = {
     update: (id: string, body: z.input<typeof UpdateDepotSchema>) =>
       request<DepotDto>(`/depots/${enc(id)}`, { method: "PATCH", body }),
     remove: (id: string) => request<void>(`/depots/${enc(id)}`, { method: "DELETE" }),
+    refresh: (id: string) =>
+      request<{ retryAfterMs: number }>(`/depots/${enc(id)}/refresh`, { method: "POST" }),
     performance: (id: string, range: DateRange = {}) =>
       request<ChartPoint[]>(`/depots/${enc(id)}/performance${query(range)}`),
   },

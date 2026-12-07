@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("@/lib/stock/cache", () => ({
   readCachedQuote: vi.fn(),
   readCachedFundamentals: vi.fn(),
@@ -17,7 +19,7 @@ import {
   writePriceCache,
 } from "@/lib/stock/cache";
 import type { StockFundamentals, StockQuote } from "@/lib/stock/provider";
-import { getCachedFundamentals, getCachedQuote } from "@/lib/stock/service";
+import { getCachedFundamentals, getCachedQuote, refreshLater } from "@/lib/stock/service";
 import { yahooProvider } from "@/lib/stock/yahoo-provider";
 
 const yahoo = vi.mocked(yahooProvider);
@@ -86,5 +88,42 @@ describe("getCachedFundamentals", () => {
     yahoo.getFundamentals.mockResolvedValue(fundamentals);
     expect(await getCachedFundamentals("AAPL")).toBe(fundamentals);
     expect(writeFundamentalsCache).toHaveBeenCalledWith("AAPL", fundamentals);
+  });
+});
+
+describe("refreshLater", () => {
+  const drain = async () => {
+    const task = vi.mocked(after).mock.calls[0][0] as () => Promise<void>;
+    const done = task();
+    await vi.runAllTimersAsync();
+    await done;
+  };
+
+  it("works through all queued tickers in one loop, one after another", async () => {
+    vi.useFakeTimers();
+    vi.mocked(readCachedQuote).mockResolvedValue({ quote: null, stale: true });
+    vi.mocked(readCachedFundamentals).mockResolvedValue({ fundamentals: null, stale: true });
+    yahoo.getQuote.mockResolvedValue(quote(1));
+    yahoo.getFundamentals.mockResolvedValue(fundamentals);
+
+    refreshLater(["Q1", "Q2"]);
+    refreshLater(["Q3"]); // a second request joins the running queue
+    expect(after).toHaveBeenCalledOnce();
+    await drain();
+    expect(yahoo.getFundamentals.mock.calls.map(([t]) => t)).toEqual(["Q1", "Q2", "Q3"]);
+    vi.useRealTimers();
+  });
+
+  it("does not ask again for a ticker tried in the last hours", () => {
+    // Q1 was tried in the test above
+    refreshLater(["Q1"]);
+    expect(after).not.toHaveBeenCalled();
+    refreshLater(["Q1"], Date.now() + 7 * 60 * 60 * 1000);
+    expect(after).toHaveBeenCalledOnce();
+  });
+
+  it("schedules nothing without tickers", () => {
+    refreshLater([]);
+    expect(after).not.toHaveBeenCalled();
   });
 });

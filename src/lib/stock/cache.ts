@@ -64,9 +64,13 @@ export async function readCachedFundamentals(ticker: string) {
   const row = await readFundamentals(ticker);
   return {
     fundamentals: row && toFundamentals(row),
-    stale: isStale(row?.fetchedAt, FUNDAMENTALS_TTL_MS),
+    stale: fundamentalsStale(row?.fetchedAt),
   };
 }
+
+/** True without fundamentals or when they are older than a week. */
+export const fundamentalsStale = (fetchedAt: Date | null | undefined) =>
+  isStale(fetchedAt, FUNDAMENTALS_TTL_MS);
 
 /** The FundamentalsCache row of a ticker, or null. */
 export function readFundamentals(ticker: string) {

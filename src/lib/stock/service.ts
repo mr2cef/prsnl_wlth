@@ -96,3 +96,62 @@ export async function warmTickerCacheOnAdd(ticker: string): Promise<void> {
   if (quote === null) await warmTickerCache(ticker);
   else after(() => warmTickerCache(ticker));
 }
+
+/** Pause between tickers in background refreshes: Yahoo answers bursts with 429. */
+const BACKGROUND_DELAY_MS = 500;
+/** A ticker is tried in the background at most this often, also when Yahoo has nothing. */
+const BACKGROUND_RETRY_MS = 6 * 60 * 60 * 1000;
+
+// One queue and one worker per process: renders and imports only add tickers, so
+// parallel requests never run parallel loops against Yahoo
+const queued = new Set<string>();
+const lastTried = new Map<string, number>();
+let draining = false;
+
+/**
+ * Queues tickers to refresh their stale quote and fundamentals after the response, one
+ * after another. A ticker tried in the last 6 hours is skipped, so one that Yahoo does
+ * not know is not asked again on every page view.
+ */
+export function refreshLater(tickers: string[], now = Date.now()): void {
+  const due = tickers.filter(
+    (t) => !queued.has(t) && now - (lastTried.get(t) ?? -Infinity) >= BACKGROUND_RETRY_MS,
+  );
+  if (due.length === 0) return;
+  for (const t of due) queued.add(t);
+  if (!draining) {
+    draining = true;
+    after(drainQueue);
+  }
+}
+
+async function drainQueue(): Promise<void> {
+  try {
+    // A Set visits entries added while iterating, so later requests join this loop
+    for (const ticker of queued) {
+      queued.delete(ticker);
+      lastTried.set(ticker, Date.now());
+      // Both only call Yahoo when the cache is stale; neither throws
+      await Promise.all([getCachedQuote(ticker), getCachedFundamentals(ticker)]).catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, BACKGROUND_DELAY_MS));
+    }
+  } finally {
+    draining = false;
+  }
+}
+
+/** Tickers refreshed in parallel when the user asks; small, so Yahoo does not throttle. */
+const MANUAL_CONCURRENCY = 4;
+
+/** Fresh quotes and fundamentals now, regardless of their age. Returns the quotes. */
+export async function refreshTickersNow(tickers: string[]): Promise<(StockQuote | null)[]> {
+  const quotes: (StockQuote | null)[] = [];
+  for (let i = 0; i < tickers.length; i += MANUAL_CONCURRENCY) {
+    const batch = tickers.slice(i, i + MANUAL_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map((t) => Promise.all([refreshQuote(t), refreshFundamentals(t)])),
+    );
+    quotes.push(...results.map(([quote]) => quote));
+  }
+  return quotes;
+}

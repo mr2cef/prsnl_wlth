@@ -19,6 +19,9 @@ export const notFound = (message = "Not found") => new HttpError(404, message);
 
 export const conflict = (message: string) => new HttpError(409, message);
 
+export const tooManyRequests = (message: string, details?: unknown) =>
+  new HttpError(429, message, details);
+
 /** An upstream source (Yahoo) did not deliver data the request depends on. */
 export const unavailable = (message: string) => new HttpError(503, message);
 
