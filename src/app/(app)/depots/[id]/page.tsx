@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { findDepotForUser } from "@/lib/depot-access";
 import { loadDepotValuation } from "@/lib/depot-valuation";
 import { requireUser } from "@/lib/session";
-import { getOldestFxTimestamp } from "@/lib/stock/fx-cache";
+import { getOldestFxTimestamp } from "@/lib/stock/fx-rate";
 import { loadStockRows } from "@/lib/stock/stock-rows";
 import { toHoldingDto } from "@/lib/valuation";
 
