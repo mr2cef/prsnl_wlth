@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/table";
 import { Money } from "@/components/value";
 import { TagBadge, TagEditor, TagFilter } from "@/components/watchlist-tags";
-import { api, type TagDto } from "@/lib/api-client";
+import { api, toastError, type TagDto } from "@/lib/api-client";
 import { formatKpi, formatYield } from "@/lib/format-kpi";
 
 export interface WatchlistRow {
@@ -54,11 +54,12 @@ export function WatchlistTable({
   const [selectedTagIds, setSelectedTagIds] = useState<Set<string>>(new Set());
 
   async function handleRemove(id: string) {
-    const removed = await api.watchlist.remove(id).then(
-      () => true,
-      () => false,
-    );
-    if (removed) onRemove(id);
+    try {
+      await api.watchlist.remove(id);
+      onRemove(id);
+    } catch (err) {
+      toastError(err, "Could not remove the entry");
+    }
   }
 
   const visibleRows =

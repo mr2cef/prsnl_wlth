@@ -73,13 +73,16 @@ export function TagEditor({
     const name = newTagName.trim();
     if (!name) return;
     setCreating(true);
-    const tag = await api.watchlist.createTag({ name, color: newTagColor }).catch(() => null);
-    setCreating(false);
-    if (tag) {
+    try {
+      const tag = await api.watchlist.createTag({ name, color: newTagColor });
       onTagCreated(tag);
       setSelectedIds((prev) => new Set([...prev, tag.id]));
       setNewTagName("");
       setNewTagColor("gray");
+    } catch (err) {
+      toastError(err, "Could not create the tag");
+    } finally {
+      setCreating(false);
     }
   }
 
