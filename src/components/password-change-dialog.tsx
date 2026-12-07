@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useId, useState } from "react";
 
 import { FormError, FormSuccess } from "@/components/form-message";
-import { MIN_PASSWORD_LENGTH, PasswordStrengthBar } from "@/components/password-strength-bar";
+import { PasswordStrengthBar } from "@/components/password-strength-bar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { clearMustChangePassword } from "@/lib/actions/auth";
 import { formText } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 /**
  * `required`: after login with a temporary password; cannot be closed, signs out other
@@ -36,10 +37,10 @@ interface FormResult {
 
 export function PasswordChangeDialog(props: PasswordChangeDialogProps) {
   const required = props.required === true;
-  const close = required ? undefined : () => props.onOpenChange(false);
+  const onOpenChange = required ? undefined : props.onOpenChange;
 
   return (
-    <Dialog open={required || props.open} onOpenChange={required ? undefined : props.onOpenChange}>
+    <Dialog open={required || props.open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]" showCloseButton={!required}>
         <DialogHeader>
           <DialogTitle>{required ? "Password change required" : "Change password"}</DialogTitle>
@@ -50,15 +51,22 @@ export function PasswordChangeDialog(props: PasswordChangeDialogProps) {
           </DialogDescription>
         </DialogHeader>
         {/* Rendered inside the content, so closing the dialog resets the form */}
-        <PasswordChangeForm required={required} onClose={close} />
+        <PasswordChangeForm required={required} onOpenChange={onOpenChange} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function PasswordChangeForm({ required, onClose }: { required: boolean; onClose?: () => void }) {
+function PasswordChangeForm({
+  required,
+  onOpenChange,
+}: {
+  required: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const router = useRouter();
   const [newPassword, setNewPassword] = useState("");
+  const id = useId();
   const [state, submit, pending] = useActionState<FormResult, FormData>(async (_prev, form) => {
     const next = formText(form, "new");
     if (next.length < MIN_PASSWORD_LENGTH) {
@@ -74,17 +82,22 @@ function PasswordChangeForm({ required, onClose }: { required: boolean; onClose?
         revokeOtherSessions: required,
       });
       if (error) return { error: error.message ?? FAILED };
+      if (required) {
+        await clearMustChangePassword();
+        router.refresh();
+      }
+      return { done: true };
     } catch (err) {
       return { error: err instanceof Error ? err.message : FAILED };
     }
-    if (required) {
-      await clearMustChangePassword();
-      router.refresh();
-    } else if (onClose) {
-      setTimeout(onClose, 1500);
-    }
-    return { done: true };
   }, {});
+
+  // Close shortly after success so the message can be read; cleared if the form closes first
+  useEffect(() => {
+    if (!state.done || !onOpenChange) return;
+    const timer = setTimeout(() => onOpenChange(false), 1500);
+    return () => clearTimeout(timer);
+  }, [state.done, onOpenChange]);
 
   return (
     <form
@@ -97,7 +110,7 @@ function PasswordChangeForm({ required, onClose }: { required: boolean; onClose?
       className="flex flex-col gap-4"
     >
       <div className="flex flex-col gap-2">
-        <Label htmlFor="current-password">
+        <Label htmlFor={`${id}-current`}>
           {required ? "Temporary password" : "Current password"}
         </Label>
         {required && (
@@ -106,7 +119,7 @@ function PasswordChangeForm({ required, onClose }: { required: boolean; onClose?
           </p>
         )}
         <Input
-          id="current-password"
+          id={`${id}-current`}
           name="current"
           type="password"
           required
@@ -114,9 +127,9 @@ function PasswordChangeForm({ required, onClose }: { required: boolean; onClose?
         />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="new-password">New password</Label>
+        <Label htmlFor={`${id}-new`}>New password</Label>
         <Input
-          id="new-password"
+          id={`${id}-new`}
           name="new"
           type="password"
           value={newPassword}
@@ -127,9 +140,9 @@ function PasswordChangeForm({ required, onClose }: { required: boolean; onClose?
         <PasswordStrengthBar password={newPassword} />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="confirm-password">Confirm new password</Label>
+        <Label htmlFor={`${id}-confirm`}>Confirm new password</Label>
         <Input
-          id="confirm-password"
+          id={`${id}-confirm`}
           name="confirm"
           type="password"
           required
@@ -139,8 +152,13 @@ function PasswordChangeForm({ required, onClose }: { required: boolean; onClose?
       <FormError message={state.error} />
       {!required && <FormSuccess message={state.done && "Password changed successfully."} />}
       <DialogFooter>
-        {onClose && (
-          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+        {onOpenChange && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={pending}
+          >
             Cancel
           </Button>
         )}

@@ -2,6 +2,8 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin } from "better-auth/plugins";
 
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
+
 import { prisma } from "./prisma";
 
 export const auth = betterAuth({
@@ -11,7 +13,8 @@ export const auth = betterAuth({
   trustedOrigins: ["http://localhost:3000", "http://127.0.0.1:3000"],
   emailAndPassword: {
     enabled: true,
-    disableSignUp: true, // AUTH-04: admin creates users only; no public registration
+    disableSignUp: true, // admin creates users only; no public registration
+    minPasswordLength: MIN_PASSWORD_LENGTH,
   },
   user: {
     additionalFields: {

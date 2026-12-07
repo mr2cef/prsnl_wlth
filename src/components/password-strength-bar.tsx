@@ -1,11 +1,10 @@
 "use client";
 
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
+
 interface PasswordStrengthBarProps {
   password: string;
 }
-
-/** Shorter passwords are rejected when a password is changed. */
-export const MIN_PASSWORD_LENGTH = 8;
 
 function getPasswordStrength(password: string): "weak" | "medium" | "strong" {
   if (password.length < MIN_PASSWORD_LENGTH) return "weak";
