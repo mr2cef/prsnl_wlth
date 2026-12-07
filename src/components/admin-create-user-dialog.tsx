@@ -1,17 +1,17 @@
 "use client";
 
-import { Copy, Check } from "lucide-react";
-import { useState, useRef } from "react";
+import { startTransition, useActionState, useState } from "react";
 
 import { FormError } from "@/components/form-message";
+import { TempPasswordField } from "@/components/temp-password-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,133 +22,100 @@ interface AdminCreateUserDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-type DialogState = "form" | "result";
-
 export function AdminCreateUserDialog({ open, onOpenChange }: AdminCreateUserDialogProps) {
-  const [state, setState] = useState<DialogState>("form");
-  const [tempPassword, setTempPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
+  // While creating, the dialog stays open: closing would lose the temporary password
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next || !busy) && onOpenChange(next)}>
+      <DialogContent className="sm:max-w-[425px]" showCloseButton={!busy}>
+        {/* Inside the content, so closing the dialog resets the form */}
+        <CreateUserForm onDone={() => onOpenChange(false)} setBusy={setBusy} />
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-  function handleOpenChange(isOpen: boolean) {
-    if (!isOpen) {
-      // Reset state when closing
-      setState("form");
-      setTempPassword("");
-      setError(null);
-      setIsLoading(false);
-      setCopied(false);
-      formRef.current?.reset();
-    }
-    onOpenChange(isOpen);
-  }
-
-  async function handleSubmit(formData: FormData) {
-    setError(null);
-    setIsLoading(true);
+function CreateUserForm({
+  onDone,
+  setBusy,
+}: {
+  onDone: () => void;
+  setBusy: (busy: boolean) => void;
+}) {
+  const [state, create, pending] = useActionState<
+    { error?: string; tempPassword?: string },
+    FormData
+  >(async (_prev, form) => {
+    setBusy(true);
     try {
-      const result = await adminCreateUser(formData);
-      setTempPassword(result.tempPassword);
-      setState("result");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create user");
+      return await adminCreateUser(form);
+    } catch {
+      return { error: "Failed to create user" };
     } finally {
-      setIsLoading(false);
+      setBusy(false);
     }
-  }
+  }, {});
 
-  async function handleCopy() {
-    await navigator.clipboard.writeText(tempPassword);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  if (state.tempPassword) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>User created</DialogTitle>
+          <DialogDescription>
+            Share this temporary password securely — it will not be shown again. The user will be
+            required to change it on first login.
+          </DialogDescription>
+        </DialogHeader>
+        <TempPasswordField password={state.tempPassword} />
+        <DialogFooter>
+          <Button onClick={onDone}>Done</Button>
+        </DialogFooter>
+      </>
+    );
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
-        {state === "form" ? (
-          <>
-            <DialogHeader>
-              <DialogTitle>Create user</DialogTitle>
-              <DialogDescription>
-                A temporary password will be auto-generated and shown once after creation.
-              </DialogDescription>
-            </DialogHeader>
-            <form ref={formRef} action={handleSubmit} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="name">Name</Label>
-                <Input id="name" name="name" placeholder="Jane Smith" required autoComplete="off" />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="jane@example.com"
-                  required
-                  autoComplete="off"
-                />
-              </div>
-              <FormError message={error} />
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => handleOpenChange(false)}
-                  disabled={isLoading}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isLoading}>
-                  {isLoading ? "Creating..." : "Create user"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </>
-        ) : (
-          <>
-            <DialogHeader>
-              <DialogTitle>User created</DialogTitle>
-              <DialogDescription>
-                Share this temporary password securely — it will not be shown again. The user will
-                be required to change it on first login.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <Label>Temporary password</Label>
-                <div className="flex gap-2">
-                  <Input
-                    value={tempPassword}
-                    readOnly
-                    className="font-mono"
-                    onClick={(e) => (e.target as HTMLInputElement).select()}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={handleCopy}
-                    title="Copy to clipboard"
-                  >
-                    {copied ? (
-                      <Check className="h-4 w-4 text-gain" />
-                    ) : (
-                      <Copy className="h-4 w-4" />
-                    )}
-                  </Button>
-                </div>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button onClick={() => handleOpenChange(false)}>Done</Button>
-            </DialogFooter>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+    <>
+      <DialogHeader>
+        <DialogTitle>Create user</DialogTitle>
+        <DialogDescription>
+          A temporary password will be auto-generated and shown once after creation.
+        </DialogDescription>
+      </DialogHeader>
+      <form
+        onSubmit={(e) => {
+          // Without the automatic reset, a failed attempt keeps name and email
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          startTransition(() => create(form));
+        }}
+        className="flex flex-col gap-4"
+      >
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="name">Name</Label>
+          <Input id="name" name="name" placeholder="Jane Smith" required autoComplete="off" />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            placeholder="jane@example.com"
+            required
+            autoComplete="off"
+          />
+        </div>
+        <FormError message={state.error} />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onDone} disabled={pending}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Creating..." : "Create user"}
+          </Button>
+        </DialogFooter>
+      </form>
+    </>
   );
 }

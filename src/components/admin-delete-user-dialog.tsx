@@ -1,131 +1,126 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { FormError } from "@/components/form-message";
 import {
   AlertDialog,
+  AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
   AlertDialogDescription,
   AlertDialogFooter,
-  AlertDialogCancel,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminDeleteUser, adminGetUserDataCounts } from "@/lib/actions/admin";
 
-interface DeleteTarget {
-  id: string;
-  name: string;
-}
+type User = { id: string; name: string };
+type DataCounts = Awaited<ReturnType<typeof adminGetUserDataCounts>>;
 
 interface AdminDeleteUserDialogProps {
-  user: DeleteTarget | null;
+  user: User | null;
   onClose: () => void;
 }
 
-interface DataCounts {
-  depotCount: number;
-  transactionCount: number;
-  watchlistCount: number;
+export function AdminDeleteUserDialog({ user, onClose }: AdminDeleteUserDialogProps) {
+  return (
+    <AlertDialog open={user !== null} onOpenChange={(open) => !open && onClose()}>
+      <AlertDialogContent>
+        {/* Inside the content, so closing the dialog resets it */}
+        {user && <DeleteUser key={user.id} user={user} onClose={onClose} />}
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 }
 
-export function AdminDeleteUserDialog({ user, onClose }: AdminDeleteUserDialogProps) {
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+function DeleteUser({ user, onClose }: { user: User; onClose: () => void }) {
   const [confirmName, setConfirmName] = useState("");
-  const [counts, setCounts] = useState<DataCounts | null>(null);
-  const [isLoadingCounts, setIsLoadingCounts] = useState(false);
+  const [counts, setCounts] = useState<DataCounts | "failed" | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isOpen = user !== null;
-
   useEffect(() => {
-    if (!user) {
-      // Reset state when dialog closes
-      setConfirmName("");
-      setCounts(null);
-      setError(null);
-      setIsDeleting(false);
-      return;
-    }
+    let current = true;
+    adminGetUserDataCounts(user.id).then(
+      (data) => current && setCounts(data),
+      () => current && setCounts("failed"),
+    );
+    return () => {
+      current = false;
+    };
+  }, [user.id]);
 
-    // Fetch counts when dialog opens
-    setIsLoadingCounts(true);
-    setCounts(null);
-    setError(null);
-    adminGetUserDataCounts(user.id)
-      .then((data) => setCounts(data))
-      .catch(() => setCounts({ depotCount: 0, transactionCount: 0, watchlistCount: 0 }))
-      .finally(() => setIsLoadingCounts(false));
-  }, [user]);
-
+  // A normal Button, not AlertDialogAction: Radix would close before the delete ends
   async function handleDelete() {
-    if (!user) return;
     setError(null);
     setIsDeleting(true);
-    try {
-      await adminDeleteUser(user.id);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete user");
+    const result = await adminDeleteUser(user.id).catch(() => ({
+      error: "Failed to delete user",
+    }));
+    if ("error" in result) {
+      setError(result.error);
       setIsDeleting(false);
+    } else {
+      onClose();
     }
   }
 
-  function plural(count: number, singular: string, plural: string) {
-    return `${count} ${count === 1 ? singular : plural}`;
-  }
-
-  const canDelete = confirmName === user?.name && !isDeleting;
-
   return (
-    <AlertDialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete user &ldquo;{user?.name}&rdquo;?</AlertDialogTitle>
-          <AlertDialogDescription asChild>
-            <div className="flex flex-col gap-3">
-              <span>This action is permanent and cannot be undone.</span>
-              {isLoadingCounts ? (
-                <span className="text-muted-foreground">Loading data counts...</span>
-              ) : counts ? (
-                <span>
-                  This will permanently delete{" "}
-                  <strong>{plural(counts.depotCount, "depot", "depots")}</strong>,{" "}
-                  <strong>{plural(counts.transactionCount, "transaction", "transactions")}</strong>,
-                  and{" "}
-                  <strong>
-                    {plural(counts.watchlistCount, "watchlist entry", "watchlist entries")}
-                  </strong>
-                  .
-                </span>
-              ) : null}
-              <div className="flex flex-col gap-2 pt-1">
-                <Label htmlFor="confirm-name" className="text-foreground">
-                  Type <strong>{user?.name}</strong> to confirm:
-                </Label>
-                <Input
-                  id="confirm-name"
-                  value={confirmName}
-                  onChange={(e) => setConfirmName(e.target.value)}
-                  placeholder={user?.name ?? ""}
-                  autoComplete="off"
-                />
-              </div>
-              <FormError message={error} />
+    <>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Delete user &ldquo;{user.name}&rdquo;?</AlertDialogTitle>
+        <AlertDialogDescription asChild>
+          <div className="flex flex-col gap-3">
+            <span>This action is permanent and cannot be undone.</span>
+            {counts === null ? (
+              <span className="text-muted-foreground">Loading data counts...</span>
+            ) : counts === "failed" ? (
+              <span className="text-muted-foreground">
+                Could not load how much data this user has.
+              </span>
+            ) : (
+              <span>
+                This will permanently delete{" "}
+                <strong>{plural(counts.depotCount, "depot", "depots")}</strong>,{" "}
+                <strong>{plural(counts.transactionCount, "transaction", "transactions")}</strong>,
+                and{" "}
+                <strong>
+                  {plural(counts.watchlistCount, "watchlist entry", "watchlist entries")}
+                </strong>
+                .
+              </span>
+            )}
+            <div className="flex flex-col gap-2 pt-1">
+              <Label htmlFor="confirm-name" className="text-foreground">
+                Type <strong>{user.name}</strong> to confirm:
+              </Label>
+              <Input
+                id="confirm-name"
+                value={confirmName}
+                onChange={(e) => setConfirmName(e.target.value)}
+                placeholder={user.name}
+                autoComplete="off"
+              />
             </div>
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-          <Button onClick={handleDelete} disabled={!canDelete} variant="destructive">
-            {isDeleting ? "Deleting..." : "Delete user"}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+            <FormError message={error} />
+          </div>
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+        <Button
+          onClick={handleDelete}
+          disabled={confirmName !== user.name || isDeleting}
+          variant="destructive"
+        >
+          {isDeleting ? "Deleting..." : "Delete user"}
+        </Button>
+      </AlertDialogFooter>
+    </>
   );
 }
