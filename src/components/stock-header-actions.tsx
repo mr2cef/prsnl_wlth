@@ -138,7 +138,6 @@ export function StockHeaderActions({
               currency: _currency ?? "USD",
               date: new Date().toISOString().split("T")[0],
             }}
-            mode="add"
           />
         </div>
       )}

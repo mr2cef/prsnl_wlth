@@ -207,9 +207,8 @@ export function TransactionHistory({
             <AddTransactionDialog
               depotId={depotId}
               sellOptions={sellOptions}
-              mode="edit"
+              transactionId={editTarget.id}
               initialValues={{
-                id: editTarget.id,
                 type: editTarget.type as "BUY" | "SELL" | "CASH_IN" | "CASH_OUT" | "DIVIDEND",
                 ticker: editTarget.ticker ?? "",
                 date: editTarget.date.split("T")[0],
