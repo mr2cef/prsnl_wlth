@@ -8,6 +8,8 @@ export interface Kpi {
   value: string;
   /** Colors the value by the sign of this number. */
   gainLoss?: number | null;
+  /** Warning below the value, e.g. that the sum leaves out holdings. */
+  note?: string;
 }
 
 function CellFrame({ label, children }: { label: string; children: React.ReactNode }) {
@@ -20,7 +22,7 @@ function CellFrame({ label, children }: { label: string; children: React.ReactNo
 }
 
 /** One KPI cell: small label, large value. Only used inside KpiGrid. */
-function KpiCell({ label, value, gainLoss }: Kpi) {
+function KpiCell({ label, value, gainLoss, note }: Kpi) {
   return (
     <CellFrame label={label}>
       <p
@@ -31,6 +33,7 @@ function KpiCell({ label, value, gainLoss }: Kpi) {
       >
         {value}
       </p>
+      {note && <p className="mt-0.5 text-xs text-warn">{note}</p>}
     </CellFrame>
   );
 }

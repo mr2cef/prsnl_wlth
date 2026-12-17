@@ -62,7 +62,7 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
       </div>
 
       {/* POSITION CARD (conditional — only if user owns this stock) */}
-      {positions.length > 0 && <StockPositionCard positions={positions} currency={currency} />}
+      {positions.length > 0 && <StockPositionCard positions={positions} />}
 
       {/* PRICE CHART SECTION */}
       <StockPriceChart ticker={upper} currency={currency} initialData={chartData} />

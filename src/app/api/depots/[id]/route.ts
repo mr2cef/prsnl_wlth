@@ -4,7 +4,9 @@ import { UpdateDepotSchema } from "@/lib/api/schemas";
 import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
-import { fxRateUpdates } from "@/lib/transactions";
+import { setDepotCurrency } from "@/lib/transactions";
+
+const WITH_OWNER = { owner: { select: { id: true, name: true } } } as const;
 
 export const PATCH = apiRoute(
   { params: IdParams, body: UpdateDepotSchema },
@@ -12,21 +14,17 @@ export const PATCH = apiRoute(
     const depot = await findDepotForUser(params.id, user.id, "owner");
     if (!depot) throw notFound();
 
-    // A new depot currency changes the trade-day rate of every transaction
-    const rateUpdates =
-      body.currency && body.currency !== depot.currency
-        ? await fxRateUpdates(depot.id, body.currency)
-        : [];
     // Zod drops keys that were not sent, so Prisma only updates the given fields
-    const [updated] = await prisma.$transaction([
-      prisma.depot.update({
-        where: { id: params.id },
-        data: body,
-        include: { owner: { select: { id: true, name: true } } },
-      }),
-      ...rateUpdates,
-    ]);
-    return updated;
+    const update = prisma.depot.update({
+      where: { id: depot.id },
+      data: body,
+      include: WITH_OWNER,
+    });
+    if (!body.currency || body.currency === depot.currency) return update;
+
+    // A new depot currency changes the trade-day rate of every transaction
+    await setDepotCurrency(depot.id, body.currency, update);
+    return prisma.depot.findUnique({ where: { id: depot.id }, include: WITH_OWNER });
   },
 );
 

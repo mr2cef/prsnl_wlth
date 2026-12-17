@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import {
   TransactionUpdateSchema,
   toTransactionUpdateData,
+  reconcileFxRates,
   toUtcDate,
   tradeDayFxRates,
 } from "@/lib/transactions";
@@ -36,10 +37,12 @@ export const PUT = apiRoute(
     const [fxRate] = rateChanges
       ? await tradeDayFxRates(current.depot.currency, [{ currency, date }])
       : [undefined];
-    return prisma.transaction.update({
+    const updated = await prisma.transaction.update({
       where: { id: params.txnId },
       data: toTransactionUpdateData(body, fxRate),
     });
+    if (rateChanges) await reconcileFxRates(params.id, current.depot.currency, [updated.id]);
+    return updated;
   },
 );
 

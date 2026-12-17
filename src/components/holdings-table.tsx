@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { DualCurrencyValue } from "@/components/dual-currency-value";
 import { EmptyState } from "@/components/empty-state";
 import { FormWarning } from "@/components/form-message";
 import { Sparkline } from "@/components/sparkline";
@@ -16,7 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Money, Percent } from "@/components/value";
-import { formatQuantity } from "@/lib/format";
+import { formatQuantity, formatUnvalued } from "@/lib/format";
 import { formatKpi, formatYield } from "@/lib/format-kpi";
 import { cn } from "@/lib/utils";
 import type { HoldingDto } from "@/lib/valuation";
@@ -42,6 +43,8 @@ interface HoldingsTableProps {
   hasForeignCurrencies?: boolean;
   /** Depot total incl. cash as Decimal.toFixed(2); null hides the total row. */
   totalMarketValue: string | null;
+  /** Holdings left out of the total (no price or FX rate). */
+  excludedTickers: string[];
 }
 
 /** Number columns: right-aligned, header aligned like its column. */
@@ -68,6 +71,7 @@ export function HoldingsTable({
   fxTimestamp,
   hasForeignCurrencies,
   totalMarketValue,
+  excludedTickers,
 }: HoldingsTableProps) {
   if (holdings.length === 0 && cashBalance === "0.00") {
     return (
@@ -77,6 +81,8 @@ export function HoldingsTable({
       />
     );
   }
+
+  const excludedNote = formatUnvalued(excludedTickers, "excluded");
 
   return (
     <div className="overflow-x-auto">
@@ -137,7 +143,8 @@ export function HoldingsTable({
                 <DualCurrencyValue
                   native={row.nativeMarketValue}
                   converted={row.convertedMarketValue}
-                  row={row}
+                  currency={row.currency}
+                  fxRate={row.fxRate}
                   depotCurrency={depotCurrency}
                 />
               </TableCell>
@@ -145,7 +152,8 @@ export function HoldingsTable({
                 <DualCurrencyValue
                   native={row.unrealizedPnl}
                   converted={row.convertedPnl}
-                  row={row}
+                  currency={row.currency}
+                  fxRate={row.fxRate}
                   depotCurrency={depotCurrency}
                   colored
                 />
@@ -188,54 +196,15 @@ export function HoldingsTable({
               <TableCell colSpan={3} className="sm:hidden" />
               <TableCell className={cn(NUM, "font-semibold")}>
                 <Money value={totalMarketValue} currency={depotCurrency} />
+                {excludedNote && (
+                  <div className="text-xs font-normal text-warn">{excludedNote}</div>
+                )}
               </TableCell>
               <TableCell colSpan={2 + FUNDAMENTALS.length} />
             </TableRow>
           </TableFooter>
         )}
       </Table>
-    </div>
-  );
-}
-
-/**
- * An amount in the depot currency with the listing-currency amount below it for
- * foreign holdings. Falls back to the listing currency when no FX rate is known.
- */
-function DualCurrencyValue({
-  native,
-  converted,
-  row,
-  depotCurrency,
-  colored,
-}: {
-  native: string | null;
-  converted: string | null;
-  row: HoldingRow;
-  depotCurrency: string;
-  /** Gain/loss color and sign, for P&L. */
-  colored?: boolean;
-}) {
-  if (native === null) return <span className="text-muted-foreground">N/A</span>;
-  if (converted === null) return <Money value={native} currency={row.currency} colored={colored} />;
-
-  const foreign = row.currency !== depotCurrency;
-  return (
-    <div>
-      <span
-        title={
-          foreign && row.fxRate != null
-            ? `1 ${row.currency} = ${row.fxRate.toFixed(4)} ${depotCurrency}`
-            : undefined
-        }
-      >
-        <Money value={converted} currency={depotCurrency} colored={colored} />
-      </span>
-      {foreign && (
-        <div className="text-xs text-muted-foreground">
-          <Money value={native} currency={row.currency} signed={colored} />
-        </div>
-      )}
     </div>
   );
 }

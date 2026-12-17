@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Sparkline } from "@/components/sparkline";
 import { Tag } from "@/components/tag";
 import { Money, Percent } from "@/components/value";
+import { formatUnvalued } from "@/lib/format";
 import type { ChartPoint } from "@/lib/performance-timeline";
 
 interface DepotCardProps {
@@ -19,6 +20,8 @@ interface DepotCardProps {
   /** Dashboard only; null = no data (empty depot). */
   marketValue?: number | null;
   pnlPct?: number | null;
+  /** Holdings left out of the market value (no price or FX rate). */
+  excluded?: string[];
   /** Dashboard only; empty or missing hides the sparkline. */
   sparklineData?: ChartPoint[];
 }
@@ -51,8 +54,10 @@ export function DepotCard({
   transactionCount = 0,
   marketValue,
   pnlPct,
+  excluded = [],
   sparklineData,
 }: DepotCardProps) {
+  const excludedNote = formatUnvalued(excluded, "excluded");
   const showValue = marketValue !== undefined || pnlPct !== undefined;
   return (
     <Link
@@ -78,6 +83,7 @@ export function DepotCard({
           <Percent value={pnlPct} colored className="text-sm" />
         </div>
       )}
+      {showValue && excludedNote && <p className="-mt-1 text-xs text-warn">{excludedNote}</p>}
 
       {sparklineData && sparklineData.length > 0 && (
         <Sparkline values={sparklineData.map((p) => p.totalDepotValue)} height={36} />

@@ -6,16 +6,14 @@
 import "dotenv/config";
 
 import { prisma } from "../src/lib/prisma";
-import { fxRateUpdates } from "../src/lib/transactions";
+import { backfillFxRates } from "../src/lib/transactions";
 
 async function main() {
   const depots = await prisma.depot.findMany({ select: { id: true, name: true, currency: true } });
   let failed = 0;
   for (const depot of depots) {
     try {
-      const updates = await fxRateUpdates(depot.id, depot.currency);
-      await prisma.$transaction(updates);
-      console.log(`${depot.name}: ${updates.length} transactions`);
+      console.log(`${depot.name}: ${await backfillFxRates(depot)} transactions`);
     } catch (err) {
       failed++;
       console.error(`${depot.name}: ${err instanceof Error ? err.message : err}`);

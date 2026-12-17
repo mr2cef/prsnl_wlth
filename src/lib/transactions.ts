@@ -117,19 +117,105 @@ export function toTransactionUpdateData(
   };
 }
 
-/**
- * Updates of every transaction of a depot to rates for `depotCurrency`, for a change of
- * the depot currency and the backfill script. Run them in one $transaction.
- */
-export async function fxRateUpdates(depotId: string, depotCurrency: string) {
-  const transactions = await prisma.transaction.findMany({
-    where: { depotId },
+/** Date and currency of a transaction: the inputs of its trade-day rate. */
+interface RateInput {
+  id: string;
+  currency: string;
+  date: Date;
+}
+
+const readRateInputs = (depotId: string, ids?: string[]): Promise<RateInput[]> =>
+  prisma.transaction.findMany({
+    where: { depotId, ...(ids && { id: { in: ids } }) },
     select: { id: true, currency: true, date: true },
   });
-  const rates = await tradeDayFxRates(depotCurrency, transactions);
-  return transactions.map((t, i) =>
-    prisma.transaction.update({ where: { id: t.id }, data: { fxRate: rates[i] } }),
-  );
+
+/** Transactions in `after` that are new or have another date or currency than in `before`. */
+export function changedRateInputs(before: RateInput[], after: RateInput[]): RateInput[] {
+  const key = (t: RateInput) => `${t.id}|${t.currency}|${t.date.toISOString()}`;
+  const known = new Set(before.map(key));
+  return after.filter((t) => !known.has(key(t)));
+}
+
+/**
+ * Stores the trade-day rates for `depotCurrency` on the given transactions, in one batch
+ * with `extra` writes. Each update only applies if date and currency are still the ones
+ * the rate was loaded for; a concurrent edit sets its own rate.
+ */
+async function storeFxRates(
+  rows: RateInput[],
+  depotCurrency: string,
+  extra: Prisma.PrismaPromise<unknown>[] = [],
+): Promise<void> {
+  const rates = await tradeDayFxRates(depotCurrency, rows);
+  await prisma.$transaction([
+    ...extra,
+    ...rows.map((t, i) =>
+      prisma.transaction.updateMany({
+        where: { id: t.id, currency: t.currency, date: t.date },
+        data: { fxRate: rates[i] },
+      }),
+    ),
+  ]);
+}
+
+/**
+ * Second pass after a commit: re-rates `rows` for `depotCurrency`. Never throws, since the
+ * write it follows is already saved and must not be reported as failed (a retry would
+ * duplicate it). If Yahoo has no rate, the rows keep the old one until the backfill
+ * script runs.
+ */
+async function reRate(depotId: string, rows: RateInput[], depotCurrency: string): Promise<void> {
+  try {
+    await storeFxRates(rows, depotCurrency);
+  } catch (err) {
+    console.error(
+      `[fx] could not re-rate ${rows.length} transactions of depot ${depotId} for ${depotCurrency}; run scripts/backfill-fx-rates.ts:`,
+      err,
+    );
+  }
+}
+
+/**
+ * Rates come from Yahoo before a write, so the depot currency can change in between.
+ * Called after writing `ids` with rates for `ratesCurrency`: if the depot currency is
+ * now another one, those transactions get rates for it. Never throws (see reRate).
+ */
+export async function reconcileFxRates(
+  depotId: string,
+  ratesCurrency: string,
+  ids: string[],
+): Promise<void> {
+  const depot = await prisma.depot.findUnique({
+    where: { id: depotId },
+    select: { currency: true },
+  });
+  if (depot && depot.currency !== ratesCurrency) {
+    await reRate(depotId, await readRateInputs(depotId, ids), depot.currency);
+  }
+}
+
+/**
+ * Sets the depot currency together with the trade-day rates of all its transactions
+ * (`update` is the depot update). Transactions added or changed while the rates were
+ * loading get theirs afterwards; ones written after that reconcile themselves.
+ */
+export async function setDepotCurrency(
+  depotId: string,
+  currency: string,
+  update: Prisma.PrismaPromise<unknown>,
+): Promise<void> {
+  const before = await readRateInputs(depotId);
+  await storeFxRates(before, currency, [update]);
+  const changed = changedRateInputs(before, await readRateInputs(depotId));
+  if (changed.length > 0) await reRate(depotId, changed, currency);
+}
+
+/** Sets the trade-day rate of every transaction of a depot, for the backfill script. */
+export async function backfillFxRates(depot: { id: string; currency: string }): Promise<number> {
+  const rows = await readRateInputs(depot.id);
+  await storeFxRates(rows, depot.currency);
+  return rows.length;
 }
 
 /** Transactions and watchlist entries reference Stock by ticker, so the row must exist first. */

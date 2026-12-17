@@ -60,17 +60,12 @@ export default async function DashboardPage() {
         <section>
           <GroupLabel className="mb-3">Depot summary</GroupLabel>
           <div className="space-y-6">
-            {currencyGroups.map(({ summary, allocation, incomplete }) => (
+            {currencyGroups.map(({ summary, allocation }) => (
               <div key={summary.currency}>
                 {currencyGroups.length > 1 && (
                   <p className="mb-2 text-xs text-muted-foreground">{summary.currency} Depots</p>
                 )}
                 <PortfolioKpiCards group={summary} />
-                {incomplete && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Some holdings have no current price or FX rate yet and are not included.
-                  </p>
-                )}
                 <div className="mt-4">
                   <PortfolioAllocationChart data={allocation} />
                 </div>
@@ -106,6 +101,7 @@ export default async function DashboardPage() {
                 transactionCount={depot._count.transactions}
                 marketValue={valuation.totalValue.toNumber()}
                 pnlPct={valuation.pnlPct?.toNumber() ?? null}
+                excluded={valuation.excludedTickers}
                 sparklineData={sparklineData}
               />
             ))}
