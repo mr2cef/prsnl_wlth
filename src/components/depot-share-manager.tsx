@@ -60,7 +60,13 @@ export function DepotShareManager({ depotId, isPublic, initialShares }: DepotSha
           success: `${displayName(c.remove.user)} removed from shared access`,
         };
       } catch (err) {
-        return { shares, error: errorMessage(err, "Failed to update sharing") };
+        const fallback =
+          "add" in c
+            ? "Failed to add share"
+            : "setAccess" in c
+              ? "Failed to update access level"
+              : "Failed to remove share";
+        return { shares, error: errorMessage(err, fallback) };
       }
     },
     { shares: initialShares },
@@ -83,8 +89,9 @@ export function DepotShareManager({ depotId, isPublic, initialShares }: DepotSha
 
   return (
     <div className="space-y-4">
-      <FormError message={error} />
-      <FormSuccess message={success} />
+      {/* A message belongs to the last change: hidden during the next one and while searching */}
+      <FormError message={pending || query ? null : error} />
+      <FormSuccess message={pending || query ? null : success} />
 
       {/* Search input */}
       <div className="relative">

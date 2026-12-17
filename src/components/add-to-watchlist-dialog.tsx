@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { startTransition, useActionState, useState } from "react";
+import { useState } from "react";
 
 import { FormError } from "@/components/form-message";
 import { Tag } from "@/components/tag";
@@ -15,7 +15,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { WatchlistRow } from "@/components/watchlist-table";
-import { api, ApiError, errorMessage } from "@/lib/api-client";
+import { api, ApiError } from "@/lib/api-client";
+import { useAction } from "@/lib/use-action";
 
 interface AddToWatchlistDialogProps {
   onAdded: (row: WatchlistRow) => void;
@@ -50,30 +51,23 @@ export function AddToWatchlistDialog({ onAdded }: AddToWatchlistDialogProps) {
 function AddStockForm({ onAdded }: AddToWatchlistDialogProps) {
   const [searchValue, setSearchValue] = useState("");
   const [selected, setSelected] = useState<StockSearchResult | null>(null);
-  const [failed, add, pending] = useActionState<
-    { symbol: string; error: string } | null,
-    StockSearchResult
-  >(async (_prev, stock) => {
-    try {
-      const entry = await api.watchlist.add(stock.symbol);
-      onAdded({
-        ...entry,
-        tags: [],
-        currentPrice: null,
-        peRatio: null,
-        dividendYield: null,
-        sparklineData: [], // newly-added ticker has no history yet
-      });
-      return null;
-    } catch (err) {
-      const error =
-        err instanceof ApiError && err.status === 409
-          ? `${stock.symbol} is already in your watchlist.`
-          : errorMessage(err, "Failed to add stock");
-      return { symbol: stock.symbol, error };
-    }
-  }, null);
-
+  // The stock last tried: an error belongs to it, picking another one hides it
+  const [tried, setTried] = useState<string | null>(null);
+  const add = useAction(async (stock: StockSearchResult) => {
+    const entry = await api.watchlist.add(stock.symbol).catch((err: unknown) => {
+      if (err instanceof ApiError && err.status === 409) return null;
+      throw err;
+    });
+    if (!entry) return { error: `${stock.symbol} is already in your watchlist.` };
+    onAdded({
+      ...entry,
+      tags: [],
+      currentPrice: null,
+      peRatio: null,
+      dividendYield: null,
+      sparklineData: [], // newly-added ticker has no history yet
+    });
+  }, "Failed to add stock");
   return (
     <div className="space-y-4 pt-2">
       <TickerSearchInput
@@ -95,13 +89,16 @@ function AddStockForm({ onAdded }: AddToWatchlistDialogProps) {
       )}
       <Button
         className="w-full"
-        onClick={() => selected && startTransition(() => add(selected))}
-        disabled={!selected || pending}
+        onClick={() => {
+          if (!selected) return;
+          setTried(selected.symbol);
+          add.run(selected);
+        }}
+        disabled={!selected || add.pending}
       >
-        {pending ? "Adding..." : "Add to Watchlist"}
+        {add.pending ? "Adding..." : "Add to Watchlist"}
       </Button>
-      {/* The error belongs to the stock it was for; picking another one hides it */}
-      <FormError message={failed?.symbol === selected?.symbol ? failed?.error : null} />
+      <FormError message={tried === selected?.symbol ? add.error : null} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { useState } from "react";
 
 import { FormError } from "@/components/form-message";
 import {
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminDeleteUser, adminGetUserDataCounts } from "@/lib/actions/admin";
+import { useAction } from "@/lib/use-action";
 import { useLoad } from "@/lib/use-load";
 
 type User = { id: string; name: string };
@@ -43,14 +44,12 @@ function DeleteUser({ user, onClose }: { user: User; onClose: () => void }) {
   const counts = useLoad(user.id, (id) => adminGetUserDataCounts(id));
 
   // A normal Button, not AlertDialogAction: Radix would close before the delete ends
-  const [failed, remove, isDeleting] = useActionState<{ error: string } | null, void>(async () => {
-    const result = await adminDeleteUser(user.id).catch(() => ({
-      error: "Failed to delete user",
-    }));
-    if ("error" in result) return result;
-    onClose();
-    return null;
-  }, null);
+  const remove = useAction(async () => {
+    const result = await adminDeleteUser(user.id);
+    if (!("error" in result)) onClose();
+    return result;
+  }, "Failed to delete user");
+  const isDeleting = remove.pending || remove.done;
 
   return (
     <>
@@ -91,14 +90,14 @@ function DeleteUser({ user, onClose }: { user: User; onClose: () => void }) {
                 autoComplete="off"
               />
             </div>
-            <FormError message={failed?.error} />
+            <FormError message={remove.error} />
           </div>
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
         <Button
-          onClick={() => startTransition(remove)}
+          onClick={() => remove.run()}
           disabled={confirmName !== user.name || isDeleting}
           variant="destructive"
         >

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { api, errorMessage } from "@/lib/api-client";
+import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 
 export interface DepotSettingsValues {
@@ -114,19 +115,20 @@ export function DepotSettings({
 function DeleteDepotButton({ depotId }: { depotId: string }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState(false);
-  const [failed, remove, isDeleting] = useActionState<{ error: string } | null, void>(async () => {
+  const remove = useAction(async () => {
     try {
       await api.depots.remove(depotId);
-      router.push("/depots");
-      router.refresh();
-      return null;
     } catch (err) {
       setConfirm(false);
-      return { error: errorMessage(err, "Failed to delete depot") };
+      throw err;
     }
-  }, null);
+    router.push("/depots");
+    router.refresh();
+  }, "Failed to delete depot");
+  // After a success the button stays disabled while the page changes
+  const isDeleting = remove.pending || remove.done;
   // The first click asks for confirmation
-  const handleDelete = () => (confirm ? startTransition(remove) : setConfirm(true));
+  const handleDelete = () => (confirm ? remove.run() : setConfirm(true));
 
   return (
     <div className="space-y-2">
@@ -144,7 +146,7 @@ function DeleteDepotButton({ depotId }: { depotId: string }) {
         </p>
       )}
       {/* Asking again hides the last failure */}
-      <FormError message={confirm ? null : failed?.error} />
+      <FormError message={confirm ? null : remove.error} />
     </div>
   );
 }

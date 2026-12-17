@@ -44,11 +44,11 @@ function ResetPassword({
   setBusy: (busy: boolean) => void;
 }) {
   // A normal Button, not AlertDialogAction: Radix would close before the reset ends
-  const [{ error, tempPassword }, reset, pending] = useActionState<
-    { error?: string; tempPassword?: string },
+  // busy is set before the action: updates inside it only show once it has finished
+  const [state, reset, pending] = useActionState<
+    Partial<Awaited<ReturnType<typeof adminResetUserPassword>>>,
     void
   >(async () => {
-    setBusy(true);
     try {
       return await adminResetUserPassword(user.id);
     } catch {
@@ -57,6 +57,8 @@ function ResetPassword({
       setBusy(false);
     }
   }, {});
+  const tempPassword = "tempPassword" in state ? state.tempPassword : undefined;
+  const error = pending || !("error" in state) ? undefined : state.error;
 
   if (tempPassword) {
     return (
@@ -88,7 +90,13 @@ function ResetPassword({
       <FormError message={error} />
       <AlertDialogFooter>
         <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-        <Button onClick={() => startTransition(reset)} disabled={pending}>
+        <Button
+          onClick={() => {
+            setBusy(true);
+            startTransition(reset);
+          }}
+          disabled={pending}
+        >
           {pending ? "Resetting..." : "Reset password"}
         </Button>
       </AlertDialogFooter>
