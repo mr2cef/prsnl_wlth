@@ -7,8 +7,8 @@ import { warmTickerCacheOnAdd } from "@/lib/stock/service";
 import {
   TransactionInputSchema,
   ensureStocks,
+  reconcileFxRates,
   toTransactionsCreateData,
-  writeAtDepotCurrency,
 } from "@/lib/transactions";
 
 export const GET = apiRoute({ params: IdParams }, async ({ user, params }) => {
@@ -24,9 +24,8 @@ export const POST = apiRoute(
 
     const [data] = await toTransactionsCreateData(depot, [body]);
     if (body.ticker) await ensureStocks([body.ticker]);
-    const transaction = await writeAtDepotCurrency(depot.id, depot.currency, (tx) =>
-      tx.transaction.create({ data }),
-    );
+    const transaction = await prisma.transaction.create({ data });
+    await reconcileFxRates(depot.id, depot.currency, [transaction.id]);
     if (body.ticker) await warmTickerCacheOnAdd(body.ticker);
 
     return transaction;

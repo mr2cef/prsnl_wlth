@@ -7,9 +7,9 @@ import { prisma } from "@/lib/prisma";
 import {
   TransactionUpdateSchema,
   toTransactionUpdateData,
+  reconcileFxRates,
   toUtcDate,
   tradeDayFxRates,
-  writeAtDepotCurrency,
 } from "@/lib/transactions";
 
 const Params = z.object({ id: z.string(), txnId: z.string() });
@@ -37,12 +37,12 @@ export const PUT = apiRoute(
     const [fxRate] = rateChanges
       ? await tradeDayFxRates(current.depot.currency, [{ currency, date }])
       : [undefined];
-    return writeAtDepotCurrency(params.id, current.depot.currency, (tx) =>
-      tx.transaction.update({
-        where: { id: params.txnId },
-        data: toTransactionUpdateData(body, fxRate),
-      }),
-    );
+    const updated = await prisma.transaction.update({
+      where: { id: params.txnId },
+      data: toTransactionUpdateData(body, fxRate),
+    });
+    if (rateChanges) await reconcileFxRates(params.id, current.depot.currency, [updated.id]);
+    return updated;
   },
 );
 

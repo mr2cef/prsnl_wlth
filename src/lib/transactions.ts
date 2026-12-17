@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { Prisma } from "@/generated/prisma/client";
-import { conflict, unavailable } from "@/lib/api/errors";
+import { unavailable } from "@/lib/api/errors";
 import { CurrencySchema, TickerSchema } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
 import { isoDay, loadTradeDayRates } from "@/lib/stock/fx-history";
@@ -117,63 +117,88 @@ export function toTransactionUpdateData(
   };
 }
 
-type Db = Prisma.TransactionClient;
-
-/**
- * Runs `write` in one database transaction after checking that the depot currency is
- * still `currency`, the one the trade-day rates were loaded for. Rates come from Yahoo
- * before the transaction starts; a currency change in between would otherwise leave
- * rates for the old currency. 409 if it changed.
- */
-export function writeAtDepotCurrency<T>(
-  depotId: string,
-  currency: string,
-  write: (tx: Db) => Promise<T>,
-): Promise<T> {
-  return prisma.$transaction(
-    async (tx) => {
-      const depot = await tx.depot.findUnique({
-        where: { id: depotId },
-        select: { currency: true },
-      });
-      if (depot?.currency !== currency) {
-        throw conflict("The depot currency was changed meanwhile. Please try again.");
-      }
-      return write(tx);
-    },
-    { timeout: 30_000 },
-  );
+/** Date and currency of a transaction: the inputs of its trade-day rate. */
+interface RateInput {
+  id: string;
+  currency: string;
+  date: Date;
 }
 
-/** Dates and currencies of a depot's transactions, the inputs of their trade-day rates. */
-const readRateInputs = (db: Db, depotId: string) =>
-  db.transaction.findMany({
-    where: { depotId },
+const readRateInputs = (depotId: string, ids?: string[]): Promise<RateInput[]> =>
+  prisma.transaction.findMany({
+    where: { depotId, ...(ids && { id: { in: ids } }) },
     select: { id: true, currency: true, date: true },
-    orderBy: { id: "asc" },
   });
 
-const rateInputsKey = (rows: Awaited<ReturnType<typeof readRateInputs>>) =>
-  rows.map((t) => `${t.id}|${t.currency}|${t.date.toISOString()}`).join(",");
+/** Transactions in `after` that are new or have another date or currency than in `before`. */
+export function changedRateInputs(before: RateInput[], after: RateInput[]): RateInput[] {
+  const key = (t: RateInput) => `${t.id}|${t.currency}|${t.date.toISOString()}`;
+  const known = new Set(before.map(key));
+  return after.filter((t) => !known.has(key(t)));
+}
 
 /**
- * Loads the trade-day rates of every transaction of a depot for `depotCurrency`, for a
- * change of the depot currency and the backfill script. Returns the write for
- * `writeAtDepotCurrency()`; it fails with 409 if a transaction was added, deleted or
- * changed in date or currency after the rates were loaded.
+ * Stores the trade-day rates for `depotCurrency` on the given transactions, in one batch
+ * with `extra` writes. Each update only applies if date and currency are still the ones
+ * the rate was loaded for; a concurrent edit sets its own rate.
  */
-export async function loadRateRecalculation(depotId: string, depotCurrency: string) {
-  const snapshot = await readRateInputs(prisma, depotId);
-  const rates = await tradeDayFxRates(depotCurrency, snapshot);
-  return async (tx: Db): Promise<number> => {
-    if (rateInputsKey(await readRateInputs(tx, depotId)) !== rateInputsKey(snapshot)) {
-      throw conflict("Transactions were changed meanwhile. Please try again.");
-    }
-    for (const [i, t] of snapshot.entries()) {
-      await tx.transaction.update({ where: { id: t.id }, data: { fxRate: rates[i] } });
-    }
-    return snapshot.length;
-  };
+async function storeFxRates(
+  rows: RateInput[],
+  depotCurrency: string,
+  extra: Prisma.PrismaPromise<unknown>[] = [],
+): Promise<void> {
+  const rates = await tradeDayFxRates(depotCurrency, rows);
+  await prisma.$transaction([
+    ...extra,
+    ...rows.map((t, i) =>
+      prisma.transaction.updateMany({
+        where: { id: t.id, currency: t.currency, date: t.date },
+        data: { fxRate: rates[i] },
+      }),
+    ),
+  ]);
+}
+
+/**
+ * Rates come from Yahoo before a write, so the depot currency can change in between.
+ * Called after writing `ids` with rates for `ratesCurrency`: if the depot currency is
+ * now another one, those transactions get rates for it.
+ */
+export async function reconcileFxRates(
+  depotId: string,
+  ratesCurrency: string,
+  ids: string[],
+): Promise<void> {
+  const depot = await prisma.depot.findUnique({
+    where: { id: depotId },
+    select: { currency: true },
+  });
+  if (depot && depot.currency !== ratesCurrency) {
+    await storeFxRates(await readRateInputs(depotId, ids), depot.currency);
+  }
+}
+
+/**
+ * Sets the depot currency together with the trade-day rates of all its transactions
+ * (`update` is the depot update). Transactions added or changed while the rates were
+ * loading get theirs afterwards; ones written after that reconcile themselves.
+ */
+export async function setDepotCurrency(
+  depotId: string,
+  currency: string,
+  update: Prisma.PrismaPromise<unknown>,
+): Promise<void> {
+  const before = await readRateInputs(depotId);
+  await storeFxRates(before, currency, [update]);
+  const changed = changedRateInputs(before, await readRateInputs(depotId));
+  if (changed.length > 0) await storeFxRates(changed, currency);
+}
+
+/** Sets the trade-day rate of every transaction of a depot, for the backfill script. */
+export async function backfillFxRates(depot: { id: string; currency: string }): Promise<number> {
+  const rows = await readRateInputs(depot.id);
+  await storeFxRates(rows, depot.currency);
+  return rows.length;
 }
 
 /** Transactions and watchlist entries reference Stock by ticker, so the row must exist first. */

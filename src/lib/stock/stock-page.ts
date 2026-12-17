@@ -1,8 +1,9 @@
 import { subYears } from "date-fns";
 
 import { type Prisma } from "@/generated/prisma/client";
-import { loadDepotValuation } from "@/lib/depot-valuation";
+import { valueTransactions } from "@/lib/depot-valuation";
 import { prisma } from "@/lib/prisma";
+import { groupBy } from "@/lib/utils";
 import { toHoldingDto, type HoldingDto } from "@/lib/valuation";
 
 import { fundamentalsStale, readFundamentals } from "./cache";
@@ -22,11 +23,11 @@ const big = (value: bigint | null | undefined) => (value != null ? Number(value)
 /**
  * Everything the stock page shows for one ticker and user, serialized for the client:
  * a year of closes, cached fundamentals, the user's DCF override, watchlist entry, depots
- * and open positions per depot. Positions come from `loadDepotValuation()`, so they match
- * the depot page, including dividends and trade-day FX rates.
+ * and open positions per depot. Positions are valued like on the depot page
+ * (`valueTransactions()`), including dividends and trade-day FX rates.
  */
 export async function loadStockPage(ticker: string, userId: string) {
-  const [prices, fundamentals, override, latest, stock, watchlistEntry, depots, holders] =
+  const [prices, fundamentals, override, latest, stock, watchlistEntry, depots, trades] =
     await Promise.all([
       prisma.priceCache.findMany({
         where: { ticker, date: { gte: subYears(new Date(), 1) } },
@@ -55,30 +56,29 @@ export async function loadStockPage(ticker: string, userId: string) {
       }),
       prisma.transaction.findMany({
         where: { ticker, depot: { ownerId: userId } },
-        distinct: ["depotId"],
-        select: { depotId: true },
+        orderBy: { date: "asc" },
       }),
     ]);
 
   if (fundamentalsStale(fundamentals?.fetchedAt)) refreshLater([ticker]);
 
-  const heldIn = new Set(holders.map((h) => h.depotId));
+  const tradesByDepot = groupBy(trades, (t) => t.depotId);
   const positions = (
     await Promise.all(
-      depots
-        .filter((d) => heldIn.has(d.id))
-        .map(async (depot): Promise<DepotPosition | null> => {
-          const { valuation } = await loadDepotValuation(depot);
-          const holding = valuation.holdings.find((h) => h.ticker === ticker);
-          return holding
-            ? {
-                depotId: depot.id,
-                depotName: depot.name,
-                depotCurrency: depot.currency,
-                holding: toHoldingDto(holding),
-              }
-            : null;
-        }),
+      depots.map(async (depot): Promise<DepotPosition | null> => {
+        const depotTrades = tradesByDepot.get(depot.id);
+        if (!depotTrades) return null;
+        const valuation = await valueTransactions(depotTrades, depot.currency);
+        const holding = valuation.holdings.find((h) => h.ticker === ticker);
+        return holding
+          ? {
+              depotId: depot.id,
+              depotName: depot.name,
+              depotCurrency: depot.currency,
+              holding: toHoldingDto(holding),
+            }
+          : null;
+      }),
     )
   ).filter((p) => p != null);
 

@@ -1,17 +1,11 @@
 import { DualCurrencyValue } from "@/components/dual-currency-value";
 import { SectionHeader } from "@/components/page-header";
-import { Percent } from "@/components/value";
-import { formatCurrency, formatQuantity } from "@/lib/format";
+import { Money, Percent } from "@/components/value";
+import { formatQuantity } from "@/lib/format";
 import type { DepotPosition } from "@/lib/stock/stock-page";
 
-interface StockPositionCardProps {
-  positions: DepotPosition[];
-  /** Trading currency of the stock, for the average cost. */
-  currency: string | null;
-}
-
 /** The user's open positions in this stock, one row per depot, valued as on the depot page. */
-export function StockPositionCard({ positions, currency }: StockPositionCardProps) {
+export function StockPositionCard({ positions }: { positions: DepotPosition[] }) {
   if (positions.length === 0) return null;
   const several = positions.length > 1;
   // Quantities add up across depots; amounts in different depot currencies do not
@@ -35,7 +29,10 @@ export function StockPositionCard({ positions, currency }: StockPositionCardProp
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Field label="Quantity">{formatQuantity(holding.quantity)}</Field>
               <Field label="Avg cost">
-                {formatCurrency(Number(holding.avgCost), currency ?? depotCurrency)}
+                <Money
+                  value={holding.avgCost}
+                  currency={holding.currency === "N/A" ? null : holding.currency}
+                />
               </Field>
               <Field label="Market value">
                 <DualCurrencyValue

@@ -5,6 +5,7 @@ import { Prisma } from "@/generated/prisma/client";
 import {
   TransactionInputSchema,
   TransactionUpdateSchema,
+  changedRateInputs,
   toTransactionCreateData,
   toTransactionUpdateData,
 } from "../transactions";
@@ -89,5 +90,27 @@ describe("toTransactionUpdateData", () => {
     );
     expect(Object.keys(data).sort()).toEqual(["fxRate", "notes", "price"]);
     expect(String(data.price)).toBe("155");
+  });
+});
+
+describe("changedRateInputs", () => {
+  const row = (id: string, currency: string, date: string) => ({
+    id,
+    currency,
+    date: new Date(`${date}T00:00:00.000Z`),
+  });
+  const before = [row("a", "USD", "2026-03-04"), row("b", "EUR", "2026-03-05")];
+
+  it("finds transactions added or changed in date or currency while rates loaded", () => {
+    const after = [
+      row("a", "USD", "2026-03-04"), // unchanged
+      row("b", "USD", "2026-03-05"), // currency changed
+      row("c", "USD", "2026-03-06"), // added
+    ];
+    expect(changedRateInputs(before, after).map((t) => t.id)).toEqual(["b", "c"]);
+  });
+
+  it("ignores deleted and unchanged transactions", () => {
+    expect(changedRateInputs(before, [row("a", "USD", "2026-03-04")])).toEqual([]);
   });
 });

@@ -4,12 +4,13 @@ import { notFound } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
 import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
+import { prisma } from "@/lib/prisma";
 import { refreshLater } from "@/lib/stock/service";
 import {
   TransactionInputSchema,
   ensureStocks,
+  reconcileFxRates,
   toTransactionsCreateData,
-  writeAtDepotCurrency,
 } from "@/lib/transactions";
 
 export const POST = apiRoute(
@@ -26,11 +27,12 @@ export const POST = apiRoute(
     const tickers = [...new Set(body.rows.flatMap((r) => (r.ticker ? [r.ticker] : [])))];
     await ensureStocks(tickers);
     // All rows or none
-    const rows = await writeAtDepotCurrency(depot.id, depot.currency, async (tx) => {
-      const created = [];
-      for (const d of data) created.push(await tx.transaction.create({ data: d }));
-      return created;
-    });
+    const rows = await prisma.$transaction(data.map((d) => prisma.transaction.create({ data: d })));
+    await reconcileFxRates(
+      depot.id,
+      depot.currency,
+      rows.map((r) => r.id),
+    );
     // Prices and KPIs of the imported stocks, so the depot page has them
     refreshLater(tickers);
     return { created: rows.length, rows };

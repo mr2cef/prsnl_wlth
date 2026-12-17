@@ -157,6 +157,26 @@ describe("valueDepot", () => {
   });
 });
 
+describe("valueDepot on one ticker's transactions", () => {
+  it("values that position exactly like the whole depot (stock page = depot page)", () => {
+    const aapl = [
+      inCurrency(trade("BUY", "AAPL", 10, 100, 5), "USD", 0.9),
+      inCurrency(cash("DIVIDEND", 12, "AAPL"), "USD", 0.85),
+      inCurrency(trade("SELL", "AAPL", 4, 120), "USD", 0.95),
+    ];
+    const depot = [cash("CASH_IN", 5000), trade("BUY", "SAP", 5, 200), ...aapl];
+    const q = quotes({
+      AAPL: { price: 130, currency: "USD" },
+      SAP: { price: 210, currency: "EUR" },
+    });
+    const fx = rates({ USD: 0.92 });
+
+    const fromDepot = valueDepot(depot, q, fx, "EUR").holdings.find((h) => h.ticker === "AAPL");
+    const fromTicker = valueDepot(aapl, q, fx, "EUR").holdings.find((h) => h.ticker === "AAPL");
+    expect(fromDepot && toHoldingDto(fromDepot)).toEqual(fromTicker && toHoldingDto(fromTicker));
+  });
+});
+
 describe("toHoldingDto", () => {
   it("serializes Decimals as fixed-point strings", () => {
     const v = valueDepot(
