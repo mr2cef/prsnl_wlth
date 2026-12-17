@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { SearchDropdown } from "@/components/search-dropdown";
 import { Input } from "@/components/ui/input";
-import { api } from "@/lib/api-client";
+import { api, errorMessage } from "@/lib/api-client";
 import { SEARCH_DEBOUNCE_MS, useLoad } from "@/lib/use-load";
 
 export interface StockSearchResult {
@@ -81,6 +81,7 @@ export function TickerSearchInput({
       {showDropdown && isActive && (
         <SearchDropdown
           searching={remote.loading}
+          error={remote.error ? errorMessage(remote.error, "Search failed") : undefined}
           results={results}
           emptyText="No results found"
           itemKey={(r) => r.symbol}

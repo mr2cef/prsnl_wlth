@@ -4,6 +4,8 @@ interface SearchDropdownProps<T> {
   searching: boolean;
   results: T[];
   emptyText: string;
+  /** Shown instead of the results when the search failed. */
+  error?: string;
   itemKey: (item: T) => string;
   onSelect: (item: T) => void;
   disabled?: (item: T) => boolean;
@@ -15,6 +17,7 @@ export function SearchDropdown<T>({
   searching,
   results,
   emptyText,
+  error,
   itemKey,
   onSelect,
   disabled,
@@ -24,6 +27,8 @@ export function SearchDropdown<T>({
     <div className="absolute z-50 mt-1 w-full rounded-md border border-border bg-popover shadow-md">
       {searching ? (
         <div className="px-4 py-3 text-sm text-muted-foreground">Searching...</div>
+      ) : error ? (
+        <div className="px-4 py-3 text-sm text-destructive">{error}</div>
       ) : results.length === 0 ? (
         <div className="px-4 py-3 text-sm text-muted-foreground">{emptyText}</div>
       ) : (
@@ -34,11 +39,9 @@ export function SearchDropdown<T>({
                 type="button"
                 className="flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-accent/50 disabled:opacity-50"
                 disabled={disabled?.(item)}
-                // On mouse down, before the input's blur closes the dropdown
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  onSelect(item);
-                }}
+                // Keeps the focus in the input, whose blur would close the dropdown first
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onSelect(item)}
               >
                 {children(item)}
               </button>

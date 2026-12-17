@@ -32,7 +32,6 @@ export function DepotShareManager({ depotId, isPublic, initialShares }: DepotSha
   const searchable = query.length >= MIN_SEARCH_LENGTH;
   const search = useLoad(searchable ? query : null, (q) => api.users.search(q), SEARCH_DEBOUNCE_MS);
   const sharedUserIds = new Set(shares.map((s) => s.userId));
-  // A failed search shows as no results
   const searchResults = (search.data ?? []).filter((u) => !sharedUserIds.has(u.id));
 
   /** Runs a share change and reports a failure in the error line. */
@@ -103,6 +102,7 @@ export function DepotShareManager({ depotId, isPublic, initialShares }: DepotSha
         {searchable && (
           <SearchDropdown
             searching={search.loading}
+            error={search.error ? errorMessage(search.error, "Search failed") : undefined}
             results={searchResults}
             emptyText="No users found"
             itemKey={(u) => u.id}

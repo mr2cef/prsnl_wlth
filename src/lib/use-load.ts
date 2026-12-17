@@ -6,21 +6,24 @@ export const SEARCH_DEBOUNCE_MS = 300;
 /**
  * Loads data for `key` in a client component and again whenever `key` changes; `null` loads
  * nothing. An answer for an older key is dropped, so a slow response never replaces a newer
- * one. `delayMs` waits for typing to pause.
+ * one. Answers are kept per key, so going back to a key does not load again; a failed key
+ * does. `delayMs` waits for typing to pause.
  */
 export function useLoad<T>(
   key: string | null,
   load: (key: string, signal: AbortSignal) => Promise<T>,
   delayMs = 0,
 ): { data?: T; error?: unknown; loading: boolean } {
-  const [result, setResult] = useState<{ key: string; data?: T; error?: unknown }>();
+  type Result = { data?: T; error?: unknown };
+  const [results, setResults] = useState<Partial<Record<string, Result>>>({});
   const run = useEffectEvent(load);
+  const loaded = useEffectEvent((k: string) => results[k] != null && !results[k].error);
 
   useEffect(() => {
-    if (key == null) return;
+    if (key == null || loaded(key)) return;
     const controller = new AbortController();
-    const settle = (outcome: { data?: T; error?: unknown }) => {
-      if (!controller.signal.aborted) setResult({ key, ...outcome });
+    const settle = (outcome: Result) => {
+      if (!controller.signal.aborted) setResults((prev) => ({ ...prev, [key]: outcome }));
     };
     const timer = setTimeout(() => {
       run(key, controller.signal).then(
@@ -34,7 +37,7 @@ export function useLoad<T>(
     };
   }, [key, delayMs]);
 
-  // Loading and the result follow from whether the result belongs to the current key
-  const current = key != null && result?.key === key ? result : undefined;
+  // Loading follows from whether the current key has an answer yet
+  const current = key == null ? undefined : results[key];
   return { data: current?.data, error: current?.error, loading: key != null && !current };
 }
