@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { api, errorMessage } from "@/lib/api-client";
 import { importablePayloads, previewCsvRows, type CsvPreviewRow } from "@/lib/csv-import";
+import { useBusyGuard } from "@/lib/use-busy-guard";
 
 interface CsvImportDialogProps {
   depotId: string;
@@ -25,20 +26,29 @@ interface CsvImportDialogProps {
 
 export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
   const [open, setOpen] = useState(false);
+  const guard = useBusyGuard(setOpen);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <UploadIcon className="h-4 w-4" />
           Import CSV
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
+      <DialogContent
+        className="max-h-[85vh] max-w-4xl overflow-y-auto"
+        showCloseButton={!guard.busy}
+      >
         <DialogHeader>
           <DialogTitle>Import Transactions from CSV</DialogTitle>
         </DialogHeader>
         {/* Inside the content, so closing the dialog resets the import */}
-        <CsvImport depotId={depotId} onImported={onImported} onClose={() => setOpen(false)} />
+        <CsvImport
+          depotId={depotId}
+          onImported={onImported}
+          onClose={() => setOpen(false)}
+          onBusyChange={guard.setBusy}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -48,7 +58,8 @@ function CsvImport({
   depotId,
   onImported,
   onClose,
-}: CsvImportDialogProps & { onClose: () => void }) {
+  onBusyChange,
+}: CsvImportDialogProps & { onClose: () => void; onBusyChange: (busy: boolean) => void }) {
   const [step, setStep] = useState<"upload" | "preview" | "importing" | "done">("upload");
   const [previewRows, setPreviewRows] = useState<CsvPreviewRow[]>([]);
   const [importedCount, setImportedCount] = useState(0);
@@ -93,18 +104,13 @@ function CsvImport({
     });
   }
 
+  const toImport = importablePayloads(previewRows);
+  const validCount = toImport.length; // the import button is disabled without any
+
   async function handleConfirmImport() {
     setImportError(null);
     setStep("importing");
-
-    const toImport = importablePayloads(previewRows);
-
-    if (toImport.length === 0) {
-      setImportError("No valid rows to import (all rows are invalid or duplicates).");
-      setStep("preview");
-      return;
-    }
-
+    onBusyChange(true);
     try {
       const { created } = await api.transactions.createMany(depotId, toImport);
       setImportedCount(created);
@@ -113,10 +119,10 @@ function CsvImport({
     } catch (err) {
       setImportError(errorMessage(err, "Import failed"));
       setStep("preview");
+    } finally {
+      onBusyChange(false);
     }
   }
-
-  const validCount = importablePayloads(previewRows).length;
 
   return (
     <>
