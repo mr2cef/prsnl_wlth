@@ -1,6 +1,7 @@
+import Papa from "papaparse";
 import { describe, expect, it } from "vitest";
 
-import { importablePayloads, previewCsvRows, toCsvRow } from "../csv-import";
+import { importablePayloads, previewCsvRows, toCsvRow, transactionsToCsv } from "../csv-import";
 
 const row = (overrides: Record<string, string> = {}) => ({
   date: "2024-03-01",
@@ -81,5 +82,33 @@ describe("previewCsvRows", () => {
     const rows = previewCsvRows([row(), row({ quantity: "11" })], existing);
     expect(rows.map((r) => r.isDuplicate)).toEqual([true, false]);
     expect(importablePayloads(rows)).toHaveLength(1);
+  });
+});
+
+describe("transactionsToCsv", () => {
+  const trade = {
+    date: "2024-03-01T00:00:00.000Z",
+    ticker: "AAPL",
+    type: "BUY",
+    quantity: "10",
+    price: "150.5",
+    fees: "1",
+    currency: "USD",
+    notes: 'said "hi", then left',
+  };
+  const cashIn = { ...trade, ticker: null, type: "CASH_IN", quantity: null, notes: null };
+
+  it("writes the import's columns with quoted fields", () => {
+    const [header, first] = transactionsToCsv([trade]).split("\n");
+    expect(header).toBe('"date","ticker","type","quantity","price","fees","currency","notes"');
+    expect(first).toBe('"2024-03-01","AAPL","BUY","10","150.5","1","USD","said ""hi"", then left"');
+  });
+
+  it("imports again as the same transactions", () => {
+    const csv = transactionsToCsv([trade, cashIn]);
+    const { data } = Papa.parse<Record<string, string>>(csv, { header: true });
+    const rows = previewCsvRows(data, []);
+    expect(rows.map((r) => r.errors)).toEqual([[], []]);
+    expect(rows.map((r) => r.raw.notes)).toEqual(['said "hi", then left', ""]);
   });
 });

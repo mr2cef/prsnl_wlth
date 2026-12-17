@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { AddTransactionDialog } from "@/components/add-transaction-dialog";
 import { EmptyState } from "@/components/empty-state";
+import { FormError } from "@/components/form-message";
 import { Tag } from "@/components/tag";
 import {
   AlertDialog,
@@ -32,8 +33,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Money } from "@/components/value";
-import { api, toastError } from "@/lib/api-client";
+import { api } from "@/lib/api-client";
 import { formatQuantity, formatDate } from "@/lib/format";
+import { useAction } from "@/lib/use-action";
 
 export interface TransactionRow {
   id: string;
@@ -54,40 +56,6 @@ interface TransactionHistoryProps {
   /** Without write access the edit and delete actions are hidden. */
   canWrite: boolean;
   onMutation?: () => void;
-}
-
-export function exportTransactionsAsCsv(transactions: TransactionRow[], depotName: string): void {
-  const headers = ["date", "ticker", "type", "quantity", "price", "fees", "currency", "notes"];
-
-  const escapeField = (value: string): string => `"${value.replace(/"/g, '""')}"`;
-
-  const rows = transactions.map((t) =>
-    [
-      t.date.split("T")[0],
-      t.ticker ?? "",
-      t.type,
-      t.quantity ?? "",
-      t.price,
-      t.fees,
-      t.currency,
-      t.notes ?? "",
-    ]
-      .map(escapeField)
-      .join(","),
-  );
-
-  const csv = [headers.map(escapeField).join(","), ...rows].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const today = new Date().toISOString().split("T")[0];
-  const safeName = depotName.replace(/[^a-zA-Z0-9-_]/g, "-").toLowerCase();
-  const filename = `${safeName}-transactions-${today}.csv`;
-
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 const NUM = "text-right tabular-nums";
@@ -113,22 +81,11 @@ export function TransactionHistory({
   const router = useRouter();
   const [editTarget, setEditTarget] = useState<TransactionRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  async function handleDelete() {
-    if (!deleteTarget) return;
-    setIsDeleting(true);
-    try {
-      await api.transactions.remove(depotId, deleteTarget);
-      setDeleteTarget(null);
-      if (onMutation) onMutation();
-      else router.refresh();
-    } catch (err) {
-      // The dialog stays open, so the user can try again
-      toastError(err, "Failed to delete transaction");
-    } finally {
-      setIsDeleting(false);
-    }
+  async function deleteTransaction(id: string) {
+    await api.transactions.remove(depotId, id);
+    setDeleteTarget(null);
+    if (onMutation) onMutation();
+    else router.refresh();
   }
 
   return (
@@ -235,22 +192,34 @@ export function TransactionHistory({
             }}
           >
             <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This transaction will be permanently deleted. This action cannot be undone.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-                <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
-                  {isDeleting ? "Deleting..." : "Delete"}
-                </Button>
-              </AlertDialogFooter>
+              {/* Inside the content, so closing the dialog clears a failure */}
+              {deleteTarget && <ConfirmDelete onDelete={() => deleteTransaction(deleteTarget)} />}
             </AlertDialogContent>
           </AlertDialog>
         </>
       )}
+    </>
+  );
+}
+
+function ConfirmDelete({ onDelete }: { onDelete: () => Promise<void> }) {
+  // A normal Button, not AlertDialogAction: Radix would close before the delete ends
+  const remove = useAction(onDelete, "Failed to delete transaction");
+  return (
+    <>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+        <AlertDialogDescription>
+          This transaction will be permanently deleted. This action cannot be undone.
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <FormError message={remove.error} />
+      <AlertDialogFooter>
+        <AlertDialogCancel disabled={remove.pending}>Cancel</AlertDialogCancel>
+        <Button variant="destructive" onClick={() => remove.run()} disabled={remove.pending}>
+          {remove.pending ? "Deleting..." : "Delete"}
+        </Button>
+      </AlertDialogFooter>
     </>
   );
 }

@@ -1,7 +1,7 @@
 /**
- * CSV import of transactions: map rows onto the transaction form, validate them with
- * the same schema as the forms, and flag rows that already exist in the depot.
- * Client-safe: no server imports.
+ * CSV import and export of transactions. Import: map rows onto the transaction form,
+ * validate them with the same schema as the forms, and flag rows that already exist in the
+ * depot. Export writes the same columns, so an export imports again. Client-safe.
  */
 import {
   emptyTransactionForm,
@@ -119,3 +119,22 @@ export function previewCsvRows(
 /** Payloads of the rows that are valid and not duplicates. */
 export const importablePayloads = (rows: CsvPreviewRow[]): TransactionPayload[] =>
   rows.flatMap((r) => (r.payload && !r.isDuplicate ? [r.payload] : []));
+
+/** A transaction as the depot page has it, for the export. */
+export type CsvExportTransaction = ExistingTransaction & {
+  fees: string;
+  currency: string;
+  notes: string | null;
+};
+
+/** The transactions as a CSV file in the import's columns, every field quoted. */
+export function transactionsToCsv(transactions: CsvExportTransaction[]): string {
+  const quote = (value: string) => `"${value.replace(/"/g, '""')}"`;
+  const line = (values: string[]) => values.map(quote).join(",");
+  const rows = transactions.map((t) =>
+    line(
+      CSV_COLUMNS.map((column) => (column === "date" ? t.date.split("T")[0] : (t[column] ?? ""))),
+    ),
+  );
+  return [line([...CSV_COLUMNS]), ...rows].join("\n");
+}
