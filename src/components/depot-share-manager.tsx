@@ -1,58 +1,39 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 import { FormError, FormSuccess } from "@/components/form-message";
+import { SearchDropdown } from "@/components/search-dropdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { MIN_SEARCH_LENGTH } from "@/lib/api/schemas";
 import { api, errorMessage, type ShareDto, type UserSearchResult } from "@/lib/api-client";
+import { SEARCH_DEBOUNCE_MS, useLoad } from "@/lib/use-load";
+
+/** What the list shows of a share; the settings page loads them on the server. */
+export type ShareRow = Pick<ShareDto, "id" | "userId" | "accessLevel"> & {
+  user: Pick<ShareDto["user"], "name" | "email">;
+};
 
 export interface DepotShareManagerProps {
   depotId: string;
   isPublic: boolean;
+  initialShares: ShareRow[];
 }
 
-export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps) {
-  const [shares, setShares] = useState<ShareDto[]>([]);
+export function DepotShareManager({ depotId, isPublic, initialShares }: DepotShareManagerProps) {
+  const [shares, setShares] = useState(initialShares);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<{ query: string; users: UserSearchResult[] } | null>(null);
   const [isAdding, setIsAdding] = useState<string | null>(null); // userId being added
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  useEffect(() => {
-    api.shares
-      .list(depotId)
-      .then(setShares)
-      .catch((err: unknown) => setError(errorMessage(err, "Failed to load shares")));
-  }, [depotId]);
-
   const searchable = query.length >= MIN_SEARCH_LENGTH;
-  useEffect(() => {
-    if (!searchable) return;
-    let stale = false; // a newer query replaced this one
-    const timer = setTimeout(() => {
-      api.users
-        .search(query)
-        .catch(() => [])
-        .then((users) => {
-          if (!stale) setResults({ query, users });
-        });
-    }, 300);
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [query, searchable]);
-
-  const isSearching = searchable && results?.query !== query;
+  const search = useLoad(searchable ? query : null, (q) => api.users.search(q), SEARCH_DEBOUNCE_MS);
   const sharedUserIds = new Set(shares.map((s) => s.userId));
-  const searchResults =
-    searchable && results?.query === query
-      ? results.users.filter((u) => !sharedUserIds.has(u.id))
-      : [];
+  // A failed search shows as no results
+  const searchResults = (search.data ?? []).filter((u) => !sharedUserIds.has(u.id));
 
   /** Runs a share change and reports a failure in the error line. */
   async function mutate(action: () => Promise<void>, fallback: string) {
@@ -119,33 +100,24 @@ export function DepotShareManager({ depotId, isPublic }: DepotShareManagerProps)
           disabled={isAdding !== null}
         />
 
-        {/* Search results dropdown */}
-        {query.length >= 2 && (
-          <div className="absolute z-10 mt-1 w-full rounded-md border border-border bg-popover shadow-md">
-            {isSearching ? (
-              <div className="px-4 py-3 text-sm text-muted-foreground">Searching...</div>
-            ) : searchResults.length === 0 ? (
-              <div className="px-4 py-3 text-sm text-muted-foreground">No users found</div>
-            ) : (
-              <ul>
-                {searchResults.map((user) => (
-                  <li key={user.id}>
-                    <button
-                      type="button"
-                      className="flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-accent/50 disabled:opacity-50"
-                      onClick={() => handleAddShare(user)}
-                      disabled={isAdding === user.id}
-                    >
-                      <span className="text-sm font-medium text-foreground">
-                        {user.name ?? "(no name)"}
-                      </span>
-                      <span className="text-xs text-muted-foreground">{user.email}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+        {searchable && (
+          <SearchDropdown
+            searching={search.loading}
+            results={searchResults}
+            emptyText="No users found"
+            itemKey={(u) => u.id}
+            onSelect={handleAddShare}
+            disabled={(u) => isAdding === u.id}
+          >
+            {(user) => (
+              <>
+                <span className="text-sm font-medium text-foreground">
+                  {user.name ?? "(no name)"}
+                </span>
+                <span className="text-xs text-muted-foreground">{user.email}</span>
+              </>
             )}
-          </div>
+          </SearchDropdown>
         )}
       </div>
 

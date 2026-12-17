@@ -5,16 +5,6 @@ import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser, SHARE_INCLUDE } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
 
-export const GET = apiRoute({ params: IdParams }, async ({ user, params }) => {
-  if (!(await findDepotForUser(params.id, user.id, "owner"))) throw notFound();
-
-  return prisma.depotShare.findMany({
-    where: { depotId: params.id },
-    include: SHARE_INCLUDE,
-    orderBy: { createdAt: "asc" },
-  });
-});
-
 export const POST = apiRoute(
   { params: IdParams, body: AddShareSchema, status: 201 },
   async ({ user, params, body }) => {

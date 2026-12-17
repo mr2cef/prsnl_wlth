@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { CHART_COLORS, ChartLegend, ChartPanel } from "@/components/chart-theme";
 import { DEPOT_KPI_COLUMNS, DEPOT_KPI_LABELS, DepotKpiCards } from "@/components/depot-kpi-cards";
@@ -19,7 +19,7 @@ import {
   type DateRange,
   type RangePreset,
 } from "@/lib/chart-range";
-import type { ChartPoint } from "@/lib/performance-timeline";
+import { useLoad } from "@/lib/use-load";
 
 interface DepotPerformanceSectionProps {
   depotId: string;
@@ -40,24 +40,12 @@ export function DepotPerformanceSection({
   const [option, setOption] = useState<RangeOption>("All");
   const [custom, setCustom] = useState<DateRange>({});
   const [showCustom, setShowCustom] = useState(false);
-  // Loading and error follow from whether the result belongs to the current request
-  const requestKey = `${depotId}:${refreshKey ?? 0}`;
-  const [result, setResult] = useState<{ key: string; data: ChartPoint[] | null }>();
-
-  useEffect(() => {
-    if (!hasTransactions) return;
-    let current = true;
-    api.depots
-      .performance(depotId)
-      .catch(() => null)
-      .then((data) => current && setResult({ key: requestKey, data }));
-    return () => {
-      current = false;
-    };
-  }, [depotId, hasTransactions, requestKey]);
-
-  const loading = result?.key !== requestKey;
-  const allData = useMemo(() => (loading ? [] : (result?.data ?? [])), [loading, result]);
+  const performance = useLoad(hasTransactions ? `${depotId}:${refreshKey ?? 0}` : null, () =>
+    api.depots.performance(depotId),
+  );
+  // A failed load shows the empty state, like a depot without prices
+  const { loading } = performance;
+  const allData = useMemo(() => performance.data ?? [], [performance.data]);
 
   const visibleData = useMemo(
     () => filterByRange(allData, option === "Custom" ? custom : presetRange(option)),

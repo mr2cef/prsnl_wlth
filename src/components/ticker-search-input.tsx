@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
+import { SearchDropdown } from "@/components/search-dropdown";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api-client";
+import { SEARCH_DEBOUNCE_MS, useLoad } from "@/lib/use-load";
 
 export interface StockSearchResult {
   symbol: string;
@@ -22,7 +24,6 @@ interface TickerSearchInputProps {
   placeholder?: string;
 }
 
-const SEARCH_DEBOUNCE_MS = 300;
 const MAX_LOCAL_RESULTS = 5;
 
 export function TickerSearchInput({
@@ -40,8 +41,6 @@ export function TickerSearchInput({
   const query = value.toUpperCase();
   const isActive = value.length >= minLength;
 
-  const [remoteResults, setRemoteResults] = useState<Record<string, StockSearchResult[]>>({});
-  const [failedQuery, setFailedQuery] = useState<string | null>(null);
   const [showDropdown, setShowDropdown] = useState(false);
 
   const localResults = useMemo(
@@ -58,27 +57,13 @@ export function TickerSearchInput({
     [sellOptions, query],
   );
 
-  const needsFetch = !isLocal && isActive && !(query in remoteResults) && failedQuery !== query;
+  const remote = useLoad(
+    !isLocal && isActive ? query : null,
+    (q, signal) => api.stocks.search(q, signal),
+    SEARCH_DEBOUNCE_MS,
+  );
 
-  useEffect(() => {
-    if (!needsFetch) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      api.stocks
-        .search(query, controller.signal)
-        .then((data) => setRemoteResults((prev) => ({ ...prev, [query]: data })))
-        .catch(() => {
-          if (!controller.signal.aborted) setFailedQuery(query);
-        });
-    }, SEARCH_DEBOUNCE_MS);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [needsFetch, query]);
-
-  const results = isLocal ? localResults : (remoteResults[query] ?? []);
+  const results = isLocal ? localResults : (remote.data ?? []);
 
   return (
     <div className="relative">
@@ -94,34 +79,23 @@ export function TickerSearchInput({
         autoComplete="off"
       />
       {showDropdown && isActive && (
-        <div className="absolute z-50 mt-1 w-full rounded-md border border-border bg-popover shadow-md">
-          {needsFetch ? (
-            <div className="px-4 py-3 text-sm text-muted-foreground">Searching...</div>
-          ) : results.length === 0 ? (
-            <div className="px-4 py-3 text-sm text-muted-foreground">No results found</div>
-          ) : (
-            <ul>
-              {results.map((r) => (
-                <li key={r.symbol}>
-                  <button
-                    type="button"
-                    className="w-full px-4 py-3 text-left transition-colors hover:bg-accent/50"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      onSelect(r);
-                      setShowDropdown(false);
-                    }}
-                  >
-                    <span className="text-sm font-medium text-foreground">
-                      {r.symbol} — {r.name}
-                      {r.exchDisp ? ` (${r.exchDisp})` : ""}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+        <SearchDropdown
+          searching={remote.loading}
+          results={results}
+          emptyText="No results found"
+          itemKey={(r) => r.symbol}
+          onSelect={(r) => {
+            onSelect(r);
+            setShowDropdown(false);
+          }}
+        >
+          {(r) => (
+            <span className="text-sm font-medium text-foreground">
+              {r.symbol} — {r.name}
+              {r.exchDisp ? ` (${r.exchDisp})` : ""}
+            </span>
           )}
-        </div>
+        </SearchDropdown>
       )}
     </div>
   );

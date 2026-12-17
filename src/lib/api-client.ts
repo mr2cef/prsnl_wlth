@@ -133,7 +133,6 @@ export const api = {
   },
 
   shares: {
-    list: (depotId: string) => request<ShareDto[]>(`/depots/${enc(depotId)}/shares`),
     add: (depotId: string, body: z.input<typeof AddShareSchema>) =>
       request<ShareDto>(`/depots/${enc(depotId)}/shares`, { method: "POST", body }),
     setAccess: (depotId: string, userId: string, accessLevel: "read" | "write") =>

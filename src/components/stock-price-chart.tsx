@@ -1,7 +1,7 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   ComposedChart,
   Bar,
@@ -17,9 +17,10 @@ import {
 import { AXIS_PROPS, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/components/chart-theme";
 import { SegmentedControl } from "@/components/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, toastError } from "@/lib/api-client";
+import { api } from "@/lib/api-client";
 import { presetRange, RANGE_PRESETS, type RangePreset } from "@/lib/chart-range";
 import { formatAmount, formatCompact, gainLossClass, priceChange, formatDate } from "@/lib/format";
+import { useLoad } from "@/lib/use-load";
 import { cn } from "@/lib/utils";
 
 interface StockPriceChartProps {
@@ -78,46 +79,16 @@ function StockTooltip({ active, payload, label, currency }: StockTooltipProps) {
 
 export function StockPriceChart({ ticker, currency, initialData }: StockPriceChartProps) {
   const [activeRange, setActiveRange] = useState<RangePreset>("1Y");
-  const [chartData, setChartData] = useState<ChartDataPoint[]>(initialData);
-  const [isLoading, setIsLoading] = useState(initialData.length === 0);
-
-  // Auto-fetch on mount when server had no cached data (new ticker)
-  useEffect(() => {
-    if (initialData.length === 0) {
-      api.stocks
-        .priceHistory(ticker) // defaults to the last year
-        .then(({ data }) => {
-          if (data.length) setChartData(data);
-        })
-        .catch(() => {})
-        .finally(() => setIsLoading(false));
-    }
-  }, [ticker, initialData.length]);
-
-  async function handleRangeChange(range: RangePreset) {
-    setActiveRange(range);
-
-    // For 1Y, revert to initialData without fetching
-    if (range === "1Y") {
-      setChartData(initialData);
-      return;
-    }
-
-    setIsLoading(true);
-
+  // 1Y comes with the page; other ranges, or 1Y when the server had none yet, load here
+  const fromServer = activeRange === "1Y" && initialData.length > 0;
+  const history = useLoad(fromServer ? null : `${ticker}:${activeRange}`, async () => {
     const to = new Date().toISOString().slice(0, 10);
-    const from = presetRange(range).from ?? "1900-01-01";
-
-    try {
-      const { data } = await api.stocks.priceHistory(ticker, { from, to });
-      setChartData(data);
-    } catch (err) {
-      // The chart keeps the previous range
-      toastError(err, "Could not load price history");
-    } finally {
-      setIsLoading(false);
-    }
-  }
+    const from = presetRange(activeRange).from ?? "1900-01-01";
+    const range = activeRange === "1Y" ? {} : { from, to }; // 1Y is the server's default
+    return (await api.stocks.priceHistory(ticker, range)).data;
+  });
+  const isLoading = history.loading;
+  const chartData: ChartDataPoint[] = fromServer ? initialData : (history.data ?? []);
 
   const rangeChange = computeRangeChange(chartData, currency);
   const tickFormat = getRangeTickFormat(activeRange);
@@ -138,7 +109,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
           label="Time range"
           options={RANGE_PRESETS}
           value={activeRange}
-          onChange={handleRangeChange}
+          onChange={setActiveRange}
           disabled={isLoading}
           className="sm:ml-auto"
         />
@@ -147,6 +118,10 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
       {/* Chart area */}
       {isLoading ? (
         <Skeleton className="h-[400px] w-full" />
+      ) : chartData.length === 0 ? (
+        <div className="flex h-[400px] items-center justify-center text-sm text-muted-foreground">
+          {history.error ? "Could not load price history" : "No price history for this range"}
+        </div>
       ) : (
         <ResponsiveContainer width="100%" height={400}>
           <ComposedChart data={chartData} margin={{ top: 4, right: 8, left: 8, bottom: 4 }}>
