@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useState } from "react";
 
 import { DepotFields, depotFieldValues } from "@/components/depot-fields";
-import { DepotShareManager } from "@/components/depot-share-manager";
+import { DepotShareManager, type ShareRow } from "@/components/depot-share-manager";
 import { FormError, FormSuccess } from "@/components/form-message";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,13 @@ export interface DepotSettingsValues {
 }
 
 /** Owner-only settings of a depot: general fields, sharing and deletion. */
-export function DepotSettings({ depot }: { depot: DepotSettingsValues }) {
+export function DepotSettings({
+  depot,
+  shares,
+}: {
+  depot: DepotSettingsValues;
+  shares: ShareRow[];
+}) {
   const router = useRouter();
   const depotId = depot.id;
   const [isPublic, setIsPublic] = useState(depot.isPublic);
@@ -83,7 +89,7 @@ export function DepotSettings({ depot }: { depot: DepotSettingsValues }) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <DepotShareManager depotId={depotId} isPublic={isPublic} />
+          <DepotShareManager depotId={depotId} isPublic={isPublic} initialShares={shares} />
         </CardContent>
       </Card>
 
