@@ -26,8 +26,6 @@ interface DepotPerformanceSectionProps {
   depotCurrency: string;
   hasTransactions: boolean;
   refreshKey?: number;
-  /** Holdings without a current price or FX rate; the timeline values them at cost. */
-  unpricedTickers: string[];
 }
 
 type RangeOption = RangePreset | "Custom";
@@ -38,7 +36,6 @@ export function DepotPerformanceSection({
   depotCurrency,
   hasTransactions,
   refreshKey,
-  unpricedTickers,
 }: DepotPerformanceSectionProps) {
   const [option, setOption] = useState<RangeOption>("All");
   const [custom, setCustom] = useState<DateRange>({});
@@ -161,11 +158,7 @@ export function DepotPerformanceSection({
         />
       ) : (
         <>
-          <DepotKpiCards
-            data={visibleData}
-            currency={depotCurrency}
-            unpricedTickers={unpricedTickers}
-          />
+          <DepotKpiCards data={visibleData} currency={depotCurrency} />
           <ChartPanel>
             <ChartLegend
               items={[

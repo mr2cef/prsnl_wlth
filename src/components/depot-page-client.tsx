@@ -32,8 +32,8 @@ interface DepotPageClientProps {
   fxUnavailable: boolean;
   fxTimestamp: string | null;
   hasForeignCurrencies: boolean;
-  /** Holdings without a current price or FX rate. */
-  unpricedTickers: string[];
+  /** Holdings left out of the total (no current price or FX rate). */
+  excludedTickers: string[];
 }
 
 export function DepotPageClient({
@@ -51,7 +51,7 @@ export function DepotPageClient({
   fxUnavailable,
   fxTimestamp,
   hasForeignCurrencies,
-  unpricedTickers,
+  excludedTickers,
 }: DepotPageClientProps) {
   const router = useRouter();
   const [refreshKey, setRefreshKey] = useState(0);
@@ -69,7 +69,6 @@ export function DepotPageClient({
         depotCurrency={depotCurrency}
         hasTransactions={hasTransactions}
         refreshKey={refreshKey}
-        unpricedTickers={unpricedTickers}
       />
 
       {/* Holdings section */}
@@ -86,7 +85,7 @@ export function DepotPageClient({
         fxUnavailable={fxUnavailable}
         fxTimestamp={fxTimestamp}
         hasForeignCurrencies={hasForeignCurrencies}
-        excludedTickers={unpricedTickers}
+        excludedTickers={excludedTickers}
       />
 
       {/* Transaction history section */}

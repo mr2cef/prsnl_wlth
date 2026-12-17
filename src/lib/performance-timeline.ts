@@ -10,6 +10,8 @@ export interface ChartPoint {
   cashBalance: number; // Running cash balance (clamped >= 0 for chart rendering)
   totalDepotValue: number; // stockHoldings + cashBalance
   dividendAccumulated: number; // Running total of dividend income received
+  /** Held tickers without any close yet, valued at their trade price; absent if none. */
+  atCost?: string[];
 }
 
 export type TimelineTransaction = TxnInput & { date: Date };
@@ -117,9 +119,11 @@ export function replayTimeline(
     }
 
     let marketValue = new Prisma.Decimal(0);
+    const atCost: string[] = [];
     for (const [ticker, qty] of runningHoldings) {
       const price = lastPrice.get(ticker);
       if (price) marketValue = marketValue.plus(qty.times(price));
+      if (!hasClose.has(ticker)) atCost.push(ticker);
     }
 
     // Clamped for the stacked chart only; the total uses the real balance
@@ -131,6 +135,7 @@ export function replayTimeline(
       cashBalance: clampedCash.toNumber(),
       totalDepotValue: marketValue.plus(flows.cash).toNumber(),
       dividendAccumulated: flows.dividends.toNumber(),
+      ...(atCost.length > 0 && { atCost }),
     });
   }
 

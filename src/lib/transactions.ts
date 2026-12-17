@@ -160,9 +160,26 @@ async function storeFxRates(
 }
 
 /**
+ * Second pass after a commit: re-rates `rows` for `depotCurrency`. Never throws, since the
+ * write it follows is already saved and must not be reported as failed (a retry would
+ * duplicate it). If Yahoo has no rate, the rows keep the old one until the backfill
+ * script runs.
+ */
+async function reRate(depotId: string, rows: RateInput[], depotCurrency: string): Promise<void> {
+  try {
+    await storeFxRates(rows, depotCurrency);
+  } catch (err) {
+    console.error(
+      `[fx] could not re-rate ${rows.length} transactions of depot ${depotId} for ${depotCurrency}; run scripts/backfill-fx-rates.ts:`,
+      err,
+    );
+  }
+}
+
+/**
  * Rates come from Yahoo before a write, so the depot currency can change in between.
  * Called after writing `ids` with rates for `ratesCurrency`: if the depot currency is
- * now another one, those transactions get rates for it.
+ * now another one, those transactions get rates for it. Never throws (see reRate).
  */
 export async function reconcileFxRates(
   depotId: string,
@@ -174,7 +191,7 @@ export async function reconcileFxRates(
     select: { currency: true },
   });
   if (depot && depot.currency !== ratesCurrency) {
-    await storeFxRates(await readRateInputs(depotId, ids), depot.currency);
+    await reRate(depotId, await readRateInputs(depotId, ids), depot.currency);
   }
 }
 
@@ -191,7 +208,7 @@ export async function setDepotCurrency(
   const before = await readRateInputs(depotId);
   await storeFxRates(before, currency, [update]);
   const changed = changedRateInputs(before, await readRateInputs(depotId));
-  if (changed.length > 0) await storeFxRates(changed, currency);
+  if (changed.length > 0) await reRate(depotId, changed, currency);
 }
 
 /** Sets the trade-day rate of every transaction of a depot, for the backfill script. */

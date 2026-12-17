@@ -32,7 +32,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Aktueller FX-Kurs: `getCachedFxRate()`, `getOldestFxTimestamp()`, `refreshFxRate()` (`src/lib/stock/fx-rate.ts`)
 - Kursdaten nachladen: `refreshLater()` nach der Antwort (eine Warteschlange, je Ticker höchstens alle 6 h), `refreshTickersNow()` sofort (`src/lib/stock/service.ts`); Depot sofort aktualisieren: `refreshDepotNow()` (`src/lib/depot-refresh.ts`), begrenzt pro User mit `claimRefresh()`/`releaseRefresh()` (`src/lib/refresh-limit.ts`)
 - Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`); FX-Historie: `getFxSeries()`, `rateOnOrBefore()`, `loadTradeDayRates()` (`src/lib/stock/fx-history.ts`)
-- Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
+- Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueTransactions()` bewertet vorhandene Transaktionen (auch nur die eines Tickers), `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
 - Summen je Währung fürs Dashboard: `summarizeByCurrency()` (`src/lib/depot-summary.ts`)
 - Aktien in Tabellen (Kennzahlen + Sparkline): `loadStockRows()` (`src/lib/stock/stock-rows.ts`); Aktienseite: `loadStockPage()` (`src/lib/stock/stock-page.ts`)
 - Gruppieren: `groupBy()` (`src/lib/utils.ts`), nicht `Map.groupBy` (erst ab Node 21); Element in Set an/aus: `toggled()` (`src/lib/utils.ts`)
@@ -44,7 +44,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - CSV-Import: `previewCsvRows()`, `importablePayloads()` (`src/lib/csv-import.ts`)
 - DCF: `buildDcfDraft()`, `toDcfInputs()`, `valueWithDcf()`, `computeSensitivity()` (`src/lib/dcf.ts`)
 - UI: `SidebarShell`, `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`/`KpiGridSkeleton`, `Money`, `Percent`, `Tag`, `DepotVisibility`, `SegmentedControl`, `Sparkline`, `EmptyState`, Watchlist-Tags `TagBadge`/`TagEditor`/`TagFilter`, `TempPasswordField`, `DualCurrencyValue` (Depot- und Börsenwährung), Depot-Formularfelder `DepotFields`/`depotFieldValues()`, `FormError`/`FormSuccess`/`FormWarning`, Charts über `chart-theme.tsx` (`AXIS_PROPS`, `GRID_PROPS`, `TOOLTIP_STYLE`, `CHART_COLORS`, `ChartPanel`, `ChartLegend`). Übersicht und Aussehen: `docs/STYLE-GUIDE.md`, `docs/design/reference.html`
-- Zahlen anzeigen: `formatNumber()`, `formatCompact()`, `formatCurrency(v, cur, { compact, signed })`, `formatAmount()`, `formatPercent()`, `formatQuantity()`, `formatDate()`, `gainLossClass()`, `priceChange()` (`src/lib/format.ts`), `formatKpi()`, `formatYield()` (`src/lib/format-kpi.ts`)
+- Zahlen anzeigen: `formatNumber()`, `formatCompact()`, `formatCurrency(v, cur, { compact, signed })`, `formatAmount()`, `formatPercent()`, `formatQuantity()`, `formatDate()`, `formatUnvalued()` (Teilsumme kennzeichnen: „excl. AAPL“ / „AAPL at cost“), `gainLossClass()`, `priceChange()` (`src/lib/format.ts`), `formatKpi()`, `formatYield()` (`src/lib/format-kpi.ts`)
 
 ## Architekturentscheidungen
 

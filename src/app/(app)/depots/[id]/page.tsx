@@ -120,7 +120,7 @@ export default async function DepotPage({ params }: { params: Promise<{ id: stri
         fxUnavailable={valuation.missingFxRates}
         fxTimestamp={fxTimestamp ? format(fxTimestamp, "HH:mm") : null}
         hasForeignCurrencies={valuation.foreignCurrencies.length > 0}
-        unpricedTickers={valuation.excludedTickers}
+        excludedTickers={valuation.excludedTickers}
       />
     </div>
   );

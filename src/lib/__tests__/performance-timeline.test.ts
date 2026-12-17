@@ -46,6 +46,13 @@ describe("replayTimeline", () => {
     const txns = [on(5, trade("BUY", "CERT", 10, 2)), on(7, trade("BUY", "CERT", 10, 3))];
     const points = replayTimeline(txns, days(5, 8), prices);
     expect(points.map((p) => p.stockHoldings)).toEqual([20, 20, 60, 60]);
+    expect(points.at(-1)?.atCost).toEqual(["CERT"]);
+  });
+
+  it("reports no ticker at cost once each has a close", () => {
+    const prices: PriceMap = new Map([["AAA", closes({ 5: 10 })]]);
+    const points = replayTimeline([on(5, trade("BUY", "AAA", 1, 9))], days(5, 6), prices);
+    expect(points.every((p) => p.atCost === undefined)).toBe(true);
   });
 
   it("prefers a close over the trade price once one is known", () => {

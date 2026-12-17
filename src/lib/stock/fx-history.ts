@@ -115,19 +115,21 @@ export async function getFxSeries(
   // A past day needs its own close once later closes could exist; a fallback to an
   // earlier one is only fine for weekends, holidays and today
   const today = isoDay(new Date());
-  const incomplete = (s: FxSeries) => {
-    const latest = [...s.keys()].sort().at(-1) ?? "";
-    return required.some((day) => {
-      const key = isoDay(day);
-      if (rateOnOrBefore(s, day) == null) return true;
-      return !s.has(key) && key < today && latest < key;
-    });
-  };
-  if (needsBackfill(series.size, since, end) || incomplete(series)) {
+  const latest = [...series.keys()].sort().at(-1) ?? "";
+  // No rate at all (before the pair's history, a long gap): asking again soon rarely helps
+  const missing = required.some((day) => rateOnOrBefore(series, day) == null);
+  // A recent past day whose close is not cached yet: always ask, or an earlier day's
+  // close would be stored as its rate
+  const awaitingClose = required.some((day) => {
+    const key = isoDay(day);
+    return !series.has(key) && key < today && latest < key;
+  });
+  if (awaitingClose || missing || needsBackfill(series.size, since, end)) {
+    const download = () => backfillSeries(from, to, since, end);
     try {
-      await downloadOnce(`${from}${to}:${isoDay(since)}:${isoDay(end)}`, () =>
-        backfillSeries(from, to, since, end),
-      );
+      await (awaitingClose
+        ? download()
+        : downloadOnce(`${from}${to}:${isoDay(since)}:${isoDay(end)}`, download));
       series = await readSeries(from, to, since, end);
     } catch (err) {
       console.error(`[fx-history] backfill failed for ${from}${to}:`, err);
