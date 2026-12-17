@@ -115,13 +115,15 @@ function CsvImport({
       const { created } = await api.transactions.createMany(depotId, toImport);
       setImportedCount(created);
       setStep("done");
-      onImported?.();
     } catch (err) {
       setImportError(errorMessage(err, "Import failed"));
       setStep("preview");
+      return;
     } finally {
       onBusyChange(false);
     }
+    // After the try: a failing callback must not report a stored import as failed
+    onImported?.();
   }
 
   return (

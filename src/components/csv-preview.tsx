@@ -85,9 +85,9 @@ export function CsvPreview({
                 <TableCell className="text-xs">{row.raw.date}</TableCell>
                 <TableCell className="text-xs">{row.raw.ticker || "—"}</TableCell>
                 <TableCell className="text-xs">{row.raw.type}</TableCell>
-                <TableCell className="text-xs">{row.raw.quantity || "—"}</TableCell>
-                <TableCell className="text-xs">{row.raw.price}</TableCell>
-                <TableCell className="text-xs">{row.raw.fees}</TableCell>
+                <TableCell className="text-xs tabular-nums">{row.raw.quantity || "—"}</TableCell>
+                <TableCell className="text-xs tabular-nums">{row.raw.price}</TableCell>
+                <TableCell className="text-xs tabular-nums">{row.raw.fees}</TableCell>
                 <TableCell className="text-xs">{row.raw.currency}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">
                   {row.raw.notes || "—"}
