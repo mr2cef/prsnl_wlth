@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState } from "react";
 
 import { FormError } from "@/components/form-message";
 import { TempPasswordField } from "@/components/temp-password-field";
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { adminResetUserPassword } from "@/lib/actions/admin";
+import { useBusyGuard } from "@/lib/use-busy-guard";
 
 interface AdminResetPasswordDialogProps {
   user: { id: string; name: string } | null;
@@ -23,12 +24,14 @@ interface AdminResetPasswordDialogProps {
 
 export function AdminResetPasswordDialog({ user, onClose }: AdminResetPasswordDialogProps) {
   // While resetting, the dialog stays open: closing would lose the temporary password
-  const [busy, setBusy] = useState(false);
+  const guard = useBusyGuard((open) => !open && onClose());
   return (
-    <AlertDialog open={user !== null} onOpenChange={(open) => !open && !busy && onClose()}>
+    <AlertDialog open={user !== null} onOpenChange={guard.onOpenChange}>
       <AlertDialogContent className="sm:max-w-[425px]">
         {/* Inside the content, so closing the dialog resets it */}
-        {user && <ResetPassword key={user.id} user={user} onClose={onClose} setBusy={setBusy} />}
+        {user && (
+          <ResetPassword key={user.id} user={user} onClose={onClose} setBusy={guard.setBusy} />
+        )}
       </AlertDialogContent>
     </AlertDialog>
   );

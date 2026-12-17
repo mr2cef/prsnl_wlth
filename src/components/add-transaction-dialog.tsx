@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useBusyGuard } from "@/lib/use-busy-guard";
 
 interface AddTransactionDialogProps extends TransactionFormProps {
   /** Controlled from outside; without `open`, the dialog has its own trigger button. */
@@ -29,11 +30,10 @@ export function AddTransactionDialog({
   const isOpen = open ?? internalOpen;
   const setIsOpen = onOpenChange ?? setInternalOpen;
   const isEdit = formProps.transactionId != null;
-  // While saving, the dialog stays open: closing would lose a failure and allow a second save
-  const [busy, setBusy] = useState(false);
+  const guard = useBusyGuard(setIsOpen);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(next) => (next || !busy) && setIsOpen(next)}>
+    <Dialog open={isOpen} onOpenChange={guard.onOpenChange}>
       {open === undefined && (
         <DialogTrigger asChild>
           <Button size="sm">
@@ -42,14 +42,14 @@ export function AddTransactionDialog({
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent showCloseButton={!busy}>
+      <DialogContent showCloseButton={!guard.busy}>
         <DialogHeader>
           <DialogTitle>{isEdit ? "Edit transaction" : "Add transaction"}</DialogTitle>
         </DialogHeader>
         {/* Inside the content, so closing the dialog resets the form */}
         <TransactionForm
           {...formProps}
-          onBusyChange={setBusy}
+          onBusyChange={guard.setBusy}
           onEdited={() => {
             setIsOpen(false);
             onEdited?.();

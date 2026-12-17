@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState } from "react";
 
 import { FormError } from "@/components/form-message";
 import { TempPasswordField } from "@/components/temp-password-field";
@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminCreateUser } from "@/lib/actions/admin";
+import { useBusyGuard } from "@/lib/use-busy-guard";
 
 interface AdminCreateUserDialogProps {
   open: boolean;
@@ -24,12 +25,12 @@ interface AdminCreateUserDialogProps {
 
 export function AdminCreateUserDialog({ open, onOpenChange }: AdminCreateUserDialogProps) {
   // While creating, the dialog stays open: closing would lose the temporary password
-  const [busy, setBusy] = useState(false);
+  const guard = useBusyGuard(onOpenChange);
   return (
-    <Dialog open={open} onOpenChange={(next) => (next || !busy) && onOpenChange(next)}>
-      <DialogContent className="sm:max-w-[425px]" showCloseButton={!busy}>
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
+      <DialogContent className="sm:max-w-[425px]" showCloseButton={!guard.busy}>
         {/* Inside the content, so closing the dialog resets the form */}
-        <CreateUserForm onDone={() => onOpenChange(false)} setBusy={setBusy} />
+        <CreateUserForm onDone={() => onOpenChange(false)} setBusy={guard.setBusy} />
       </DialogContent>
     </Dialog>
   );
