@@ -117,29 +117,27 @@ export function StockHeaderActions({
         </div>
       )}
 
-      {/* Buy dialog — hidden trigger; dialog content renders in portal */}
+      {/* Buy dialog, opened by the button above */}
       {activeBuyDepotId && (
-        <div className="hidden">
-          <AddTransactionDialog
-            depotId={activeBuyDepotId}
-            sellOptions={[]}
-            open={buyDialogOpen}
-            onOpenChange={(v) => {
-              setBuyDialogOpen(v);
-              // Reset depot selection when dialog closes in multi-depot flow
-              if (!v && depots.length > 1) {
-                setSelectedDepotId("");
-              }
-            }}
-            initialValues={{
-              type: "BUY",
-              ticker,
-              price: currentPrice != null ? String(currentPrice) : "",
-              currency: _currency ?? "USD",
-              date: new Date().toISOString().split("T")[0],
-            }}
-          />
-        </div>
+        <AddTransactionDialog
+          depotId={activeBuyDepotId}
+          sellOptions={[]}
+          open={buyDialogOpen}
+          onOpenChange={(v) => {
+            setBuyDialogOpen(v);
+            // Reset depot selection when dialog closes in multi-depot flow
+            if (!v && depots.length > 1) {
+              setSelectedDepotId("");
+            }
+          }}
+          initialValues={{
+            type: "BUY",
+            ticker,
+            price: currentPrice != null ? String(currentPrice) : "",
+            currency: _currency ?? "USD",
+            date: new Date().toISOString().split("T")[0],
+          }}
+        />
       )}
     </div>
   );

@@ -1,11 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
-import { useForm, useFormContext, useWatch } from "react-hook-form";
+import { useEffect, useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 
 import { FormError, FormSuccess } from "@/components/form-message";
 import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
+import { NUMBER_INPUT, TransactionTextField } from "@/components/transaction-text-field";
 import { TransactionTypeSelect } from "@/components/transaction-type-select";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +41,8 @@ export interface TransactionFormProps {
   /** After each add; the form stays open for the next one. */
   onAdded?: (ticker?: string) => void;
   onEdited?: () => void;
+  /** While saving; the dialog must not close then, or a failure is lost. */
+  onBusyChange?: (busy: boolean) => void;
 }
 
 /** Adds or edits one transaction. Starts from `initialValues` when it mounts. */
@@ -50,8 +53,11 @@ export function TransactionForm({
   initialValues,
   onAdded,
   onEdited,
+  onBusyChange,
 }: TransactionFormProps) {
   const [quickAddSuccess, setQuickAddSuccess] = useState(false);
+  const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
   const isEdit = transactionId != null;
 
   const form = useForm<TransactionFormValues>({
@@ -73,6 +79,7 @@ export function TransactionForm({
   }
 
   async function onSubmit(data: TransactionFormValues) {
+    onBusyChange?.(true);
     try {
       if (transactionId != null) {
         await api.transactions.update(depotId, transactionId, toTransactionUpdatePayload(data));
@@ -84,6 +91,8 @@ export function TransactionForm({
       const action = isEdit ? "update" : "add";
       form.setError("root", { message: errorMessage(err, `Failed to ${action} transaction`) });
       return;
+    } finally {
+      onBusyChange?.(false);
     }
 
     // Quick-add repeat: keep type, ticker, currency and date; clear the amounts
@@ -98,7 +107,8 @@ export function TransactionForm({
 
     // Brief success flash
     setQuickAddSuccess(true);
-    setTimeout(() => setQuickAddSuccess(false), 1500);
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setQuickAddSuccess(false), 1500);
 
     onAdded?.(data.ticker);
   }
@@ -163,17 +173,32 @@ export function TransactionForm({
           </div>
 
           <div className={cn("grid gap-4", fields.quantity ? "grid-cols-3" : "grid-cols-2")}>
-            <TextField name="date" label="Date" type="date" />
+            <TransactionTextField name="date" label="Date" type="date" />
             {fields.quantity && (
-              <TextField name="quantity" label="Quantity" {...NUMBER} placeholder="0" />
+              <TransactionTextField
+                name="quantity"
+                label="Quantity"
+                {...NUMBER_INPUT}
+                placeholder="0"
+              />
             )}
-            {fields.price && <TextField name="price" label="Price" {...NUMBER} />}
-            {fields.amount && <TextField name="amount" label="Amount" {...NUMBER} />}
+            {fields.price && <TransactionTextField name="price" label="Price" {...NUMBER_INPUT} />}
+            {fields.amount && (
+              <TransactionTextField name="amount" label="Amount" {...NUMBER_INPUT} />
+            )}
           </div>
 
           <div className={cn("grid gap-4", fields.fees && "grid-cols-2")}>
-            {fields.fees && <TextField name="fees" label="Fees" {...NUMBER} placeholder="0" />}
-            <TextField name="currency" label="Currency" placeholder="EUR" maxLength={3} uppercase />
+            {fields.fees && (
+              <TransactionTextField name="fees" label="Fees" {...NUMBER_INPUT} placeholder="0" />
+            )}
+            <TransactionTextField
+              name="currency"
+              label="Currency"
+              placeholder="EUR"
+              maxLength={3}
+              uppercase
+            />
           </div>
 
           <FormField
@@ -206,45 +231,5 @@ export function TransactionForm({
         </form>
       </Form>
     </>
-  );
-}
-
-const NUMBER = { type: "number", step: "any", placeholder: "0.00" } as const;
-
-/** A labelled input bound to a field of the surrounding form. */
-function TextField({
-  name,
-  label,
-  uppercase,
-  ...input
-}: {
-  name: "date" | "quantity" | "price" | "amount" | "fees" | "currency";
-  label: string;
-  /** Uppercases the value when the input loses focus. */
-  uppercase?: boolean;
-} & React.ComponentProps<typeof Input>) {
-  const { control } = useFormContext<TransactionFormValues>();
-  return (
-    <FormField
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>{label}</FormLabel>
-          <FormControl>
-            <Input
-              {...field}
-              value={field.value ?? ""}
-              {...input}
-              onBlur={(e) => {
-                if (uppercase) field.onChange(e.target.value.toUpperCase());
-                field.onBlur();
-              }}
-            />
-          </FormControl>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
   );
 }
