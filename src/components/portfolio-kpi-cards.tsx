@@ -1,6 +1,6 @@
 import { KpiGrid } from "@/components/kpi-card";
 import type { CurrencyGroupSummary } from "@/lib/depot-summary";
-import { formatCurrency, formatPercent } from "@/lib/format";
+import { formatCurrency, formatUnvalued, formatPercent } from "@/lib/format";
 
 interface PortfolioKpiCardsProps {
   group: CurrencyGroupSummary;
@@ -14,6 +14,7 @@ export function PortfolioKpiCards({ group }: PortfolioKpiCardsProps) {
         {
           label: "Market value",
           value: formatCurrency(group.totalMarketValue, group.currency),
+          note: formatUnvalued(group.excluded, "excluded"),
         },
         {
           label: "Gain / loss",

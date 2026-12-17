@@ -77,6 +77,7 @@ describe("valueDepot", () => {
     expect(v.stockValue.toString()).toBe("60");
     expect(v.missingFxRates).toBe(true);
     expect(v.missingPrices).toBe(false);
+    expect(v.excludedTickers).toEqual(["AAPL"]);
     // Its cost is invested but its value unknown, so a P&L would be a false loss
     expect(v.pnl).toBeNull();
     expect(v.pnlPct).toBeNull();
@@ -114,7 +115,7 @@ describe("valueDepot", () => {
     expect(v.missingPrices).toBe(true);
     expect(v.holdings[0].pnl).toBeNull();
     expect(v.pnl).toBeNull();
-    expect(toHoldingDto(v.holdings[0])).toMatchObject({ currency: "N/A", currentPrice: null });
+    expect(toHoldingDto(v.holdings[0])).toMatchObject({ currency: null, currentPrice: null });
   });
 
   it("values a depot without deposits including its dividends", () => {

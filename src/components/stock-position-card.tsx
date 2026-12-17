@@ -29,10 +29,7 @@ export function StockPositionCard({ positions }: { positions: DepotPosition[] })
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Field label="Quantity">{formatQuantity(holding.quantity)}</Field>
               <Field label="Avg cost">
-                <Money
-                  value={holding.avgCost}
-                  currency={holding.currency === "N/A" ? null : holding.currency}
-                />
+                <Money value={holding.avgCost} currency={holding.currency} />
               </Field>
               <Field label="Market value">
                 <DualCurrencyValue

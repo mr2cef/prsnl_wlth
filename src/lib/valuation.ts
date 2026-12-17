@@ -53,6 +53,8 @@ export interface DepotValuation {
   /** Some holdings are left out of the totals for lack of a price or FX rate. */
   missingPrices: boolean;
   missingFxRates: boolean;
+  /** Tickers left out of the totals (no price or FX rate), to mark partial sums. */
+  excludedTickers: string[];
 }
 
 const percentOf = (part: Prisma.Decimal, whole: Prisma.Decimal) =>
@@ -144,6 +146,7 @@ export function valueDepot(
     ],
     missingPrices,
     missingFxRates,
+    excludedTickers: holdings.flatMap((h) => (h.marketValue == null ? [h.ticker] : [])),
   };
 }
 
@@ -159,8 +162,8 @@ export interface HoldingDto {
   /** Unrealized gain plus dividends, listing currency. */
   unrealizedPnl: string | null;
   unrealizedPnlPct: string | null;
-  /** Listing currency, "N/A" when unknown. */
-  currency: string;
+  /** Listing currency, null when unknown (no quote). */
+  currency: string | null;
   nativeMarketValue: string | null;
   /** Depot currency. */
   convertedMarketValue: string | null;
@@ -177,7 +180,7 @@ export function toHoldingDto(h: HoldingValuation): HoldingDto {
     currentPrice: h.price?.toFixed(4) ?? null,
     unrealizedPnl: h.pnl?.toFixed(2) ?? null,
     unrealizedPnlPct: h.pnlPct?.toFixed(2) ?? null,
-    currency: h.currency ?? "N/A",
+    currency: h.currency,
     nativeMarketValue: h.nativeMarketValue?.toFixed(2) ?? null,
     convertedMarketValue: h.marketValue?.toFixed(2) ?? null,
     convertedPnl: h.convertedPnl?.toFixed(2) ?? null,

@@ -21,6 +21,7 @@ interface DepotHoldingsSectionProps {
   fxUnavailable?: boolean;
   fxTimestamp?: string | null;
   hasForeignCurrencies?: boolean;
+  excludedTickers: string[];
 }
 
 export function DepotHoldingsSection({
@@ -36,6 +37,7 @@ export function DepotHoldingsSection({
   fxUnavailable,
   fxTimestamp,
   hasForeignCurrencies,
+  excludedTickers,
 }: DepotHoldingsSectionProps) {
   const router = useRouter();
   // Refreshing until the server sends new holdings (a new array after router.refresh())
@@ -86,6 +88,7 @@ export function DepotHoldingsSection({
         fxTimestamp={fxTimestamp}
         hasForeignCurrencies={hasForeignCurrencies}
         totalMarketValue={totalMarketValue}
+        excludedTickers={excludedTickers}
       />
       {!hasPriceData && holdings.length > 0 && totalMarketValue !== null && (
         <p className="text-xs text-muted-foreground">

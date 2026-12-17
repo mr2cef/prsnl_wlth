@@ -17,7 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Money, Percent } from "@/components/value";
-import { formatQuantity } from "@/lib/format";
+import { formatQuantity, formatUnvalued } from "@/lib/format";
 import { formatKpi, formatYield } from "@/lib/format-kpi";
 import { cn } from "@/lib/utils";
 import type { HoldingDto } from "@/lib/valuation";
@@ -43,6 +43,8 @@ interface HoldingsTableProps {
   hasForeignCurrencies?: boolean;
   /** Depot total incl. cash as Decimal.toFixed(2); null hides the total row. */
   totalMarketValue: string | null;
+  /** Holdings left out of the total (no price or FX rate). */
+  excludedTickers: string[];
 }
 
 /** Number columns: right-aligned, header aligned like its column. */
@@ -69,6 +71,7 @@ export function HoldingsTable({
   fxTimestamp,
   hasForeignCurrencies,
   totalMarketValue,
+  excludedTickers,
 }: HoldingsTableProps) {
   if (holdings.length === 0 && cashBalance === "0.00") {
     return (
@@ -78,6 +81,8 @@ export function HoldingsTable({
       />
     );
   }
+
+  const excludedNote = formatUnvalued(excludedTickers, "excluded");
 
   return (
     <div className="overflow-x-auto">
@@ -191,6 +196,9 @@ export function HoldingsTable({
               <TableCell colSpan={3} className="sm:hidden" />
               <TableCell className={cn(NUM, "font-semibold")}>
                 <Money value={totalMarketValue} currency={depotCurrency} />
+                {excludedNote && (
+                  <div className="text-xs font-normal text-warn">{excludedNote}</div>
+                )}
               </TableCell>
               <TableCell colSpan={2 + FUNDAMENTALS.length} />
             </TableRow>

@@ -114,6 +114,17 @@ export function formatDate(date: Date | string): string {
 }
 
 /**
+ * Marks a sum with holdings that have no current price or FX rate: left out
+ * ("excl. AAPL, MSFT +2") or estimated at cost ("AAPL at cost"). Undefined without any.
+ */
+export function formatUnvalued(tickers: string[], how: "excluded" | "at cost"): string | undefined {
+  if (tickers.length === 0) return undefined;
+  const rest = tickers.length > 2 ? ` +${tickers.length - 2}` : "";
+  const names = `${tickers.slice(0, 2).join(", ")}${rest}`;
+  return how === "excluded" ? `excl. ${names}` : `${names} at cost`;
+}
+
+/**
  * A quantity without trailing zeros and float noise: "12.500000" → "12.5",
  * 0.1 + 0.2 → "0.3", 12500 → "12,500". Up to 8 decimals (fractional shares, crypto).
  */

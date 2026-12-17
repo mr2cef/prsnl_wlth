@@ -14,8 +14,8 @@ export function DualCurrencyValue({
 }: {
   native: string | null;
   converted: string | null;
-  /** Listing currency. */
-  currency: string;
+  /** Listing currency, null when unknown. */
+  currency: string | null;
   fxRate: number | null;
   depotCurrency: string;
   /** Gain/loss color and sign, for P&L. */
