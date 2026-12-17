@@ -1,23 +1,19 @@
 import { subYears } from "date-fns";
 
 import { type Prisma } from "@/generated/prisma/client";
-import { positionsByDepot } from "@/lib/holdings";
+import { loadDepotValuation } from "@/lib/depot-valuation";
 import { prisma } from "@/lib/prisma";
+import { toHoldingDto, type HoldingDto } from "@/lib/valuation";
 
 import { fundamentalsStale, readFundamentals } from "./cache";
 import { refreshLater } from "./service";
 
-/** An open position in one depot, serialized for the stock page. */
+/** An open position in one depot, valued exactly as on the depot page. */
 export interface DepotPosition {
   depotId: string;
   depotName: string;
   depotCurrency: string;
-  quantity: number;
-  avgCost: number;
-  totalCost: number;
-  marketValue: number;
-  pnl: number;
-  pnlPercent: number;
+  holding: HoldingDto;
 }
 
 const num = (value: Prisma.Decimal | null | undefined) => value?.toNumber() ?? null;
@@ -26,10 +22,11 @@ const big = (value: bigint | null | undefined) => (value != null ? Number(value)
 /**
  * Everything the stock page shows for one ticker and user, serialized for the client:
  * a year of closes, cached fundamentals, the user's DCF override, watchlist entry, depots
- * and open positions per depot.
+ * and open positions per depot. Positions come from `loadDepotValuation()`, so they match
+ * the depot page, including dividends and trade-day FX rates.
  */
 export async function loadStockPage(ticker: string, userId: string) {
-  const [prices, fundamentals, override, latest, stock, watchlistEntry, depots, trades] =
+  const [prices, fundamentals, override, latest, stock, watchlistEntry, depots, holders] =
     await Promise.all([
       prisma.priceCache.findMany({
         where: { ticker, date: { gte: subYears(new Date(), 1) } },
@@ -57,34 +54,33 @@ export async function loadStockPage(ticker: string, userId: string) {
         orderBy: { name: "asc" },
       }),
       prisma.transaction.findMany({
-        where: { ticker, depot: { ownerId: userId }, type: { in: ["BUY", "SELL"] } },
-        orderBy: { date: "asc" },
+        where: { ticker, depot: { ownerId: userId } },
+        distinct: ["depotId"],
+        select: { depotId: true },
       }),
     ]);
 
   if (fundamentalsStale(fundamentals?.fetchedAt)) refreshLater([ticker]);
 
-  const depotById = new Map(depots.map((d) => [d.id, d]));
-  const positions: DepotPosition[] = latest?.close
-    ? positionsByDepot(trades, ticker, latest.close).flatMap((p): DepotPosition[] => {
-        const depot = depotById.get(p.depotId);
-        return depot
-          ? [
-              {
-                depotId: p.depotId,
+  const heldIn = new Set(holders.map((h) => h.depotId));
+  const positions = (
+    await Promise.all(
+      depots
+        .filter((d) => heldIn.has(d.id))
+        .map(async (depot): Promise<DepotPosition | null> => {
+          const { valuation } = await loadDepotValuation(depot);
+          const holding = valuation.holdings.find((h) => h.ticker === ticker);
+          return holding
+            ? {
+                depotId: depot.id,
                 depotName: depot.name,
                 depotCurrency: depot.currency,
-                quantity: p.quantity.toNumber(),
-                avgCost: p.avgCost.toNumber(),
-                totalCost: p.totalCost.toNumber(),
-                marketValue: p.marketValue.toNumber(),
-                pnl: p.pnl.toNumber(),
-                pnlPercent: p.pnlPct.toNumber(),
-              },
-            ]
-          : [];
-      })
-    : [];
+                holding: toHoldingDto(holding),
+              }
+            : null;
+        }),
+    )
+  ).filter((p) => p != null);
 
   return {
     stock,

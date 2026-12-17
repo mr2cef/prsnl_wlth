@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { DualCurrencyValue } from "@/components/dual-currency-value";
 import { EmptyState } from "@/components/empty-state";
 import { FormWarning } from "@/components/form-message";
 import { Sparkline } from "@/components/sparkline";
@@ -137,7 +138,8 @@ export function HoldingsTable({
                 <DualCurrencyValue
                   native={row.nativeMarketValue}
                   converted={row.convertedMarketValue}
-                  row={row}
+                  currency={row.currency}
+                  fxRate={row.fxRate}
                   depotCurrency={depotCurrency}
                 />
               </TableCell>
@@ -145,7 +147,8 @@ export function HoldingsTable({
                 <DualCurrencyValue
                   native={row.unrealizedPnl}
                   converted={row.convertedPnl}
-                  row={row}
+                  currency={row.currency}
+                  fxRate={row.fxRate}
                   depotCurrency={depotCurrency}
                   colored
                 />
@@ -194,48 +197,6 @@ export function HoldingsTable({
           </TableFooter>
         )}
       </Table>
-    </div>
-  );
-}
-
-/**
- * An amount in the depot currency with the listing-currency amount below it for
- * foreign holdings. Falls back to the listing currency when no FX rate is known.
- */
-function DualCurrencyValue({
-  native,
-  converted,
-  row,
-  depotCurrency,
-  colored,
-}: {
-  native: string | null;
-  converted: string | null;
-  row: HoldingRow;
-  depotCurrency: string;
-  /** Gain/loss color and sign, for P&L. */
-  colored?: boolean;
-}) {
-  if (native === null) return <span className="text-muted-foreground">N/A</span>;
-  if (converted === null) return <Money value={native} currency={row.currency} colored={colored} />;
-
-  const foreign = row.currency !== depotCurrency;
-  return (
-    <div>
-      <span
-        title={
-          foreign && row.fxRate != null
-            ? `1 ${row.currency} = ${row.fxRate.toFixed(4)} ${depotCurrency}`
-            : undefined
-        }
-      >
-        <Money value={converted} currency={depotCurrency} colored={colored} />
-      </span>
-      {foreign && (
-        <div className="text-xs text-muted-foreground">
-          <Money value={native} currency={row.currency} signed={colored} />
-        </div>
-      )}
     </div>
   );
 }

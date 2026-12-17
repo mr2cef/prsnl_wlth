@@ -4,7 +4,7 @@ import { UpdateDepotSchema } from "@/lib/api/schemas";
 import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
-import { fxRateUpdates } from "@/lib/transactions";
+import { loadRateRecalculation, writeAtDepotCurrency } from "@/lib/transactions";
 
 export const PATCH = apiRoute(
   { params: IdParams, body: UpdateDepotSchema },
@@ -13,20 +13,19 @@ export const PATCH = apiRoute(
     if (!depot) throw notFound();
 
     // A new depot currency changes the trade-day rate of every transaction
-    const rateUpdates =
+    const recalculateRates =
       body.currency && body.currency !== depot.currency
-        ? await fxRateUpdates(depot.id, body.currency)
-        : [];
-    // Zod drops keys that were not sent, so Prisma only updates the given fields
-    const [updated] = await prisma.$transaction([
-      prisma.depot.update({
+        ? await loadRateRecalculation(depot.id, body.currency)
+        : null;
+    return writeAtDepotCurrency(depot.id, depot.currency, async (tx) => {
+      await recalculateRates?.(tx);
+      // Zod drops keys that were not sent, so Prisma only updates the given fields
+      return tx.depot.update({
         where: { id: params.id },
         data: body,
         include: { owner: { select: { id: true, name: true } } },
-      }),
-      ...rateUpdates,
-    ]);
-    return updated;
+      });
+    });
   },
 );
 
