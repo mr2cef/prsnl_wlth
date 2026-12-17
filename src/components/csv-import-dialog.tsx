@@ -1,12 +1,12 @@
 "use client";
 
-import { UploadIcon, AlertCircleIcon, CheckCircle2Icon, XCircleIcon } from "lucide-react";
+import { UploadIcon } from "lucide-react";
 import Papa from "papaparse";
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
+import { CsvPreview } from "@/components/csv-preview";
 import { FormError, FormSuccess } from "@/components/form-message";
-import { Tag } from "@/components/tag";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,14 +15,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { api, errorMessage } from "@/lib/api-client";
 import { importablePayloads, previewCsvRows, type CsvPreviewRow } from "@/lib/csv-import";
 
@@ -33,23 +25,39 @@ interface CsvImportDialogProps {
 
 export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
   const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <UploadIcon className="h-4 w-4" />
+          Import CSV
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Import Transactions from CSV</DialogTitle>
+        </DialogHeader>
+        {/* Inside the content, so closing the dialog resets the import */}
+        <CsvImport depotId={depotId} onImported={onImported} onClose={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CsvImport({
+  depotId,
+  onImported,
+  onClose,
+}: CsvImportDialogProps & { onClose: () => void }) {
   const [step, setStep] = useState<"upload" | "preview" | "importing" | "done">("upload");
   const [previewRows, setPreviewRows] = useState<CsvPreviewRow[]>([]);
   const [importedCount, setImportedCount] = useState(0);
   const [importError, setImportError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  function reset() {
+  function chooseAnotherFile() {
     setStep("upload");
     setPreviewRows([]);
-    setImportedCount(0);
     setImportError(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
-
-  function handleOpenChange(v: boolean) {
-    setOpen(v);
-    if (!v) reset();
   }
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
@@ -109,173 +117,79 @@ export function CsvImportDialog({ depotId, onImported }: CsvImportDialogProps) {
   }
 
   const validCount = importablePayloads(previewRows).length;
-  const invalidCount = previewRows.filter((r) => r.errors.length > 0).length;
-  const duplicateCount = previewRows.filter((r) => r.isDuplicate).length;
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          <UploadIcon className="h-4 w-4" />
-          Import CSV
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Import Transactions from CSV</DialogTitle>
-        </DialogHeader>
-
-        {/* Step: Upload */}
-        {step === "upload" && (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Upload a CSV file with columns:{" "}
-              <code className="rounded bg-muted px-1 text-xs">
-                date, ticker, type, quantity, price, fees, currency, notes
-              </code>
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Date format: YYYY-MM-DD. Type must be one of: BUY, SELL, CASH_IN, CASH_OUT, DIVIDEND.
-              Use the Export CSV button to download a template.
-            </p>
-            <FormError message={importError} />
-            <div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".csv,text/csv"
-                onChange={handleFileSelect}
-                className="hidden"
-                id="csv-file-input"
-              />
-              <label htmlFor="csv-file-input" className="cursor-pointer">
-                <Button variant="outline" asChild>
-                  <span>
-                    <UploadIcon className="h-4 w-4" />
-                    Choose CSV file
-                  </span>
-                </Button>
-              </label>
-            </div>
-          </div>
-        )}
-
-        {/* Step: Preview */}
-        {step === "preview" && (
-          <div className="space-y-4">
-            {/* Summary counters */}
-            <div className="flex flex-wrap gap-3 text-sm">
-              <span className="flex items-center gap-1 text-foreground">
-                <CheckCircle2Icon className="h-4 w-4" />
-                {validCount} will import
-              </span>
-              {invalidCount > 0 && (
-                <span className="flex items-center gap-1 text-destructive">
-                  <XCircleIcon className="h-4 w-4" />
-                  {invalidCount} invalid (skipped)
-                </span>
-              )}
-              {duplicateCount > 0 && (
-                <span className="flex items-center gap-1 text-warn">
-                  <AlertCircleIcon className="h-4 w-4" />
-                  {duplicateCount} duplicate (skipped)
-                </span>
-              )}
-            </div>
-
-            <FormError message={importError} />
-
-            {/* Preview table */}
-            <div className="overflow-x-auto rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-8">#</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Ticker</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Qty</TableHead>
-                    <TableHead>Price</TableHead>
-                    <TableHead>Fees</TableHead>
-                    <TableHead>Curr</TableHead>
-                    <TableHead>Notes</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {previewRows.map((row, i) => (
-                    <TableRow
-                      key={i}
-                      className={
-                        row.errors.length > 0
-                          ? "bg-destructive/5"
-                          : row.isDuplicate
-                            ? "bg-warn/5"
-                            : ""
-                      }
-                    >
-                      <TableCell className="text-xs text-muted-foreground">{i + 1}</TableCell>
-                      <TableCell>
-                        {row.errors.length > 0 ? (
-                          <div>
-                            <Tag tone="error">Invalid</Tag>
-                            <p className="mt-0.5 text-xs text-destructive">
-                              {row.errors.join("; ")}
-                            </p>
-                          </div>
-                        ) : row.isDuplicate ? (
-                          <Tag tone="warn">Duplicate</Tag>
-                        ) : (
-                          <Tag>OK</Tag>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs">{row.raw.date}</TableCell>
-                      <TableCell className="text-xs">{row.raw.ticker || "—"}</TableCell>
-                      <TableCell className="text-xs">{row.raw.type}</TableCell>
-                      <TableCell className="text-xs">{row.raw.quantity || "—"}</TableCell>
-                      <TableCell className="text-xs">{row.raw.price}</TableCell>
-                      <TableCell className="text-xs">{row.raw.fees}</TableCell>
-                      <TableCell className="text-xs">{row.raw.currency}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {row.raw.notes || "—"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center justify-between">
-              <Button variant="outline" size="sm" onClick={reset}>
-                Choose different file
-              </Button>
-              <Button onClick={handleConfirmImport} disabled={validCount === 0}>
-                Import {validCount} Transaction{validCount !== 1 ? "s" : ""}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Step: Importing */}
-        {step === "importing" && (
-          <div className="py-8 text-center">
-            <p className="text-sm text-muted-foreground">Importing transactions...</p>
-          </div>
-        )}
-
-        {/* Step: Done */}
-        {step === "done" && (
-          <div className="space-y-4">
-            <FormSuccess
-              message={`Imported ${importedCount} transaction${importedCount !== 1 ? "s" : ""}.`}
+    <>
+      {/* Step: Upload */}
+      {step === "upload" && (
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Upload a CSV file with columns:{" "}
+            <code className="rounded bg-muted px-1 text-xs">
+              date, ticker, type, quantity, price, fees, currency, notes
+            </code>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Date format: YYYY-MM-DD. Type must be one of: BUY, SELL, CASH_IN, CASH_OUT, DIVIDEND.
+            Use the Export CSV button to download a template.
+          </p>
+          <FormError message={importError} />
+          <div>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={handleFileSelect}
+              className="hidden"
+              id="csv-file-input"
             />
-            <div className="flex justify-end">
-              <Button onClick={() => handleOpenChange(false)}>Close</Button>
-            </div>
+            <label htmlFor="csv-file-input" className="cursor-pointer">
+              <Button variant="outline" asChild>
+                <span>
+                  <UploadIcon className="h-4 w-4" />
+                  Choose CSV file
+                </span>
+              </Button>
+            </label>
           </div>
-        )}
-      </DialogContent>
-    </Dialog>
+        </div>
+      )}
+
+      {/* Step: Preview */}
+      {step === "preview" && (
+        <div className="space-y-4">
+          <CsvPreview rows={previewRows} validCount={validCount} />
+          <FormError message={importError} />
+
+          {/* Actions */}
+          <div className="flex items-center justify-between">
+            <Button variant="outline" size="sm" onClick={chooseAnotherFile}>
+              Choose different file
+            </Button>
+            <Button onClick={handleConfirmImport} disabled={validCount === 0}>
+              Import {validCount} Transaction{validCount !== 1 ? "s" : ""}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Step: Importing */}
+      {step === "importing" && (
+        <div className="py-8 text-center">
+          <p className="text-sm text-muted-foreground">Importing transactions...</p>
+        </div>
+      )}
+
+      {/* Step: Done */}
+      {step === "done" && (
+        <div className="space-y-4">
+          <FormSuccess
+            message={`Imported ${importedCount} transaction${importedCount !== 1 ? "s" : ""}.`}
+          />
+          <div className="flex justify-end">
+            <Button onClick={onClose}>Close</Button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
