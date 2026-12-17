@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { api, errorMessage } from "@/lib/api-client";
+import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 
 export interface DepotSettingsValues {
@@ -114,26 +115,20 @@ export function DepotSettings({
 function DeleteDepotButton({ depotId }: { depotId: string }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleDelete() {
-    setError(null);
-    if (!confirm) {
-      setConfirm(true);
-      return;
-    }
-    setIsDeleting(true);
+  const remove = useAction(async () => {
     try {
       await api.depots.remove(depotId);
-      router.push("/depots");
-      router.refresh();
     } catch (err) {
-      setError(errorMessage(err, "Failed to delete depot"));
-      setIsDeleting(false);
       setConfirm(false);
+      throw err;
     }
-  }
+    router.push("/depots");
+    router.refresh();
+  }, "Failed to delete depot");
+  // After a success the button stays disabled while the page changes
+  const isDeleting = remove.pending || remove.done;
+  // The first click asks for confirmation
+  const handleDelete = () => (confirm ? remove.run() : setConfirm(true));
 
   return (
     <div className="space-y-2">
@@ -150,7 +145,8 @@ function DeleteDepotButton({ depotId }: { depotId: string }) {
           Click the button again to permanently delete. This cannot be undone.
         </p>
       )}
-      <FormError message={error} />
+      {/* Asking again hides the last failure */}
+      <FormError message={confirm ? null : remove.error} />
     </div>
   );
 }

@@ -8,7 +8,6 @@ interface SearchDropdownProps<T> {
   error?: string;
   itemKey: (item: T) => string;
   onSelect: (item: T) => void;
-  disabled?: (item: T) => boolean;
   children: (item: T) => ReactNode;
 }
 
@@ -20,7 +19,6 @@ export function SearchDropdown<T>({
   error,
   itemKey,
   onSelect,
-  disabled,
   children,
 }: SearchDropdownProps<T>) {
   return (
@@ -37,8 +35,7 @@ export function SearchDropdown<T>({
             <li key={itemKey(item)}>
               <button
                 type="button"
-                className="flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-accent/50 disabled:opacity-50"
-                disabled={disabled?.(item)}
+                className="flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-accent/50"
                 // Keeps the focus in the input, whose blur would close the dropdown first
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => onSelect(item)}

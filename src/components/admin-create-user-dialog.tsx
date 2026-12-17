@@ -46,7 +46,7 @@ function CreateUserForm({
     { error?: string; tempPassword?: string },
     FormData
   >(async (_prev, form) => {
-    setBusy(true);
+    // setBusy(true) runs in onSubmit: updates inside the action only show once it has finished
     try {
       return await adminCreateUser(form);
     } catch {
@@ -87,6 +87,7 @@ function CreateUserForm({
           // Without the automatic reset, a failed attempt keeps name and email
           e.preventDefault();
           const form = new FormData(e.currentTarget);
+          setBusy(true);
           startTransition(() => create(form));
         }}
         className="flex flex-col gap-4"

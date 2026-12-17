@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 
 import { FormError } from "@/components/form-message";
 import { TempPasswordField } from "@/components/temp-password-field";
@@ -43,23 +43,22 @@ function ResetPassword({
   onClose: () => void;
   setBusy: (busy: boolean) => void;
 }) {
-  const [tempPassword, setTempPassword] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
   // A normal Button, not AlertDialogAction: Radix would close before the reset ends
-  async function handleReset() {
-    setPending(true);
-    setBusy(true);
-    setError(null);
-    const result = await adminResetUserPassword(user.id).catch(() => ({
-      error: "Failed to reset password",
-    }));
-    if ("error" in result) setError(result.error);
-    else setTempPassword(result.tempPassword);
-    setPending(false);
-    setBusy(false);
-  }
+  // busy is set before the action: updates inside it only show once it has finished
+  const [state, reset, pending] = useActionState<
+    Partial<Awaited<ReturnType<typeof adminResetUserPassword>>>,
+    void
+  >(async () => {
+    try {
+      return await adminResetUserPassword(user.id);
+    } catch {
+      return { error: "Failed to reset password" };
+    } finally {
+      setBusy(false);
+    }
+  }, {});
+  const tempPassword = "tempPassword" in state ? state.tempPassword : undefined;
+  const error = pending || !("error" in state) ? undefined : state.error;
 
   if (tempPassword) {
     return (
@@ -91,7 +90,13 @@ function ResetPassword({
       <FormError message={error} />
       <AlertDialogFooter>
         <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-        <Button onClick={handleReset} disabled={pending}>
+        <Button
+          onClick={() => {
+            setBusy(true);
+            startTransition(reset);
+          }}
+          disabled={pending}
+        >
           {pending ? "Resetting..." : "Reset password"}
         </Button>
       </AlertDialogFooter>
