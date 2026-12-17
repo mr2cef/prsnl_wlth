@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 
 import { FormError } from "@/components/form-message";
 import { TempPasswordField } from "@/components/temp-password-field";
@@ -43,23 +43,20 @@ function ResetPassword({
   onClose: () => void;
   setBusy: (busy: boolean) => void;
 }) {
-  const [tempPassword, setTempPassword] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
   // A normal Button, not AlertDialogAction: Radix would close before the reset ends
-  async function handleReset() {
-    setPending(true);
+  const [{ error, tempPassword }, reset, pending] = useActionState<
+    { error?: string; tempPassword?: string },
+    void
+  >(async () => {
     setBusy(true);
-    setError(null);
-    const result = await adminResetUserPassword(user.id).catch(() => ({
-      error: "Failed to reset password",
-    }));
-    if ("error" in result) setError(result.error);
-    else setTempPassword(result.tempPassword);
-    setPending(false);
-    setBusy(false);
-  }
+    try {
+      return await adminResetUserPassword(user.id);
+    } catch {
+      return { error: "Failed to reset password" };
+    } finally {
+      setBusy(false);
+    }
+  }, {});
 
   if (tempPassword) {
     return (
@@ -91,7 +88,7 @@ function ResetPassword({
       <FormError message={error} />
       <AlertDialogFooter>
         <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-        <Button onClick={handleReset} disabled={pending}>
+        <Button onClick={() => startTransition(reset)} disabled={pending}>
           {pending ? "Resetting..." : "Reset password"}
         </Button>
       </AlertDialogFooter>

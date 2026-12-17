@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 
 import { FormError, FormSuccess } from "@/components/form-message";
 import { SearchDropdown } from "@/components/search-dropdown";
@@ -16,6 +16,19 @@ export type ShareRow = Pick<ShareDto, "id" | "userId" | "accessLevel"> & {
   user: Pick<ShareDto["user"], "name" | "email">;
 };
 
+type ShareChange =
+  | { add: UserSearchResult }
+  | { setAccess: { userId: string; accessLevel: "read" | "write" } }
+  | { remove: ShareRow };
+
+interface SharesState {
+  shares: ShareRow[];
+  error?: string;
+  success?: string;
+}
+
+const displayName = (u: { name: string | null; email: string }) => u.name ?? u.email;
+
 export interface DepotShareManagerProps {
   depotId: string;
   isPublic: boolean;
@@ -23,53 +36,41 @@ export interface DepotShareManagerProps {
 }
 
 export function DepotShareManager({ depotId, isPublic, initialShares }: DepotShareManagerProps) {
-  const [shares, setShares] = useState(initialShares);
   const [query, setQuery] = useState("");
-  const [isAdding, setIsAdding] = useState<string | null>(null); // userId being added
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  // One change at a time; the list, the message and the busy state come from the last one
+  const [{ shares, error, success }, change, pending] = useActionState<SharesState, ShareChange>(
+    async ({ shares }, c) => {
+      try {
+        if ("add" in c) {
+          const share = await api.shares.add(depotId, { userId: c.add.id, accessLevel: "read" });
+          setQuery("");
+          return {
+            shares: [...shares, share],
+            success: `${displayName(c.add)} added with read access`,
+          };
+        }
+        if ("setAccess" in c) {
+          const { userId, accessLevel } = c.setAccess;
+          await api.shares.setAccess(depotId, userId, accessLevel);
+          return { shares: shares.map((s) => (s.userId === userId ? { ...s, accessLevel } : s)) };
+        }
+        await api.shares.remove(depotId, c.remove.userId);
+        return {
+          shares: shares.filter((s) => s.userId !== c.remove.userId),
+          success: `${displayName(c.remove.user)} removed from shared access`,
+        };
+      } catch (err) {
+        return { shares, error: errorMessage(err, "Failed to update sharing") };
+      }
+    },
+    { shares: initialShares },
+  );
+  const run = (c: ShareChange) => startTransition(() => change(c));
 
   const searchable = query.length >= MIN_SEARCH_LENGTH;
   const search = useLoad(searchable ? query : null, (q) => api.users.search(q), SEARCH_DEBOUNCE_MS);
   const sharedUserIds = new Set(shares.map((s) => s.userId));
   const searchResults = (search.data ?? []).filter((u) => !sharedUserIds.has(u.id));
-
-  /** Runs a share change and reports a failure in the error line. */
-  async function mutate(action: () => Promise<void>, fallback: string) {
-    setError(null);
-    setSuccess(null);
-    try {
-      await action();
-    } catch (err) {
-      setError(errorMessage(err, fallback));
-    }
-  }
-
-  async function handleAddShare(user: UserSearchResult) {
-    setIsAdding(user.id);
-    await mutate(async () => {
-      const share = await api.shares.add(depotId, { userId: user.id, accessLevel: "read" });
-      setShares((prev) => [...prev, share]);
-      setQuery("");
-      setSuccess(`${user.name ?? user.email} added with read access`);
-    }, "Failed to add share");
-    setIsAdding(null);
-  }
-
-  function handleUpdateAccessLevel(userId: string, accessLevel: "read" | "write") {
-    return mutate(async () => {
-      await api.shares.setAccess(depotId, userId, accessLevel);
-      setShares((prev) => prev.map((s) => (s.userId === userId ? { ...s, accessLevel } : s)));
-    }, "Failed to update access level");
-  }
-
-  function handleRemoveShare(userId: string, userName: string) {
-    return mutate(async () => {
-      await api.shares.remove(depotId, userId);
-      setShares((prev) => prev.filter((s) => s.userId !== userId));
-      setSuccess(`${userName} removed from shared access`);
-    }, "Failed to remove share");
-  }
 
   if (isPublic) {
     return (
@@ -91,23 +92,18 @@ export function DepotShareManager({ depotId, isPublic, initialShares }: DepotSha
           type="text"
           placeholder="Add user by name or email"
           value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setError(null);
-            setSuccess(null);
-          }}
-          disabled={isAdding !== null}
+          onChange={(e) => setQuery(e.target.value)}
+          disabled={pending}
         />
 
-        {searchable && (
+        {searchable && !pending && (
           <SearchDropdown
             searching={search.loading}
             error={search.error ? errorMessage(search.error, "Search failed") : undefined}
             results={searchResults}
             emptyText="No users found"
             itemKey={(u) => u.id}
-            onSelect={handleAddShare}
-            disabled={(u) => isAdding === u.id}
+            onSelect={(user) => run({ add: user })}
           >
             {(user) => (
               <>
@@ -149,11 +145,14 @@ export function DepotShareManager({ depotId, isPublic, initialShares }: DepotSha
                   className="shrink-0 rounded border border-border bg-secondary px-2 py-1 text-xs text-foreground"
                   value={share.accessLevel}
                   title="Write access: can add transactions to this depot"
+                  disabled={pending}
                   onChange={(e) =>
-                    handleUpdateAccessLevel(
-                      share.userId,
-                      e.target.value === "write" ? "write" : "read",
-                    )
+                    run({
+                      setAccess: {
+                        userId: share.userId,
+                        accessLevel: e.target.value === "write" ? "write" : "read",
+                      },
+                    })
                   }
                 >
                   <option value="read">read</option>
@@ -163,9 +162,8 @@ export function DepotShareManager({ depotId, isPublic, initialShares }: DepotSha
                   variant="ghost"
                   size="sm"
                   className="shrink-0 text-xs text-destructive hover:text-destructive"
-                  onClick={() =>
-                    handleRemoveShare(share.userId, share.user.name ?? share.user.email)
-                  }
+                  disabled={pending}
+                  onClick={() => run({ remove: share })}
                 >
                   Remove
                 </Button>

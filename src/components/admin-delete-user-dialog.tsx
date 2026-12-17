@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 
 import { FormError } from "@/components/form-message";
 import {
@@ -16,9 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminDeleteUser, adminGetUserDataCounts } from "@/lib/actions/admin";
+import { useLoad } from "@/lib/use-load";
 
 type User = { id: string; name: string };
-type DataCounts = Awaited<ReturnType<typeof adminGetUserDataCounts>>;
 
 interface AdminDeleteUserDialogProps {
   user: User | null;
@@ -40,35 +40,17 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 
 function DeleteUser({ user, onClose }: { user: User; onClose: () => void }) {
   const [confirmName, setConfirmName] = useState("");
-  const [counts, setCounts] = useState<DataCounts | "failed" | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    adminGetUserDataCounts(user.id).then(
-      (data) => current && setCounts(data),
-      () => current && setCounts("failed"),
-    );
-    return () => {
-      current = false;
-    };
-  }, [user.id]);
+  const counts = useLoad(user.id, (id) => adminGetUserDataCounts(id));
 
   // A normal Button, not AlertDialogAction: Radix would close before the delete ends
-  async function handleDelete() {
-    setError(null);
-    setIsDeleting(true);
+  const [failed, remove, isDeleting] = useActionState<{ error: string } | null, void>(async () => {
     const result = await adminDeleteUser(user.id).catch(() => ({
       error: "Failed to delete user",
     }));
-    if ("error" in result) {
-      setError(result.error);
-      setIsDeleting(false);
-    } else {
-      onClose();
-    }
-  }
+    if ("error" in result) return result;
+    onClose();
+    return null;
+  }, null);
 
   return (
     <>
@@ -77,20 +59,22 @@ function DeleteUser({ user, onClose }: { user: User; onClose: () => void }) {
         <AlertDialogDescription asChild>
           <div className="flex flex-col gap-3">
             <span>This action is permanent and cannot be undone.</span>
-            {counts === null ? (
+            {counts.loading ? (
               <span className="text-muted-foreground">Loading data counts...</span>
-            ) : counts === "failed" ? (
+            ) : !counts.data ? (
               <span className="text-muted-foreground">
                 Could not load how much data this user has.
               </span>
             ) : (
               <span>
                 This will permanently delete{" "}
-                <strong>{plural(counts.depotCount, "depot", "depots")}</strong>,{" "}
-                <strong>{plural(counts.transactionCount, "transaction", "transactions")}</strong>,
-                and{" "}
+                <strong>{plural(counts.data.depotCount, "depot", "depots")}</strong>,{" "}
                 <strong>
-                  {plural(counts.watchlistCount, "watchlist entry", "watchlist entries")}
+                  {plural(counts.data.transactionCount, "transaction", "transactions")}
+                </strong>
+                , and{" "}
+                <strong>
+                  {plural(counts.data.watchlistCount, "watchlist entry", "watchlist entries")}
                 </strong>
                 .
               </span>
@@ -107,14 +91,14 @@ function DeleteUser({ user, onClose }: { user: User; onClose: () => void }) {
                 autoComplete="off"
               />
             </div>
-            <FormError message={error} />
+            <FormError message={failed?.error} />
           </div>
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
         <Button
-          onClick={handleDelete}
+          onClick={() => startTransition(remove)}
           disabled={confirmName !== user.name || isDeleting}
           variant="destructive"
         >

@@ -114,26 +114,19 @@ export function DepotSettings({
 function DeleteDepotButton({ depotId }: { depotId: string }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleDelete() {
-    setError(null);
-    if (!confirm) {
-      setConfirm(true);
-      return;
-    }
-    setIsDeleting(true);
+  const [failed, remove, isDeleting] = useActionState<{ error: string } | null, void>(async () => {
     try {
       await api.depots.remove(depotId);
       router.push("/depots");
       router.refresh();
+      return null;
     } catch (err) {
-      setError(errorMessage(err, "Failed to delete depot"));
-      setIsDeleting(false);
       setConfirm(false);
+      return { error: errorMessage(err, "Failed to delete depot") };
     }
-  }
+  }, null);
+  // The first click asks for confirmation
+  const handleDelete = () => (confirm ? startTransition(remove) : setConfirm(true));
 
   return (
     <div className="space-y-2">
@@ -150,7 +143,8 @@ function DeleteDepotButton({ depotId }: { depotId: string }) {
           Click the button again to permanently delete. This cannot be undone.
         </p>
       )}
-      <FormError message={error} />
+      {/* Asking again hides the last failure */}
+      <FormError message={confirm ? null : failed?.error} />
     </div>
   );
 }
