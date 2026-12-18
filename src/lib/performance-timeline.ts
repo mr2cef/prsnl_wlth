@@ -48,6 +48,17 @@ export function convertPrices(
   );
 }
 
+/** Date of the first BUY or SELL per ticker. */
+export function firstTradeByTicker(transactions: TimelineTransaction[]): Map<string, Date> {
+  const first = new Map<string, Date>();
+  for (const { type, ticker, date } of transactions) {
+    if ((type !== "BUY" && type !== "SELL") || ticker == null) continue;
+    const known = first.get(ticker);
+    if (!known || date < known) first.set(ticker, date);
+  }
+  return first;
+}
+
 /** Latest close per ticker dated before the given day, as the starting value. */
 function closesBefore(prices: PriceMap, dateStr: string): Map<string, Prisma.Decimal> {
   const result = new Map<string, Prisma.Decimal>();

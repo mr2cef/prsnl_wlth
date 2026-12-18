@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
+import { downloadOnce } from "./download-once";
 import { needsBackfill } from "./price-history";
 import { yahoo } from "./yahoo-client";
 
@@ -17,34 +18,6 @@ export const isoDay = (date: Date) => date.toISOString().slice(0, 10);
  */
 export function tradingDay(barStart: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(barStart);
-}
-
-/** A range Yahoo answered is not asked again for this long, even if days stay missing. */
-export const RETRY_AFTER_MS = 60 * 60 * 1000;
-const answered = new Map<string, number>();
-const running = new Map<string, Promise<void>>();
-
-/**
- * Runs `download` for `key` (pair and range) unless Yahoo answered the same key within
- * RETRY_AFTER_MS; concurrent callers share one running download. Without it, a day
- * Yahoo has no rate for (before the pair's history, a long gap) would cause a full
- * download on every request. A failed download is not remembered, so the next request
- * tries again. Rejects with the download's error.
- */
-export function downloadOnce(
-  key: string,
-  download: () => Promise<void>,
-  now = Date.now(),
-): Promise<void> {
-  for (const [k, at] of answered) if (now - at >= RETRY_AFTER_MS) answered.delete(k);
-  if (answered.has(key)) return Promise.resolve();
-  const pending = running.get(key);
-  if (pending) return pending;
-  const started = download()
-    .then(() => void answered.set(key, now))
-    .finally(() => running.delete(key));
-  running.set(key, started);
-  return started;
 }
 
 /** Daily rates of one currency pair, keyed by isoDay. */
@@ -138,6 +111,18 @@ export async function getFxSeries(
   return series;
 }
 
+/** Earliest and latest of a non-empty list; a loop, as spreading into Math.min overflows the stack. */
+export function dateBounds(dates: Date[]): { start: Date; end: Date } {
+  let min = dates[0].getTime();
+  let max = min;
+  for (const date of dates) {
+    const time = date.getTime();
+    if (time < min) min = time;
+    if (time > max) max = time;
+  }
+  return { start: new Date(min), end: new Date(max) };
+}
+
 /**
  * Rates to `depotCurrency` on the days of dated amounts (trades, closes), loaded with one
  * query (and at most one Yahoo call) per currency. Returns a lookup; null means unknown.
@@ -146,17 +131,18 @@ export async function loadTradeDayRates(
   depotCurrency: string,
   items: Array<{ currency: string; date: Date }>,
 ): Promise<(currency: string, date: Date) => number | null> {
+  // Push in place: a timeline passes one item per close, tens of thousands of them
   const byCurrency = new Map<string, Date[]>();
   for (const { currency, date } of items) {
-    if (currency !== depotCurrency)
-      byCurrency.set(currency, [...(byCurrency.get(currency) ?? []), date]);
+    if (currency === depotCurrency) continue;
+    const dates = byCurrency.get(currency);
+    if (dates) dates.push(date);
+    else byCurrency.set(currency, [date]);
   }
   const series = new Map(
     await Promise.all(
       [...byCurrency].map(async ([currency, dates]) => {
-        const times = dates.map((d) => d.getTime());
-        const start = new Date(Math.min(...times));
-        const end = new Date(Math.max(...times));
+        const { start, end } = dateBounds(dates);
         return [currency, await getFxSeries(currency, depotCurrency, start, end, dates)] as const;
       }),
     ),

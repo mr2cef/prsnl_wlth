@@ -31,6 +31,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 FROM base AS runner
+# tini reaps exited processes (the entrypoint shell would leave zombies as PID 1);
+# curl keeps the healthcheck light: a Node process per check costs ~50 MB
+RUN apt-get update -y && apt-get install -y --no-install-recommends tini curl \
+  && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
@@ -50,5 +54,5 @@ USER node
 VOLUME /data
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-ENTRYPOINT ["/entrypoint.sh"]
+  CMD curl -fsS --max-time 4 -o /dev/null http://127.0.0.1:3000/api/health || exit 1
+ENTRYPOINT ["/usr/bin/tini", "--", "/entrypoint.sh"]
