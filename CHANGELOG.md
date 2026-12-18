@@ -4,6 +4,45 @@ Alle nennenswerten Änderungen pro Version. Format angelehnt an [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-18
+
+Fremdwährungen richtig rechnen (#1, #3–#6) und Aufräumen des Codes (#43).
+
+### Hinzugefügt
+
+- Tageskurse für Währungen (`FxRateHistory`): jede Transaktion speichert den Kurs ihres Handelstags; ohne Kurs wird nicht gespeichert (#39)
+- Knopf „Refresh“ auf der Depotseite lädt Kurse, Kennzahlen und FX-Kurse sofort, höchstens alle 15 Minuten pro Depot (#60)
+- Summen ohne aktuellen Kurs sagen es an der Zahl: „excl. AAPL“ bzw. „AAPL at cost“ (#61)
+- CSV-Export der Transaktionen, geschützt gegen Formel-Injection in Tabellenprogrammen (#66)
+
+### Geändert
+
+- Aktienseite bewertet Positionen wie die Depotseite, mit Dividenden und umgerechnetem P&L (#61)
+- Wechsel der Depotwährung ohne interaktive Datenbank-Transaktion, Kurse werden danach abgeglichen (#61)
+- Finnhub-Fallback und `FINNHUB_API_KEY` entfernt, Kursdaten nur über Yahoo (#54, #55, #56)
+- Gemeinsame Bausteine statt doppeltem Code: Seiten rechnen in `src/lib`, `useLoad()`, `useAction()`, `useBusyGuard()`, `SearchDropdown`, ein Passwort-Dialog, gemeinsame Depot-Felder, aufgeteilte Dialoge für Transaktionen, CSV und Watchlist (#48, #50–#52, #57, #58, #62–#66)
+
+### Behoben
+
+- Cash, Einstand und Dividenden in Fremdwährung wurden mit Kurs 1 bzw. dem heutigen Kurs gerechnet (#1, #3, #4)
+- Fehlender FX-Kurs wurde still als Depotwährung addiert (#5)
+- Performance-Graph rechnete den Marktwert nicht in die Depotwährung um; London-Kurse in Pence wurden als Pfund gezählt (#6, #47)
+- Performance-Graph verwarf Tage ohne Kurs (#40, #44) und fiel bei der Zeitraumwahl still auf „All“ zurück (#41, #45)
+- Kennzahlen fehlten nach einem CSV-Import (#59, #60)
+- Die Pflicht zum Passwortwechsel ließ sich ohne Wechsel aufheben, und der Pflichtdialog kam nach dem Wechsel zurück (#49, #53)
+- Dialoge ließen sich während des Speicherns schließen, was Fehler verschluckte und Doppelbuchungen erlaubte (#63–#66)
+- Suchergebnisse ließen sich nicht per Tastatur wählen, Suchfehler wurden nicht angezeigt (#62)
+
+### Upgrade
+
+- `npx prisma migrate deploy` (Tabelle `FxRateHistory`, Pence-Kurse im Cache korrigiert)
+- `npx tsx scripts/backfill-fx-rates.ts` setzt den Kurs des Handelstags für bestehende Transaktionen
+- `FINNHUB_API_KEY` kann aus der `.env` entfernt werden
+
+### Bekannte Probleme
+
+- Zertifikate ohne Yahoo-Kurs werden im Performance-Graph zum Kaufpreis geführt, auf der Depotseite weggelassen (#42)
+
 ## [0.3.0] - 2026-12-04
 
 Einheitliches Frontend nach einer Design-Referenz (#34, #35).
