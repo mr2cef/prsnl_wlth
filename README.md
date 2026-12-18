@@ -30,18 +30,41 @@ npx tsx scripts/seed-admin.ts
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and log in with `admin@depot.local` / `admin1234`. Change the password immediately after first login.
+Open [http://localhost:3000](http://localhost:3000) and log in with `admin@depot.local` / `admin1234`. You are asked to set a new password right away.
+
+## Docker
+
+The image runs on `linux/amd64` and `linux/arm64`. It needs only a `.env` next to `docker-compose.yml`:
+
+```bash
+cp .env.example .env              # set BETTER_AUTH_SECRET and BETTER_AUTH_URL (the public URL)
+docker compose up -d              # pulls ghcr.io/mr2cef/prsnl_wlth (from v0.5.0), or --build to build from source
+docker compose logs app           # shows the first admin's password on an empty database
+```
+
+- The database lives in the volume `depot-data` (`/data/depot.db`) and survives restarts and updates.
+- On every start pending migrations are applied. On an empty database (no users at all) an admin `admin@depot.local` is created with a random password, printed once in the log; it must be changed at the first login.
+- The app listens on `127.0.0.1:3000` only. Put a reverse proxy with TLS in front of it, or set `DEPOT_PORT=3000` to expose it directly.
+- Update: `docker compose pull && docker compose up -d` (a source build: `git pull && docker compose up -d --build`). Pin a version with `DEPOT_VERSION=0.5.0` in `.env`.
+- Health: `GET /api/health` (also used by the container healthcheck).
+- Bringing a database from a local setup: run `npx tsx scripts/backfill-fx-rates.ts` on it first (if it comes from v0.3.0 or earlier), then copy it into the volume and hand it to the app user, which `docker cp` does not:
+
+  ```bash
+  docker compose stop
+  docker compose cp dev.db app:/data/depot.db
+  docker compose run --rm --no-deps --user root --entrypoint chown app node:node /data/depot.db
+  docker compose up -d
+  ```
 
 ## Environment Variables
 
-All four variables are required. Copy `.env.example` to `.env` and set each one.
+All three variables are required. Copy `.env.example` to `.env` and set each one.
 
-| Variable              | Purpose                          | How to get it                                                        | Example                 | Required |
-| --------------------- | -------------------------------- | -------------------------------------------------------------------- | ----------------------- | -------- |
-| `DATABASE_URL`        | Path to the SQLite database file | Use the default for local dev                                        | `file:./dev.db`         | Yes      |
-| `BETTER_AUTH_SECRET`  | Signs session tokens and cookies | Run `openssl rand -base64 32`                                        | `dK9...` (32+ chars)    | Yes      |
-| `BETTER_AUTH_URL`     | Base URL for auth redirects      | Your app's URL                                                       | `http://localhost:3000` | Yes      |
-| `NEXT_PUBLIC_APP_URL` | Client-visible base URL          | Matches `BETTER_AUTH_URL` locally; may differ behind a reverse proxy | `http://localhost:3000` | Yes      |
+| Variable             | Purpose                          | How to get it                     | Example                 | Required |
+| -------------------- | -------------------------------- | --------------------------------- | ----------------------- | -------- |
+| `DATABASE_URL`       | Path to the SQLite database file | Use the default for local dev     | `file:./dev.db`         | Yes      |
+| `BETTER_AUTH_SECRET` | Signs session tokens and cookies | Run `openssl rand -base64 32`     | `dK9...` (32+ chars)    | Yes      |
+| `BETTER_AUTH_URL`    | Public URL of the app            | The URL users open in the browser | `http://localhost:3000` | Yes      |
 
 ### Variable details
 
@@ -49,7 +72,7 @@ All four variables are required. Copy `.env.example` to `.env` and set each one.
 
 **`BETTER_AUTH_SECRET`** — Must be at least 32 characters. Shorter values cause runtime authentication errors. Generate with: `openssl rand -base64 32`
 
-**`BETTER_AUTH_URL`** vs **`NEXT_PUBLIC_APP_URL`** — In local development, both are `http://localhost:3000`. In production behind a reverse proxy, `NEXT_PUBLIC_APP_URL` may be the public domain while `BETTER_AUTH_URL` could differ. When in doubt, set both to the same value.
+**`BETTER_AUTH_URL`** — Logins are only accepted from this origin, so behind a reverse proxy it is the public `https://` address. In production the server refuses to start without it.
 
 ## Database Setup
 
@@ -59,7 +82,7 @@ All four variables are required. Copy `.env.example` to `.env` and set each one.
 
 ```bash
 npm install                      # generates Prisma client
-npx prisma migrate deploy        # applies all 8 migrations, creates dev.db
+npx prisma migrate deploy        # applies all migrations, creates dev.db
 ```
 
 ### Why `migrate deploy` and not `migrate dev`
@@ -99,7 +122,7 @@ This creates:
 - Password: `admin1234`
 - Role: `admin`
 
-**Change the password immediately after your first login.** The seed script is idempotent — re-running it when an admin already exists does nothing (unless you pass `--reset` to reset the password back to `admin1234`).
+The password must be changed at the first login. The seed script is idempotent — re-running it when an admin already exists does nothing (unless you pass `--reset` to reset the password back to `admin1234`, which also logs the admin out everywhere). The Docker image creates the first admin by itself (see [Docker](#docker)).
 
 Once the first admin exists, additional users are created from the Admin panel at `/admin/users`. Each new user receives an auto-generated temporary password, and is forced to change it on first login.
 
