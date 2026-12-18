@@ -4,6 +4,28 @@ Alle nennenswerten Änderungen pro Version. Format angelehnt an [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
+Deployment per Docker: ein Image für amd64 und arm64, gebaut und geprüft in GitHub Actions (#15, #68).
+
+### Hinzugefügt
+
+- Docker-Image `ghcr.io/mr2cef/prsnl_wlth` für `linux/amd64` und `linux/arm64` und `docker-compose.yml`: Migrationen beim Start, Datenbank im Volume, Healthcheck, läuft ohne Root (#71)
+- Beim ersten Start auf leerer Datenbank wird ein Admin mit Zufallspasswort angelegt (einmal im Log, muss beim ersten Login geändert werden) (#71)
+- `GET /api/health` prüft die Datenbank (#71)
+- CI: `npm run check` für jeden PR; Image-Build mit Rauchtest auf beiden Architekturen; Release-Tags veröffentlichen das Image (#72, #75)
+
+### Geändert
+
+- Ohne `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET` oder `DATABASE_URL` startet der Server in Produktion nicht (#71)
+- `NEXT_PUBLIC_APP_URL` entfällt; Logins werden nur von `BETTER_AUTH_URL` angenommen (#71)
+- Seed-Skript nutzt das Passwort-Hashing von better-auth; der Admin muss das Passwort beim ersten Login ändern, `--reset` beendet seine Sessions (#71)
+- README neu gegliedert, Docker als Hauptweg (#74)
+
+### Upgrade
+
+- `NEXT_PUBLIC_APP_URL` kann aus der `.env` entfernt werden; `BETTER_AUTH_URL` muss die Adresse sein, die im Browser geöffnet wird
+
 ## [0.4.0] - 2026-12-18
 
 Fremdwährungen richtig rechnen (#1, #3–#6) und Aufräumen des Codes (#43).

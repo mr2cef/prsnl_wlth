@@ -1,0 +1,16 @@
+.git
+.github
+.claude
+.planning
+.next
+node_modules
+src/generated
+*.db
+*.db-journal
+.env*
+!.env.example
+coverage
+docs
+Dockerfile
+docker-compose*.yml
+tsconfig.tsbuildinfo

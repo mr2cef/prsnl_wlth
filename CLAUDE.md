@@ -11,7 +11,8 @@ npm run check                     # typecheck + lint + format:check + knip + tes
 npx vitest run src/lib/__tests__/holdings.test.ts   # einzelne Testdatei
 npm run lint:fix && npm run format
 npx prisma migrate dev --name <beschreibung>        # Schemaänderung
-npx tsx scripts/seed-admin.ts     # Admin admin@depot.local / admin1234
+npx tsx scripts/seed-admin.ts     # Admin admin@depot.local / admin1234 (muss beim ersten Login geändert werden)
+docker compose up -d --build      # Produktions-Image lokal (Dockerfile, docker/entrypoint.sh)
 ```
 
 Ein Stop-Hook führt `npm run check` aus, wenn Code geändert wurde. Ein PostToolUse-Hook formatiert jede bearbeitete Datei mit Prettier.
@@ -25,6 +26,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler `notFound()`, `badRequest()`, `conflict()`, `unavailable()` (`src/lib/api/errors.ts`)
 - Request-Schemas für Params, Query und Body, geteilt von Route und Client (`src/lib/api/schemas.ts`)
 - Depot-Zugriff: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`)
+- Erster Admin: `ensureAdmin()` (`src/lib/initial-admin.ts`), genutzt vom Seed-Skript und beim Serverstart in Produktion (`prepareProduction()`, `src/lib/startup.ts`)
 - Session: `requireUser()`/`requireAdmin()` in Seiten, `assertUser()`/`assertAdmin()` in Server-Actions (`src/lib/session.ts`)
 - Transaktionen: `TransactionInputSchema`, `toTransactionsCreateData()` (mit Kurs des Handelstags), `tradeDayFxRates()`, nach jedem Schreiben `reconcileFxRates()` (Depotwährung kann sich währenddessen ändern), Währungswechsel `setDepotCurrency()`, `ensureStocks()` (`src/lib/transactions.ts`)
 - Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
@@ -73,3 +75,4 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Backlog sind GitHub Issues, jede Version ist ein Milestone (`gh issue list --milestone v0.2.0`). Labels: `bug`, `enhancement`, `tech-debt`, `fx`, `deployment`.
 - `main` enthält nur released Versionen. Pro Milestone ein Sammel-Branch `feat/v<version>`, pro Issue ein Branch davon. Issue-PRs gehen in den Sammel-Branch. Ablauf: Skill `/issue <nr>`.
 - Jeder Merge nach `main` ist ein Release: nur über `/release <version>` und nur auf Anweisung.
+- CI (`.github/workflows/`): `Check` führt `npm run check` für jeden PR aus, `Image` baut das Docker-Image für amd64 und arm64 bei jedem PR und auf `main` (Cache) und pusht es beim Release-Tag nach `ghcr.io/mr2cef/prsnl_wlth`. Die CI deployt nicht: Der Server zieht neue Images selbst, Serverdetails gehören nicht ins Repo.

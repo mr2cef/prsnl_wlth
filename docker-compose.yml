@@ -1,0 +1,20 @@
+# Runs the released image. Copy next to a filled-in .env (see .env.example):
+#   docker compose up -d                 start
+#   docker compose pull && docker compose up -d   update
+# To build from source instead: docker compose up -d --build
+services:
+  app:
+    image: ghcr.io/mr2cef/prsnl_wlth:${DEPOT_VERSION:-latest}
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Fixed inside the container; the database lives in the volume.
+      DATABASE_URL: file:/data/depot.db
+    volumes:
+      - depot-data:/data
+    ports:
+      - "${DEPOT_PORT:-127.0.0.1:3000}:3000"
+
+volumes:
+  depot-data:

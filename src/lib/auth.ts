@@ -12,7 +12,11 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "sqlite",
   }),
-  trustedOrigins: ["http://localhost:3000", "http://127.0.0.1:3000"],
+  // BETTER_AUTH_URL is trusted by default; dev also runs on 127.0.0.1.
+  trustedOrigins:
+    process.env.NODE_ENV === "development"
+      ? ["http://localhost:3000", "http://127.0.0.1:3000"]
+      : [],
   emailAndPassword: {
     enabled: true,
     disableSignUp: true, // admin creates users only; no public registration
