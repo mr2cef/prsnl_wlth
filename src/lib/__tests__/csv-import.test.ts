@@ -104,6 +104,13 @@ describe("transactionsToCsv", () => {
     expect(first).toBe('"2024-03-01","AAPL","BUY","10","150.5","1","USD","said ""hi"", then left"');
   });
 
+  it("defuses fields a spreadsheet would run as a formula, and the import restores them", () => {
+    const csv = transactionsToCsv([{ ...trade, notes: '=HYPERLINK("x")' }]);
+    expect(csv.split("\n")[1]).toContain('"\'=HYPERLINK(""x"")"');
+    const { data } = Papa.parse<Record<string, string>>(csv, { header: true });
+    expect(previewCsvRows(data, [])[0].raw.notes).toBe('=HYPERLINK("x")');
+  });
+
   it("imports again as the same transactions", () => {
     const csv = transactionsToCsv([trade, cashIn]);
     const { data } = Papa.parse<Record<string, string>>(csv, { header: true });

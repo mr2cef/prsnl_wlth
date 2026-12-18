@@ -36,6 +36,7 @@ import { Money } from "@/components/value";
 import { api } from "@/lib/api-client";
 import { formatQuantity, formatDate } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
+import { useBusyGuard } from "@/lib/use-busy-guard";
 
 export interface TransactionRow {
   id: string;
@@ -80,10 +81,13 @@ export function TransactionHistory({
 }: TransactionHistoryProps) {
   const router = useRouter();
   const [editTarget, setEditTarget] = useState<TransactionRow | null>(null);
+  // The target outlives the dialog, so the content does not vanish during the close animation
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const deleteGuard = useBusyGuard(setDeleteOpen);
   async function deleteTransaction(id: string) {
     await api.transactions.remove(depotId, id);
-    setDeleteTarget(null);
+    setDeleteOpen(false);
     if (onMutation) onMutation();
     else router.refresh();
   }
@@ -146,7 +150,10 @@ export function TransactionHistory({
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-destructive"
-                            onSelect={() => setDeleteTarget(row.id)}
+                            onSelect={() => {
+                              setDeleteTarget(row.id);
+                              setDeleteOpen(true);
+                            }}
                           >
                             Delete
                           </DropdownMenuItem>
@@ -185,15 +192,15 @@ export function TransactionHistory({
           )}
 
           {/* Delete confirmation dialog */}
-          <AlertDialog
-            open={!!deleteTarget}
-            onOpenChange={(v) => {
-              if (!v) setDeleteTarget(null);
-            }}
-          >
+          <AlertDialog open={deleteOpen} onOpenChange={deleteGuard.onOpenChange}>
             <AlertDialogContent>
               {/* Inside the content, so closing the dialog clears a failure */}
-              {deleteTarget && <ConfirmDelete onDelete={() => deleteTransaction(deleteTarget)} />}
+              {deleteTarget && (
+                <ConfirmDelete
+                  onDelete={() => deleteTransaction(deleteTarget)}
+                  setBusy={deleteGuard.setBusy}
+                />
+              )}
             </AlertDialogContent>
           </AlertDialog>
         </>
@@ -202,9 +209,21 @@ export function TransactionHistory({
   );
 }
 
-function ConfirmDelete({ onDelete }: { onDelete: () => Promise<void> }) {
+function ConfirmDelete({
+  onDelete,
+  setBusy,
+}: {
+  onDelete: () => Promise<void>;
+  setBusy: (busy: boolean) => void;
+}) {
   // A normal Button, not AlertDialogAction: Radix would close before the delete ends
-  const remove = useAction(onDelete, "Failed to delete transaction");
+  const remove = useAction(async () => {
+    try {
+      await onDelete();
+    } finally {
+      setBusy(false);
+    }
+  }, "Failed to delete transaction");
   return (
     <>
       <AlertDialogHeader>
@@ -216,7 +235,14 @@ function ConfirmDelete({ onDelete }: { onDelete: () => Promise<void> }) {
       <FormError message={remove.error} />
       <AlertDialogFooter>
         <AlertDialogCancel disabled={remove.pending}>Cancel</AlertDialogCancel>
-        <Button variant="destructive" onClick={() => remove.run()} disabled={remove.pending}>
+        <Button
+          variant="destructive"
+          onClick={() => {
+            setBusy(true); // before the action: updates inside it show only at its end
+            remove.run();
+          }}
+          disabled={remove.pending}
+        >
           {remove.pending ? "Deleting..." : "Delete"}
         </Button>
       </AlertDialogFooter>

@@ -129,6 +129,9 @@ function downloadCsv(transactions: TransactionRow[], depotName: string) {
   const a = document.createElement("a");
   a.href = url;
   a.download = `${safeName}-transactions-${today}.csv`;
+  // Some browsers only follow a link that is in the document, and need the URL a moment longer
+  document.body.append(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
