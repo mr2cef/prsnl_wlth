@@ -5,6 +5,7 @@ import {
   Bookmark,
   Briefcase,
   CalendarDays,
+  Download,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -13,9 +14,12 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { IosInstallDialog } from "@/components/ios-install-dialog";
 import { PasswordChangeDialog } from "@/components/password-change-dialog";
 import { SidebarShell, type NavEntry } from "@/components/sidebar-shell";
+import { APP_NAME } from "@/lib/app-meta";
 import { authClient } from "@/lib/auth-client";
+import { useInstallApp } from "@/lib/use-install-app";
 
 const NAV: NavEntry[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -28,6 +32,8 @@ const NAV: NavEntry[] = [
 export function AppShell({ children, isAdmin }: { children: React.ReactNode; isAdmin?: boolean }) {
   const router = useRouter();
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [iosInstallOpen, setIosInstallOpen] = useState(false);
+  const install = useInstallApp();
 
   async function handleSignOut() {
     await authClient.signOut();
@@ -35,7 +41,20 @@ export function AppShell({ children, isAdmin }: { children: React.ReactNode; isA
     router.refresh();
   }
 
+  const installEntry: NavEntry[] =
+    install.state === "prompt" || install.state === "ios"
+      ? [
+          {
+            label: "Install app",
+            icon: Download,
+            onClick: () =>
+              install.state === "ios" ? setIosInstallOpen(true) : void install.promptInstall(),
+          },
+        ]
+      : [];
+
   const footer: NavEntry[] = [
+    ...installEntry,
     { label: "Change password", icon: KeyRound, onClick: () => setChangePasswordOpen(true) },
     ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: Shield }] : []),
     { label: "Sign out", icon: LogOut, onClick: handleSignOut },
@@ -43,10 +62,11 @@ export function AppShell({ children, isAdmin }: { children: React.ReactNode; isA
 
   return (
     <>
-      <SidebarShell title="Depot Manager" nav={NAV} footer={footer}>
+      <SidebarShell title={APP_NAME} nav={NAV} footer={footer}>
         {children}
       </SidebarShell>
       <PasswordChangeDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
+      <IosInstallDialog open={iosInstallOpen} onOpenChange={setIosInstallOpen} />
     </>
   );
 }
