@@ -135,3 +135,9 @@ export function toTransactionUpdatePayload(
   const { type: _type, ticker: _ticker, ...rest } = toTransactionPayload(values);
   return { ...rest, notes: rest.notes ?? null };
 }
+
+/** The bulk entry: several transactions in one submit. */
+export const BulkTransactionFormSchema = z.object({
+  rows: z.array(TransactionFormSchema).min(1, "Add at least one row"),
+});
+export type BulkTransactionFormValues = z.infer<typeof BulkTransactionFormSchema>;
