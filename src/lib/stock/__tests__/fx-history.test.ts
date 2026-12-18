@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { downloadOnce, rateOnOrBefore, RETRY_AFTER_MS, tradingDay } from "../fx-history";
+import { downloadOnce, RETRY_AFTER_MS } from "../download-once";
+import { dateBounds, rateOnOrBefore, tradingDay } from "../fx-history";
 
 const day = (iso: string) => new Date(iso + "T00:00:00.000Z");
 const series = new Map([
@@ -77,5 +78,17 @@ describe("downloadOnce", () => {
     const { calls, ok } = counter();
     await Promise.all([downloadOnce("d", ok, T), downloadOnce("d", ok, T)]);
     expect(calls.n).toBe(1);
+  });
+});
+
+describe("dateBounds", () => {
+  it("finds the earliest and latest date in any order", () => {
+    const d = (day: number) => new Date(Date.UTC(2026, 0, day));
+    expect(dateBounds([d(5), d(1), d(9), d(3)])).toEqual({ start: d(1), end: d(9) });
+  });
+
+  it("handles more dates than fit into a spread", () => {
+    const dates = Array.from({ length: 200_000 }, (_, i) => new Date(i * 1000));
+    expect(dateBounds(dates)).toEqual({ start: new Date(0), end: new Date(199_999_000) });
   });
 });

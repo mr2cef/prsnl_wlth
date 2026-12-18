@@ -1,9 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 
 import "./globals.css";
+import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { APP_NAME, APP_SHORT_NAME, APP_THEME_COLOR } from "@/lib/app-meta";
 
 const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
@@ -17,8 +19,14 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Depot Manager",
+  title: APP_NAME,
+  applicationName: APP_NAME,
   description: "Track your stock investments like a value investor",
+  appleWebApp: { capable: true, title: APP_SHORT_NAME, statusBarStyle: "black" },
+};
+
+export const viewport: Viewport = {
+  themeColor: APP_THEME_COLOR,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -33,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           {children}
           <Toaster richColors />
+          <ServiceWorkerRegistration />
         </ThemeProvider>
       </body>
     </html>

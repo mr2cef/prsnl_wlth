@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen pro Version. Format angelehnt an [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-18
+
+Als App installierbar und deutlich schneller beim Performance-Graphen (#77, #87).
+
+### Hinzugefügt
+
+- Die App lässt sich als App installieren (PWA): Manifest, eigenes Icon (Kurslinie), Offline-Seite und „Install app“ in der Seitenleiste; Chrome/Android öffnen den Installationsdialog, iPhone/iPad zeigen eine Anleitung. Der Service Worker cacht nur die Offline-Seite, nie Depotdaten (#86)
+
+### Behoben
+
+- Der Performance-Graph blockierte auf kleinen Servern den Event-Loop minutenlang und brachte den Prozess ans Heap-Limit: Kurse werden ohne quadratische Schleife und einmal pro Währung und Tag umgerechnet (2,5 s → 0,55 s bei 63.000 Tageskursen) (#88)
+- Ticker mit kürzerer Historie als das Depot werden nicht mehr bei jedem Aufruf neu von Yahoo geladen (#88)
+- Aktienseiten werden aus Positions- und Watchlist-Tabelle nicht mehr im Voraus geladen (#88)
+
+### Geändert
+
+- Docker-Image: `tini` als Init, Healthcheck per `curl` statt eines Node-Prozesses je Check (#88)
+
 ## [0.5.0] - 2026-12-18
 
 Deployment per Docker: ein Image für amd64 und arm64, gebaut und geprüft in GitHub Actions (#15, #68).

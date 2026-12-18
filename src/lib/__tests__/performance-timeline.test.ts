@@ -5,6 +5,7 @@ import { Prisma } from "@/generated/prisma/client";
 
 import {
   convertPrices,
+  firstTradeByTicker,
   replayTimeline,
   type PriceMap,
   type TimelineTransaction,
@@ -127,5 +128,30 @@ describe("convertPrices", () => {
   it("keeps closes in the depot currency", () => {
     const result = convertPrices(new Map([["SAP.DE", listed("EUR", { 5: 200 })]]), rateOn);
     expect(values(result, "SAP.DE")).toEqual([200]);
+  });
+});
+
+describe("firstTradeByTicker", () => {
+  it("keeps the earliest BUY or SELL per ticker, in any order", () => {
+    const first = firstTradeByTicker([
+      { ...trade("BUY", "AAPL", 1, 100), date: new Date(2024, 5, 1) },
+      { ...trade("BUY", "MSFT", 1, 100), date: new Date(2022, 0, 3) },
+      { ...trade("SELL", "AAPL", 1, 120), date: new Date(2023, 2, 1) },
+    ]);
+    expect(first).toEqual(
+      new Map([
+        ["AAPL", new Date(2023, 2, 1)],
+        ["MSFT", new Date(2022, 0, 3)],
+      ]),
+    );
+  });
+
+  it("ignores cash and dividends, also with a ticker", () => {
+    const first = firstTradeByTicker([
+      { ...cash("CASH_IN", 1000), date: new Date(2020, 0, 1) },
+      { ...cash("DIVIDEND", 5, "AAPL"), date: new Date(2021, 0, 1) },
+      { ...trade("BUY", "AAPL", 1, 100), date: new Date(2022, 0, 1) },
+    ]);
+    expect(first).toEqual(new Map([["AAPL", new Date(2022, 0, 1)]]));
   });
 });

@@ -1,11 +1,11 @@
 "use client";
 
 import { X } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 
 import { Sparkline } from "@/components/sparkline";
 import { Tag } from "@/components/tag";
+import { TickerLink } from "@/components/ticker-link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -102,12 +102,7 @@ export function WatchlistTable({
                   <TableRow key={row.id}>
                     <TableCell>
                       <div className="flex items-center gap-1.5">
-                        <Link
-                          href={`/stocks/${row.ticker}`}
-                          className="font-mono text-[13px] font-medium hover:underline"
-                        >
-                          {row.ticker}
-                        </Link>
+                        <TickerLink ticker={row.ticker} />
                         {ownedTickers.includes(row.ticker) && <Tag>In depot</Tag>}
                       </div>
                     </TableCell>
