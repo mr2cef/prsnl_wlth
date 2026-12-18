@@ -38,16 +38,23 @@ The image runs on `linux/amd64` and `linux/arm64`. It needs only a `.env` next t
 
 ```bash
 cp .env.example .env              # set BETTER_AUTH_SECRET and BETTER_AUTH_URL (the public URL)
-docker compose up -d              # pulls ghcr.io/mr2cef/prsnl_wlth, or --build to build from source
+docker compose up -d              # pulls ghcr.io/mr2cef/prsnl_wlth (from v0.5.0), or --build to build from source
 docker compose logs app           # shows the first admin's password on an empty database
 ```
 
 - The database lives in the volume `depot-data` (`/data/depot.db`) and survives restarts and updates.
-- On every start pending migrations are applied. On an empty database an admin `admin@depot.local` is created with a random password, printed once in the log; it must be changed at the first login.
+- On every start pending migrations are applied. On an empty database (no users at all) an admin `admin@depot.local` is created with a random password, printed once in the log; it must be changed at the first login.
 - The app listens on `127.0.0.1:3000` only. Put a reverse proxy with TLS in front of it, or set `DEPOT_PORT=3000` to expose it directly.
-- Update: `docker compose pull && docker compose up -d`. Pin a version with `DEPOT_VERSION=0.5.0` in `.env`.
+- Update: `docker compose pull && docker compose up -d` (a source build: `git pull && docker compose up -d --build`). Pin a version with `DEPOT_VERSION=0.5.0` in `.env`.
 - Health: `GET /api/health` (also used by the container healthcheck).
-- Bringing a database from a local setup: run `npx tsx scripts/backfill-fx-rates.ts` on it first (if it comes from v0.3.0 or earlier), then copy it into the volume while the container is stopped: `docker compose cp dev.db app:/data/depot.db`.
+- Bringing a database from a local setup: run `npx tsx scripts/backfill-fx-rates.ts` on it first (if it comes from v0.3.0 or earlier), then copy it into the volume and hand it to the app user, which `docker cp` does not:
+
+  ```bash
+  docker compose stop
+  docker compose cp dev.db app:/data/depot.db
+  docker compose run --rm --no-deps --user root --entrypoint chown app node:node /data/depot.db
+  docker compose up -d
+  ```
 
 ## Environment Variables
 

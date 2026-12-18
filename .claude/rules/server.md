@@ -15,6 +15,7 @@ paths:
 - Request-Daten immer mit einem Zod-Schema validieren. Typen aus dem Schema ableiten.
 - Fehler werfen statt Responses bauen: `notFound()`, `badRequest()`, `conflict()` aus `src/lib/api/errors.ts`. Antwortformat ist `{ error, details? }`.
 - Rückgabe `undefined` ergibt 204. Andere Statuscodes über die Option `status`.
+- Einzige Ausnahme ohne `apiRoute()`: `GET /api/health` für den Container-Healthcheck, ohne Session.
 
 ## Session
 

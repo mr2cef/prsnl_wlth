@@ -1,4 +1,4 @@
-// Creates the first admin for a local setup (the Docker image does this on start).
+// Creates the initial admin on an empty database for a local setup (the Docker image does this on start).
 // Usage: npx tsx scripts/seed-admin.ts [--reset]
 
 import "dotenv/config";
@@ -13,8 +13,10 @@ async function main() {
     password: PASSWORD,
     reset: process.argv.includes("--reset"),
   });
-  if (result.status === "exists") {
-    console.log(`Admin already exists: ${result.email} (--reset sets the password to ${PASSWORD})`);
+  if (result.status === "skipped") {
+    console.log(
+      `Users exist already, nothing created (--reset sets the password of the initial admin to ${PASSWORD})`,
+    );
     return;
   }
   console.log(`Admin ${result.status}: ${result.email} / ${result.password}`);

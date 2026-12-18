@@ -9,45 +9,53 @@ export const INITIAL_ADMIN_EMAIL = "admin@depot.local";
 interface EnsureAdminOptions {
   /** Without a password a random one is generated and returned. */
   password?: string;
-  /** Sets this password on an existing admin instead of doing nothing. */
+  /** Sets this password on the existing initial admin instead of doing nothing. */
   reset?: boolean;
 }
 
 type EnsureAdminResult =
-  | { status: "exists"; email: string }
-  | { status: "created" | "reset"; email: string; password: string };
+  { status: "skipped" } | { status: "created" | "reset"; email: string; password: string };
 
 /**
- * Creates the first admin if there is none, with `mustChangePassword` so the
- * password from the setup never stays in use. Idempotent: an existing admin is
- * left alone unless `reset` is set.
+ * Creates the initial admin on an empty database, with `mustChangePassword` so
+ * the setup password never stays in use. Does nothing once any user exists, so
+ * demoting or deleting admins later never brings a new one back.
+ *
+ * With `reset`, sets the password of `INITIAL_ADMIN_EMAIL` instead and ends its
+ * sessions; fails if that user or its password login does not exist.
  */
 export async function ensureAdmin(
   prisma: PrismaClient,
   { password = randomBytes(12).toString("base64url"), reset = false }: EnsureAdminOptions = {},
 ): Promise<EnsureAdminResult> {
-  const existing = await prisma.user.findFirst({ where: { role: "admin" } });
-  if (existing && !reset) return { status: "exists", email: existing.email };
-
-  const hashed = await hashPassword(password);
   const now = new Date();
 
-  if (existing) {
+  if (reset) {
+    const admin = await prisma.user.findUnique({
+      where: { email: INITIAL_ADMIN_EMAIL },
+      include: { accounts: { where: { providerId: "credential" }, select: { id: true } } },
+    });
+    const account = admin?.accounts[0];
+    if (!admin || !account) throw new Error(`No password login for ${INITIAL_ADMIN_EMAIL}`);
+    const hashed = await hashPassword(password);
     await prisma.$transaction([
-      prisma.account.updateMany({
-        where: { userId: existing.id, providerId: "credential" },
+      prisma.account.update({
+        where: { id: account.id },
         data: { password: hashed, updatedAt: now },
       }),
       prisma.user.update({
-        where: { id: existing.id },
+        where: { id: admin.id },
         data: { mustChangePassword: true, updatedAt: now },
       }),
       // Whoever knew the old password must not stay logged in.
-      prisma.session.deleteMany({ where: { userId: existing.id } }),
+      prisma.session.deleteMany({ where: { userId: admin.id } }),
     ]);
-    return { status: "reset", email: existing.email, password };
+    return { status: "reset", email: admin.email, password };
   }
 
+  if ((await prisma.user.count()) > 0) return { status: "skipped" };
+
+  const hashed = await hashPassword(password);
   const id = randomUUID();
   await prisma.user.create({
     data: {

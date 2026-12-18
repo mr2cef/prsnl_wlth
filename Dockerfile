@@ -16,10 +16,11 @@ COPY package.json package-lock.json prisma.config.ts ./
 COPY prisma ./prisma
 RUN npm ci --no-audit --no-fund
 
-# Migration tooling only: the Prisma CLI in the version from the lockfile.
+# Migration tooling only: the Prisma CLI in the version from the lockfile. The
+# allowScripts list lets npm 12+ run the engine download.
 FROM deps AS migrate
 RUN mkdir /migrate && cd /migrate \
-  && echo '{"private":true}' > package.json \
+  && node -e "const {allowScripts}=require('/app/package.json');require('fs').writeFileSync('package.json',JSON.stringify({private:true,allowScripts}))" \
   && npm install --no-audit --no-fund --omit=dev \
      "prisma@$(node -p "require('/app/node_modules/prisma/package.json').version")" \
      "dotenv@$(node -p "require('/app/node_modules/dotenv/package.json').version")"
