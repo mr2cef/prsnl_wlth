@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
-
 import { DualCurrencyValue } from "@/components/dual-currency-value";
 import { EmptyState } from "@/components/empty-state";
 import { FormWarning } from "@/components/form-message";
 import { Sparkline } from "@/components/sparkline";
+import { TickerLink } from "@/components/ticker-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -118,12 +117,7 @@ export function HoldingsTable({
           {holdings.map((row) => (
             <TableRow key={row.ticker}>
               <TableCell>
-                <Link
-                  href={`/stocks/${row.ticker}`}
-                  className="font-mono text-[13px] font-medium hover:underline"
-                >
-                  {row.ticker}
-                </Link>
+                <TickerLink ticker={row.ticker} />
               </TableCell>
               <TableCell className={NUM}>{formatQuantity(row.quantity)}</TableCell>
               <TableCell className={NUM}>
