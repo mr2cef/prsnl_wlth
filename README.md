@@ -26,15 +26,15 @@ docker compose logs app           # the first admin's password, printed once
 ```
 
 - **First start:** pending migrations are applied on every start. On an empty database an admin `admin@depot.local` is created with a random password from the log; it must be changed at the first login.
-- **Data** lives in the volume `depot-data` (`/data/depot.db`) and survives restarts and updates.
+- **Data** lives in the volume `depot-data`, which Compose prefixes with the directory name (`docker volume ls`), as `/data/depot.db`, and survives restarts and updates.
 - **Network:** the app listens on `127.0.0.1:3000` only. Put a reverse proxy with TLS in front of it (Caddy, nginx), or set `DEPOT_PORT=3000` in `.env` to expose it directly.
-- **Update:** `docker compose pull && docker compose up -d`. Pin a version with `DEPOT_VERSION=0.5.0` in `.env`.
+- **Update:** `docker compose pull && docker compose up -d`. Pin a version (images exist from 0.5.0 on) with `DEPOT_VERSION=0.5.0` in `.env`.
 - **Build from source** instead of pulling: clone the repository and run `docker compose up -d --build`.
 - **Health:** `GET /api/health` answers `{"status":"ok"}` when the database is reachable; the container healthcheck uses it.
 
 ### Bringing an existing database
 
-From a local setup on v0.3.0 or earlier, first store the trade-day exchange rates (`npx tsx scripts/backfill-fx-rates.ts`). Then copy the file into the volume and hand it to the app user, which `docker cp` does not do:
+From a local setup on v0.3.0 or earlier, first bring the database up to date and store the trade-day exchange rates, locally: `npx prisma migrate deploy`, then `npx tsx scripts/backfill-fx-rates.ts`. Then copy the file into the volume and hand it to the app user, which `docker cp` does not do:
 
 ```bash
 docker compose stop
