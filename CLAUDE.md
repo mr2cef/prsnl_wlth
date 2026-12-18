@@ -75,3 +75,4 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Backlog sind GitHub Issues, jede Version ist ein Milestone (`gh issue list --milestone v0.2.0`). Labels: `bug`, `enhancement`, `tech-debt`, `fx`, `deployment`.
 - `main` enthält nur released Versionen. Pro Milestone ein Sammel-Branch `feat/v<version>`, pro Issue ein Branch davon. Issue-PRs gehen in den Sammel-Branch. Ablauf: Skill `/issue <nr>`.
 - Jeder Merge nach `main` ist ein Release: nur über `/release <version>` und nur auf Anweisung.
+- CI (`.github/workflows/`): `Check` führt `npm run check` für jeden PR aus, `Image` baut das Docker-Image für amd64 und arm64 bei jedem PR und auf `main` (Cache) und pusht es beim Release-Tag nach `ghcr.io/mr2cef/prsnl_wlth`. Die CI deployt nicht: Der Server zieht neue Images selbst, Serverdetails gehören nicht ins Repo.
