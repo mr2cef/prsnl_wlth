@@ -14,7 +14,7 @@ import type {
   DcfOverrideSchema,
   UpdateDepotSchema,
 } from "@/lib/api/schemas";
-import type { ChartPoint } from "@/lib/performance";
+import type { ChartPoint } from "@/lib/performance-timeline";
 import type { PriceHistory } from "@/lib/stock/price-history";
 import type { StockFundamentals, StockQuote } from "@/lib/stock/provider";
 import type { TickerSearchResult } from "@/lib/stock/search";
@@ -105,10 +105,11 @@ export const api = {
   depots: {
     create: (body: z.input<typeof CreateDepotSchema>) =>
       request<DepotDto>("/depots", { method: "POST", body }),
-    get: (id: string) => request<DepotDto>(`/depots/${enc(id)}`),
     update: (id: string, body: z.input<typeof UpdateDepotSchema>) =>
       request<DepotDto>(`/depots/${enc(id)}`, { method: "PATCH", body }),
     remove: (id: string) => request<void>(`/depots/${enc(id)}`, { method: "DELETE" }),
+    refresh: (id: string) =>
+      request<{ retryAfterMs: number }>(`/depots/${enc(id)}/refresh`, { method: "POST" }),
     performance: (id: string, range: DateRange = {}) =>
       request<ChartPoint[]>(`/depots/${enc(id)}/performance${query(range)}`),
   },
@@ -132,7 +133,6 @@ export const api = {
   },
 
   shares: {
-    list: (depotId: string) => request<ShareDto[]>(`/depots/${enc(depotId)}/shares`),
     add: (depotId: string, body: z.input<typeof AddShareSchema>) =>
       request<ShareDto>(`/depots/${enc(depotId)}/shares`, { method: "POST", body }),
     setAccess: (depotId: string, userId: string, accessLevel: "read" | "write") =>

@@ -22,26 +22,35 @@ Coding-Regeln stehen in `.claude/rules/` und werden passend zum bearbeiteten Pfa
 
 Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier eintragen:
 
-- API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler `notFound()`, `badRequest()`, `conflict()` (`src/lib/api/errors.ts`)
+- API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler `notFound()`, `badRequest()`, `conflict()`, `unavailable()` (`src/lib/api/errors.ts`)
 - Request-Schemas für Params, Query und Body, geteilt von Route und Client (`src/lib/api/schemas.ts`)
 - Depot-Zugriff: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`)
 - Session: `requireUser()`/`requireAdmin()` in Seiten, `assertUser()`/`assertAdmin()` in Server-Actions (`src/lib/session.ts`)
-- Transaktionen: `TransactionInputSchema`, `toTransactionCreateData()`, `ensureStocks()` (`src/lib/transactions.ts`)
+- Transaktionen: `TransactionInputSchema`, `toTransactionsCreateData()` (mit Kurs des Handelstags), `tradeDayFxRates()`, nach jedem Schreiben `reconcileFxRates()` (Depotwährung kann sich währenddessen ändern), Währungswechsel `setDepotCurrency()`, `ensureStocks()` (`src/lib/transactions.ts`)
 - Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
-- Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`)
-- Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
-- API aus Client-Komponenten: `api.<bereich>.<aktion>()`, `ApiError`, `errorMessage()`, `toastError()` für Fehler ohne eigene Anzeige, `pollUntil()` (`src/lib/api-client.ts`)
+- Kurse und Fundamentaldaten: `getCachedQuoteSWR()` in Seiten (blockiert nie), `getCachedQuote()`/`getCachedFundamentals()` wo auf frische Daten gewartet wird (`src/lib/stock/service.ts`); Cache lesen: `readCachedQuote()`, `readCachedFundamentals()` (`src/lib/stock/cache.ts`)
+- Aktueller FX-Kurs: `getCachedFxRate()`, `getOldestFxTimestamp()`, `refreshFxRate()` (`src/lib/stock/fx-rate.ts`)
+- Kursdaten nachladen: `refreshLater()` nach der Antwort (eine Warteschlange, je Ticker höchstens alle 6 h), `refreshTickersNow()` sofort (`src/lib/stock/service.ts`); Depot sofort aktualisieren: `refreshDepotNow()` (`src/lib/depot-refresh.ts`), begrenzt pro User mit `claimRefresh()`/`releaseRefresh()` (`src/lib/refresh-limit.ts`)
+- Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`); FX-Historie: `getFxSeries()`, `rateOnOrBefore()`, `loadTradeDayRates()` (`src/lib/stock/fx-history.ts`)
+- Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueTransactions()` bewertet vorhandene Transaktionen (auch nur die eines Tickers), `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
+- Summen je Währung fürs Dashboard: `summarizeByCurrency()` (`src/lib/depot-summary.ts`)
+- Aktien in Tabellen (Kennzahlen + Sparkline): `loadStockRows()` (`src/lib/stock/stock-rows.ts`); Aktienseite: `loadStockPage()` (`src/lib/stock/stock-page.ts`)
+- Gruppieren: `groupBy()` (`src/lib/utils.ts`), nicht `Map.groupBy` (erst ab Node 21); Element in Set an/aus: `toggled()` (`src/lib/utils.ts`)
+- Performance-Verlauf: `computePerformanceTimeline()` (`src/lib/performance.ts`) lädt Kurse, `convertPrices()` und `replayTimeline()` (`src/lib/performance-timeline.ts`) rechnen rein
+- Yahoo-Kurse in Pence u. ä.: `toMajorUnit()`, `majorCurrency()` (`src/lib/stock/minor-unit.ts`) an jeder Stelle, an der Yahoo-Daten hereinkommen
+- Zeiträume für Charts: `RANGE_PRESETS`, `presetRange()`, `filterByRange()` (`src/lib/chart-range.ts`)
+- API aus Client-Komponenten: `api.<bereich>.<aktion>()`, `ApiError`, `errorMessage()`, `toastError()` für Fehler ohne eigene Anzeige, `pollUntil()` (`src/lib/api-client.ts`); Daten im Client nachladen: `useLoad()` mit `SEARCH_DEBOUNCE_MS` für Suchen (`src/lib/use-load.ts`); Änderung per Button mit Fehler und Busy-Zustand: `useAction()` (`src/lib/use-action.ts`), Formulare mit Ergebnis über `useActionState`; Dialog offen halten, solange der Inhalt arbeitet: `useBusyGuard()` (`src/lib/use-busy-guard.ts`)
 - Transaktionsformular: `TransactionFormSchema`, `transactionFields()`, `emptyTransactionForm()`, `toTransactionPayload()`, `withThousandSeparators()` (`src/lib/transaction-form.ts`), Typ-Auswahl `TransactionTypeSelect`
-- CSV-Import: `previewCsvRows()`, `importablePayloads()` (`src/lib/csv-import.ts`)
+- CSV-Import und -Export: `previewCsvRows()`, `importablePayloads()`, `transactionsToCsv()` (`src/lib/csv-import.ts`)
 - DCF: `buildDcfDraft()`, `toDcfInputs()`, `valueWithDcf()`, `computeSensitivity()` (`src/lib/dcf.ts`)
-- UI: `SidebarShell`, `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`/`KpiGridSkeleton`, `Money`, `Percent`, `Tag`, `DepotVisibility`, `SegmentedControl`, `Sparkline`, `EmptyState`, `FormError`/`FormSuccess`/`FormWarning`, Charts über `chart-theme.tsx` (`AXIS_PROPS`, `GRID_PROPS`, `TOOLTIP_STYLE`, `CHART_COLORS`, `ChartPanel`, `ChartLegend`). Übersicht und Aussehen: `docs/STYLE-GUIDE.md`, `docs/design/reference.html`
-- Zahlen anzeigen: `formatNumber()`, `formatCompact()`, `formatCurrency(v, cur, { compact, signed })`, `formatAmount()`, `formatPercent()`, `formatQuantity()`, `formatDate()`, `gainLossClass()`, `priceChange()` (`src/lib/format.ts`), `formatKpi()`, `formatYield()` (`src/lib/format-kpi.ts`)
+- UI: `SidebarShell`, `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`/`KpiGridSkeleton`, `Money`, `Percent`, `Tag`, `DepotVisibility`, `SegmentedControl`, `SearchDropdown` (Ergebnisse unter einem Suchfeld), `Sparkline`, `EmptyState`, Watchlist-Tags `TagBadge`/`TagEditor`/`TagFilter`, `TempPasswordField`, `DualCurrencyValue` (Depot- und Börsenwährung), Depot-Formularfelder `DepotFields`/`depotFieldValues()`, `FormError`/`FormSuccess`/`FormWarning`, Charts über `chart-theme.tsx` (`AXIS_PROPS`, `GRID_PROPS`, `TOOLTIP_STYLE`, `CHART_COLORS`, `ChartPanel`, `ChartLegend`). Übersicht und Aussehen: `docs/STYLE-GUIDE.md`, `docs/design/reference.html`
+- Zahlen anzeigen: `formatNumber()`, `formatCompact()`, `formatCurrency(v, cur, { compact, signed })`, `formatAmount()`, `formatPercent()`, `formatQuantity()`, `formatDate()`, `formatUnvalued()` (Teilsumme kennzeichnen: „excl. AAPL“ / „AAPL at cost“), `gainLossClass()`, `priceChange()` (`src/lib/format.ts`), `formatKpi()`, `formatYield()` (`src/lib/format-kpi.ts`)
 
 ## Architekturentscheidungen
 
 - Das Transaktionslog ist die einzige Quelle der Wahrheit. Holdings, WACB, P&L und Cash werden daraus berechnet. Kein Cash-Konto, keine Snapshot-Tabelle.
 - `Transaction.ticker`/`quantity` sind nullable (CASH_IN, CASH_OUT, DIVIDEND).
-- FX: aktueller Wert zum aktuellen Kurs, Einstand zum `Transaction.fxRate` des Handelstags. FX-Kurse in `FxRateCache`, getrennt von `PriceCache`.
+- FX: aktueller Wert zum aktuellen Kurs (`FxRateCache`), Einstand, Cash und Dividenden zum `Transaction.fxRate` des Handelstags (Tageskurse in `FxRateHistory`). Jeder Schreibpfad setzt `fxRate`; ohne Kurs wird nicht gespeichert (503). Ein Wechsel der Depotwährung rechnet alle `fxRate` neu. Keine interaktiven `$transaction(async tx => …)`: Der SQLite-Adapter sperrt nur `BEGIN`, Abfragen anderer Requests landen sonst in der offenen Transaktion. Bestandsdaten: `npx tsx scripts/backfill-fx-rates.ts`.
 - Kurse nach SWR (`getCachedQuoteSWR`): Renders blockieren nie, Skeleton und danach Polling.
 - Sichtbarkeit pro Depot: public/private plus Freigabe read/write an einzelne User. Jeder User hat genau eine Watchlist.
 - Bulk-/CSV-Import atomar in `prisma.$transaction`, Duplikate vorher über Datum+Typ+Ticker+Preis+Menge erkennen.

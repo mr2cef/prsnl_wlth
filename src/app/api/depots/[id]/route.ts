@@ -4,29 +4,27 @@ import { UpdateDepotSchema } from "@/lib/api/schemas";
 import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
+import { setDepotCurrency } from "@/lib/transactions";
 
-export const GET = apiRoute({ params: IdParams }, async ({ user, params }) => {
-  const depot = await findDepotForUser(params.id, user.id, "read", {
-    include: {
-      owner: { select: { id: true, name: true } },
-      _count: { select: { transactions: true } },
-    },
-  });
-  if (!depot) throw notFound();
-  return depot;
-});
+const WITH_OWNER = { owner: { select: { id: true, name: true } } } as const;
 
 export const PATCH = apiRoute(
   { params: IdParams, body: UpdateDepotSchema },
   async ({ user, params, body }) => {
-    if (!(await findDepotForUser(params.id, user.id, "owner"))) throw notFound();
+    const depot = await findDepotForUser(params.id, user.id, "owner");
+    if (!depot) throw notFound();
 
     // Zod drops keys that were not sent, so Prisma only updates the given fields
-    return prisma.depot.update({
-      where: { id: params.id },
+    const update = prisma.depot.update({
+      where: { id: depot.id },
       data: body,
-      include: { owner: { select: { id: true, name: true } } },
+      include: WITH_OWNER,
     });
+    if (!body.currency || body.currency === depot.currency) return update;
+
+    // A new depot currency changes the trade-day rate of every transaction
+    await setDepotCurrency(depot.id, body.currency, update);
+    return prisma.depot.findUnique({ where: { id: depot.id }, include: WITH_OWNER });
   },
 );
 

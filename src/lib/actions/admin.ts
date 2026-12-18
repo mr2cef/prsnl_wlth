@@ -9,23 +9,31 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { assertAdmin } from "@/lib/session";
 
-export async function adminCreateUser(
-  formData: FormData,
-): Promise<{ success: true; tempPassword: string }> {
-  // Server-side admin check
-  await assertAdmin();
+/**
+ * A Server Action result. Errors are returned, not thrown: in production Next.js
+ * replaces the message of a thrown error, so the admin would not see why it failed.
+ */
+type Result<T> = T | { error: string };
 
-  const email = formData.get("email") as string;
-  const name = formData.get("name") as string;
-
-  if (!email || !name) {
-    throw new Error("Email and name are required");
-  }
-
-  // Auto-generate a 12-char URL-safe temporary password
-  const tempPassword = randomBytes(9).toString("base64url");
-
+async function attempt<T>(fallback: string, run: () => Promise<T>): Promise<Result<T>> {
   try {
+    return await run();
+  } catch (err) {
+    return { error: err instanceof Error && err.message ? err.message : fallback };
+  }
+}
+
+export async function adminCreateUser(formData: FormData) {
+  return attempt("Failed to create user", async () => {
+    await assertAdmin();
+    const email = formData.get("email");
+    const name = formData.get("name");
+    if (typeof email !== "string" || typeof name !== "string" || !email || !name) {
+      throw new Error("Email and name are required");
+    }
+
+    // A 12-character URL-safe temporary password
+    const tempPassword = randomBytes(9).toString("base64url");
     // Set the flag on creation, so a user can never exist without it
     await auth.api.createUser({
       body: {
@@ -36,12 +44,9 @@ export async function adminCreateUser(
         data: { mustChangePassword: true },
       },
     });
-
     revalidatePath("/admin/users");
-    return { success: true, tempPassword };
-  } catch (err) {
-    throw new Error(err instanceof Error ? err.message : "Failed to create user");
-  }
+    return { tempPassword };
+  });
 }
 
 export async function adminGetUserDataCounts(
@@ -58,51 +63,32 @@ export async function adminGetUserDataCounts(
   return { depotCount, transactionCount, watchlistCount };
 }
 
-export async function adminDeleteUser(userId: string): Promise<{ success: true }> {
-  const admin = await assertAdmin();
+export async function adminDeleteUser(userId: string) {
+  return attempt("Failed to delete user", async () => {
+    const admin = await assertAdmin();
+    if (userId === admin.id) throw new Error("Cannot delete your own account");
 
-  if (userId === admin.id) {
-    throw new Error("Cannot delete your own account");
-  }
-
-  try {
-    await auth.api.revokeUserSessions({
-      headers: await headers(),
-      body: { userId },
-    });
-  } catch {
-    // Ignore errors from revoking sessions — proceed with deletion
-  }
-
-  await auth.api.removeUser({
-    headers: await headers(),
-    body: { userId },
+    // Deletion goes on even if revoking the sessions fails
+    await auth.api
+      .revokeUserSessions({ headers: await headers(), body: { userId } })
+      .catch(() => {});
+    await auth.api.removeUser({ headers: await headers(), body: { userId } });
+    revalidatePath("/admin/users");
+    return { deleted: true as const };
   });
-
-  revalidatePath("/admin/users");
-  return { success: true };
 }
 
-export async function adminResetUserPassword(userId: string): Promise<{ tempPassword: string }> {
-  await assertAdmin();
-
-  const tempPassword = randomBytes(9).toString("base64url");
-
-  await auth.api.setUserPassword({
-    headers: await headers(),
-    body: { userId, newPassword: tempPassword },
+export async function adminResetUserPassword(userId: string) {
+  return attempt("Failed to reset password", async () => {
+    await assertAdmin();
+    const tempPassword = randomBytes(9).toString("base64url");
+    await auth.api.setUserPassword({
+      headers: await headers(),
+      body: { userId, newPassword: tempPassword },
+    });
+    await auth.api.revokeUserSessions({ headers: await headers(), body: { userId } });
+    await prisma.user.update({ where: { id: userId }, data: { mustChangePassword: true } });
+    revalidatePath("/admin/users");
+    return { tempPassword };
   });
-
-  await auth.api.revokeUserSessions({
-    headers: await headers(),
-    body: { userId },
-  });
-
-  await prisma.user.update({
-    where: { id: userId },
-    data: { mustChangePassword: true },
-  });
-
-  revalidatePath("/admin/users");
-  return { tempPassword };
 }

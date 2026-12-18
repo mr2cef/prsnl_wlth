@@ -3,12 +3,8 @@
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 import { CHART_COLORS, TOOLTIP_STYLE } from "@/components/chart-theme";
+import type { AllocationEntry } from "@/lib/depot-summary";
 import { formatNumber } from "@/lib/format";
-
-export interface AllocationEntry {
-  name: string; // depot name
-  value: number; // market value (absolute — recharts computes percentage from total)
-}
 
 interface PortfolioAllocationChartProps {
   data: AllocationEntry[];

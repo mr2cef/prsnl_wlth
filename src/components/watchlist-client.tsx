@@ -6,11 +6,11 @@ import { AddToWatchlistDialog } from "@/components/add-to-watchlist-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { WatchlistTable, type WatchlistRow } from "@/components/watchlist-table";
-import { api, pollUntil } from "@/lib/api-client";
+import { api, pollUntil, type TagDto } from "@/lib/api-client";
 
 interface WatchlistClientProps {
   initialRows: WatchlistRow[];
-  initialAllTags: Array<{ id: string; name: string; color: string | null }>;
+  initialAllTags: TagDto[];
   ownedTickers: string[];
 }
 
@@ -59,18 +59,12 @@ export function WatchlistClient({
     setRows((prev) => prev.filter((r) => r.id !== id));
   }
 
-  function handleTagsUpdated(
-    entryId: string,
-    newTags: Array<{ id: string; name: string; color: string | null }>,
-  ) {
+  function handleTagsUpdated(entryId: string, newTags: TagDto[]) {
     setRows((prev) => prev.map((r) => (r.id === entryId ? { ...r, tags: newTags } : r)));
   }
 
-  function handleTagCreated(tag: { id: string; name: string; color: string | null }) {
-    setAllTags((prev) => {
-      if (prev.some((t) => t.id === tag.id)) return prev;
-      return [...prev, tag].sort((a, b) => a.name.localeCompare(b.name));
-    });
+  function handleTagCreated(tag: TagDto) {
+    setAllTags((prev) => [...prev, tag].sort((a, b) => a.name.localeCompare(b.name)));
   }
 
   return (

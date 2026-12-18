@@ -5,22 +5,13 @@ import { DepotCard } from "@/components/depot-card";
 import { EmptyState } from "@/components/empty-state";
 import { GroupLabel, PageHeader } from "@/components/page-header";
 import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
-import type { AllocationEntry } from "@/components/portfolio-allocation-chart";
-import type { CurrencyGroupSummary } from "@/components/portfolio-kpi-cards";
 import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
 import { Button } from "@/components/ui/button";
-import { Prisma } from "@/generated/prisma/client";
+import { summarizeByCurrency } from "@/lib/depot-summary";
 import { loadDepotValuation } from "@/lib/depot-valuation";
 import { computePerformanceTimeline } from "@/lib/performance";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-
-const ZERO = new Prisma.Decimal(0);
-
-/** Sum, or null if any value is unknown. */
-function sumKnown(values: (Prisma.Decimal | null)[]): Prisma.Decimal | null {
-  return values.every((v) => v != null) ? values.reduce((a, b) => a.plus(b), ZERO) : null;
-}
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -49,28 +40,13 @@ export default async function DashboardPage() {
     }),
   );
 
-  // Depots in different currencies are not added up
-  const byCurrency = new Map<string, typeof depots>();
-  for (const d of depots) {
-    byCurrency.set(d.depot.currency, [...(byCurrency.get(d.depot.currency) ?? []), d]);
-  }
-  const currencyGroups = [...byCurrency].map(([currency, group]) => {
-    const value = sumKnown(group.map((d) => d.valuation.totalValue));
-    const invested = sumKnown(group.map((d) => d.valuation.invested));
-    const incomplete = group.some((d) => d.valuation.pnl == null);
-    const pnl = incomplete || !value || !invested ? null : value.minus(invested);
-    const summary: CurrencyGroupSummary = {
-      currency,
-      totalMarketValue: value?.toNumber() ?? null,
-      totalInvested: invested?.toNumber() ?? null,
-      pnl: pnl?.toNumber() ?? null,
-      pnlPct: pnl && invested?.gt(0) ? pnl.dividedBy(invested).times(100).toNumber() : null,
-    };
-    const allocation: AllocationEntry[] = group.flatMap(({ depot, valuation }) =>
-      valuation.totalValue ? [{ name: depot.name, value: valuation.totalValue.toNumber() }] : [],
-    );
-    return { summary, allocation, incomplete };
-  });
+  const currencyGroups = summarizeByCurrency(
+    depots.map(({ depot, valuation }) => ({
+      name: depot.name,
+      currency: depot.currency,
+      valuation,
+    })),
+  );
 
   return (
     <div className="space-y-4 p-4 md:space-y-6 md:p-6">
@@ -84,17 +60,12 @@ export default async function DashboardPage() {
         <section>
           <GroupLabel className="mb-3">Depot summary</GroupLabel>
           <div className="space-y-6">
-            {currencyGroups.map(({ summary, allocation, incomplete }) => (
+            {currencyGroups.map(({ summary, allocation }) => (
               <div key={summary.currency}>
                 {currencyGroups.length > 1 && (
                   <p className="mb-2 text-xs text-muted-foreground">{summary.currency} Depots</p>
                 )}
                 <PortfolioKpiCards group={summary} />
-                {incomplete && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Some holdings have no current price or FX rate yet and are not included.
-                  </p>
-                )}
                 <div className="mt-4">
                   <PortfolioAllocationChart data={allocation} />
                 </div>
@@ -128,8 +99,9 @@ export default async function DashboardPage() {
                 ownerName={depot.owner.name}
                 isOwner={true}
                 transactionCount={depot._count.transactions}
-                marketValue={valuation.totalValue?.toNumber() ?? null}
+                marketValue={valuation.totalValue.toNumber()}
                 pnlPct={valuation.pnlPct?.toNumber() ?? null}
+                excluded={valuation.excludedTickers}
                 sparklineData={sparklineData}
               />
             ))}

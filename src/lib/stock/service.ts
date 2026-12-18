@@ -1,149 +1,90 @@
 /**
- * Cache-first service layer for stock data.
- *
- * Public API:
- * - getCachedQuote(ticker): StockQuote | null
- * - getCachedFundamentals(ticker): StockFundamentals | null
- *
- * Pattern: check staleness → serve from cache if fresh → else fetch (yahoo first,
- * finnhub on throw) → write to cache → return. Never throws to caller.
+ * Stock data from the cache, refreshed from Yahoo when stale. Never throws to the
+ * caller; when Yahoo has nothing, the last cached value is returned.
  */
 
 import { after } from "next/server";
 
 import {
-  isPriceStale,
-  isFundamentalsStale,
-  readLatestPrice,
-  readFundamentals,
-  writePriceCache,
+  readCachedFundamentals,
+  readCachedQuote,
   writeFundamentalsCache,
+  writePriceCache,
 } from "./cache";
-import { finnhubProvider } from "./finnhub-provider";
 import type { StockFundamentals, StockQuote } from "./provider";
 import { yahooProvider } from "./yahoo-provider";
 
-// Maps a PriceCache DB row to StockQuote. PriceCache stores price as `close`
-// (date-series schema); StockQuote exposes it as `price`.
-function priceCacheToQuote(row: Awaited<ReturnType<typeof readLatestPrice>>): StockQuote | null {
-  if (!row) return null;
-  return {
-    ticker: row.ticker,
-    price: row.close != null ? row.close.toNumber() : null,
-    currency: row.currency,
-    name: null,
-    exchange: null,
-    marketState: null,
-  };
+// Refreshes in flight per ticker: a page polled while the cache is stale must not
+// start a new Yahoo call on every request
+const refreshing = new Map<string, Promise<unknown>>();
+
+/** Runs `refresh` once per key at a time; later callers share the running one. */
+function once<T>(key: string, refresh: () => Promise<T>): Promise<T> {
+  const running = refreshing.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  const started = refresh().finally(() => refreshing.delete(key));
+  refreshing.set(key, started);
+  return started;
 }
 
-/** The cache stores ratios as Decimal; callers and JSON expect plain numbers. */
-function fundamentalsCacheToFundamentals(
-  row: Awaited<ReturnType<typeof readFundamentals>>,
-): StockFundamentals | null {
-  if (!row) return null;
-  const num = (value: unknown) => (value == null ? null : Number(value));
-  return {
-    ticker: row.ticker,
-    peRatio: num(row.peRatio),
-    pbRatio: num(row.pbRatio),
-    evEbitda: num(row.evEbitda),
-    debtEquity: num(row.debtEquity),
-    dividendYield: num(row.dividendYield),
-    eps: num(row.eps),
-    revenue: row.revenue,
-    freeCashFlow: row.freeCashFlow,
-    marketCap: row.marketCap,
-    sharesOutstanding: row.sharesOutstanding,
-    totalDebt: row.totalDebt,
-    totalCash: row.totalCash,
-    description: row.description,
-    sector: null, // not cached
-    industry: null,
-  };
+/** Fetches a fresh quote with a price and caches it; null if none. Never throws. */
+function refreshQuote(ticker: string): Promise<StockQuote | null> {
+  return once(`quote:${ticker}`, async () => {
+    // Yahoo answers unknown tickers with a quote without price: nothing to cache
+    const quote = await yahooProvider.getQuote(ticker);
+    if (quote?.price == null) return null;
+    await cacheSafely(ticker, () => writePriceCache(ticker, quote));
+    return quote;
+  });
 }
 
-// ─── getCachedQuote ───────────────────────────────────────────────────────────
+/** Fetches fresh fundamentals and caches them; null if none. Never throws. */
+function refreshFundamentals(ticker: string): Promise<StockFundamentals | null> {
+  return once(`fundamentals:${ticker}`, async () => {
+    const fundamentals = await yahooProvider.getFundamentals(ticker);
+    if (fundamentals !== null) {
+      await cacheSafely(ticker, () => writeFundamentalsCache(ticker, fundamentals));
+    }
+    return fundamentals;
+  });
+}
 
-/**
- * getCachedQuote — returns the latest StockQuote for ticker, from cache if fresh.
- * Returns null if both providers fail. Never throws.
- */
+/** A failed cache write must not fail the request: the fresh value is still returned. */
+async function cacheSafely(ticker: string, write: () => Promise<void>): Promise<void> {
+  try {
+    await write();
+  } catch (err) {
+    console.error(`[stock] could not cache ${ticker}:`, err);
+  }
+}
+
+/** The cached quote, or a fresh one when the cache is stale. Waits for the providers. */
 export async function getCachedQuote(ticker: string): Promise<StockQuote | null> {
-  // Cache hit — serve from DB without calling any provider
-  const stale = await isPriceStale(ticker);
-  if (!stale) {
-    return priceCacheToQuote(await readLatestPrice(ticker));
-  }
-
-  // Cache miss — fetch from providers (yahoo first, finnhub fallback)
-  const result = await fetchQuoteWithFallback(ticker);
-  if (result !== null) {
-    await writePriceCache(ticker, result);
-  }
-  return result;
+  const { quote, stale } = await readCachedQuote(ticker);
+  // Without a fresh one, the last known quote beats none
+  return stale ? ((await refreshQuote(ticker)) ?? quote) : quote;
 }
 
-/**
- * getCachedFundamentals — returns the latest StockFundamentals for ticker, from cache if fresh.
- * Returns null if both providers fail. Never throws.
- */
+/** The cached fundamentals, or fresh ones when the cache is stale. Waits for the providers. */
 export async function getCachedFundamentals(ticker: string): Promise<StockFundamentals | null> {
-  // Cache hit
-  const stale = await isFundamentalsStale(ticker);
-  if (!stale) {
-    return fundamentalsCacheToFundamentals(await readFundamentals(ticker));
-  }
-
-  // Cache miss — fetch from providers
-  const result = await fetchFundamentalsWithFallback(ticker);
-  if (result !== null) {
-    await writeFundamentalsCache(ticker, result);
-  }
-  return result;
+  const { fundamentals, stale } = await readCachedFundamentals(ticker);
+  return stale ? ((await refreshFundamentals(ticker)) ?? fundamentals) : fundamentals;
 }
 
 /**
- * getCachedQuoteSWR — stale-while-revalidate variant.
- * Always returns cached value immediately (even if >24h stale).
- * If stale, schedules background refresh via after() so next render is fresh.
- * Returns null only for never-cached tickers.
- * Never blocks on live API calls — safe for RSC page render paths.
+ * Stale-while-revalidate: the cached quote at once, even if stale, with a refresh after
+ * the response. Never waits for a provider, so page renders do not block.
+ * Null only for a ticker that was never cached.
  */
 export async function getCachedQuoteSWR(ticker: string): Promise<StockQuote | null> {
-  const stale = await isPriceStale(ticker);
-  const cached = priceCacheToQuote(await readLatestPrice(ticker));
-
-  if (stale) {
-    after(async () => {
-      const result = await fetchQuoteWithFallback(ticker);
-      if (result !== null) {
-        await writePriceCache(ticker, result);
-      }
-    });
-  }
-
-  return cached; // null if never cached; last known value if stale
+  const { quote, stale } = await readCachedQuote(ticker);
+  if (stale) after(() => refreshQuote(ticker));
+  return quote;
 }
 
-/**
- * warmTickerCache — synchronously primes both price and fundamentals caches.
- * Used by POST routes when a ticker has never been cached before.
- * Runs both fetches in parallel (~300ms total). Callers await this before
- * returning the 201 response so the data is ready when the UI polls.
- * Never throws — provider failures are swallowed (same as getCachedQuote).
- */
-export async function warmTickerCache(ticker: string): Promise<void> {
-  await Promise.all([
-    (async () => {
-      const quote = await fetchQuoteWithFallback(ticker);
-      if (quote !== null) await writePriceCache(ticker, quote);
-    })(),
-    (async () => {
-      const fundamentals = await fetchFundamentalsWithFallback(ticker);
-      if (fundamentals !== null) await writeFundamentalsCache(ticker, fundamentals);
-    })(),
-  ]);
+/** Refreshes quote and fundamentals of a ticker in parallel. */
+async function warmTickerCache(ticker: string): Promise<void> {
+  await Promise.all([refreshQuote(ticker), refreshFundamentals(ticker)]);
 }
 
 /**
@@ -151,41 +92,66 @@ export async function warmTickerCache(ticker: string): Promise<void> {
  * the data is there when the UI polls; otherwise refresh in the background.
  */
 export async function warmTickerCacheOnAdd(ticker: string): Promise<void> {
-  if ((await readLatestPrice(ticker)) === null) {
-    await warmTickerCache(ticker);
-  } else {
-    after(() => warmTickerCache(ticker));
+  const { quote } = await readCachedQuote(ticker);
+  if (quote === null) await warmTickerCache(ticker);
+  else after(() => warmTickerCache(ticker));
+}
+
+/** Pause between tickers in background refreshes: Yahoo answers bursts with 429. */
+const BACKGROUND_DELAY_MS = 500;
+/** A ticker is tried in the background at most this often, also when Yahoo has nothing. */
+const BACKGROUND_RETRY_MS = 6 * 60 * 60 * 1000;
+
+// One queue and one worker per process: renders and imports only add tickers, so
+// parallel requests never run parallel loops against Yahoo
+const queued = new Set<string>();
+const lastTried = new Map<string, number>();
+let draining = false;
+
+/**
+ * Queues tickers to refresh their stale quote and fundamentals after the response, one
+ * after another. A ticker tried in the last 6 hours is skipped, so one that Yahoo does
+ * not know is not asked again on every page view.
+ */
+export function refreshLater(tickers: string[], now = Date.now()): void {
+  const due = tickers.filter(
+    (t) => !queued.has(t) && now - (lastTried.get(t) ?? -Infinity) >= BACKGROUND_RETRY_MS,
+  );
+  if (due.length === 0) return;
+  for (const t of due) queued.add(t);
+  if (!draining) {
+    draining = true;
+    after(drainQueue);
   }
 }
 
-// ─── Internal fetch helpers ───────────────────────────────────────────────────
-
-async function fetchQuoteWithFallback(ticker: string): Promise<StockQuote | null> {
+async function drainQueue(): Promise<void> {
   try {
-    const result = await yahooProvider.getQuote(ticker);
-    if (result !== null) return result;
-  } catch {
-    // Yahoo failed — fall through to Finnhub
-  }
-
-  try {
-    return await finnhubProvider.getQuote(ticker);
-  } catch {
-    return null;
+    // A Set visits entries added while iterating, so later requests join this loop
+    for (const ticker of queued) {
+      queued.delete(ticker);
+      lastTried.set(ticker, Date.now());
+      // Both only call Yahoo when the cache is stale; neither throws
+      await Promise.all([getCachedQuote(ticker), getCachedFundamentals(ticker)]).catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, BACKGROUND_DELAY_MS));
+    }
+  } finally {
+    draining = false;
   }
 }
 
-async function fetchFundamentalsWithFallback(ticker: string): Promise<StockFundamentals | null> {
-  try {
-    const result = await yahooProvider.getFundamentals(ticker);
-    if (result !== null) return result;
-  } catch {
-    // Yahoo failed — fall through to Finnhub
-  }
+/** Tickers refreshed in parallel when the user asks; small, so Yahoo does not throttle. */
+const MANUAL_CONCURRENCY = 4;
 
-  try {
-    return await finnhubProvider.getFundamentals(ticker);
-  } catch {
-    return null;
+/** Fresh quotes and fundamentals now, regardless of their age. Returns the quotes. */
+export async function refreshTickersNow(tickers: string[]): Promise<(StockQuote | null)[]> {
+  const quotes: (StockQuote | null)[] = [];
+  for (let i = 0; i < tickers.length; i += MANUAL_CONCURRENCY) {
+    const batch = tickers.slice(i, i + MANUAL_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map((t) => Promise.all([refreshQuote(t), refreshFundamentals(t)])),
+    );
+    quotes.push(...results.map(([quote]) => quote));
   }
+  return quotes;
 }

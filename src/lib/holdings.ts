@@ -5,6 +5,8 @@ export interface Holding {
   quantity: Prisma.Decimal;
   avgCost: Prisma.Decimal;
   totalCost: Prisma.Decimal;
+  /** Cost of the open quantity in the depot currency, at the trade-day rates. */
+  depotCost: Prisma.Decimal;
 }
 
 /**
@@ -38,7 +40,7 @@ export interface TxnInput {
  * - BUY: effectiveCostPerShare = (qty * price + fees) / qty
  *   - First BUY: set holding directly
  *   - Subsequent BUY: newAvgCost = (totalCost + buyQty * effectiveCostPerShare) / newQty
- * - SELL: reduce quantity; avgCost stays unchanged (WACB rule)
+ * - SELL: reduce quantity; avgCost stays unchanged (WACB rule), depotCost shrinks pro rata
  *   - SELL without prior BUY → skip (defensive)
  *   - SELL producing negative qty → skip (defensive)
  *   - SELL that closes position (qty = 0) → remove from map
@@ -59,6 +61,10 @@ export function computeHoldings(transactions: TxnInput[]): Map<string, Holding> 
 
       // effectiveCostPerShare = (qty * price + fees) / qty
       const effectiveCostPerShare = buyQty.times(buyPrice).plus(buyFees).dividedBy(buyQty);
+      const buyDepotCost = buyQty
+        .times(buyPrice)
+        .plus(buyFees)
+        .times(txn.fxRate ?? 1);
 
       if (!current || current.quantity.isZero()) {
         holdings.set(txn.ticker, {
@@ -66,6 +72,7 @@ export function computeHoldings(transactions: TxnInput[]): Map<string, Holding> 
           quantity: buyQty,
           avgCost: effectiveCostPerShare,
           totalCost: buyQty.times(effectiveCostPerShare),
+          depotCost: buyDepotCost,
         });
       } else {
         const newQty = current.quantity.plus(buyQty);
@@ -76,6 +83,7 @@ export function computeHoldings(transactions: TxnInput[]): Map<string, Holding> 
           quantity: newQty,
           avgCost: newAvgCost,
           totalCost: newTotalCost,
+          depotCost: current.depotCost.plus(buyDepotCost),
         });
       }
     } else if (txn.type === "SELL") {
@@ -101,6 +109,7 @@ export function computeHoldings(transactions: TxnInput[]): Map<string, Holding> 
           ...current,
           quantity: newQty,
           totalCost: newQty.times(current.avgCost),
+          depotCost: current.depotCost.times(newQty).dividedBy(current.quantity),
         });
       }
     }

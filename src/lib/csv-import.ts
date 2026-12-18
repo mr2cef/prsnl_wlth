@@ -1,7 +1,7 @@
 /**
- * CSV import of transactions: map rows onto the transaction form, validate them with
- * the same schema as the forms, and flag rows that already exist in the depot.
- * Client-safe: no server imports.
+ * CSV import and export of transactions. Import: map rows onto the transaction form,
+ * validate them with the same schema as the forms, and flag rows that already exist in the
+ * depot. Export writes the same columns, so an export imports again. Client-safe.
  */
 import {
   emptyTransactionForm,
@@ -44,8 +44,20 @@ export interface CsvPreviewRow {
 }
 
 /** Picks the known columns from a parsed record (headers already lowercased). */
+/**
+ * Spreadsheet apps run a field starting with one of these as a formula, so the export
+ * prefixes it with `'` and the import removes that again.
+ */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
 export function toCsvRow(record: Record<string, string | undefined>): CsvRow {
-  const row = Object.fromEntries(CSV_COLUMNS.map((c) => [c, record[c]?.trim() ?? ""])) as CsvRow;
+  const field = (value = "") => {
+    const trimmed = value.trim();
+    return trimmed.startsWith("'") && FORMULA_START.test(trimmed.slice(1))
+      ? trimmed.slice(1)
+      : trimmed;
+  };
+  const row = Object.fromEntries(CSV_COLUMNS.map((c) => [c, field(record[c])])) as CsvRow;
   return { ...row, fees: row.fees || "0" };
 }
 
@@ -119,3 +131,26 @@ export function previewCsvRows(
 /** Payloads of the rows that are valid and not duplicates. */
 export const importablePayloads = (rows: CsvPreviewRow[]): TransactionPayload[] =>
   rows.flatMap((r) => (r.payload && !r.isDuplicate ? [r.payload] : []));
+
+/** A transaction as the depot page has it, for the export. */
+export type CsvExportTransaction = ExistingTransaction & {
+  fees: string;
+  currency: string;
+  notes: string | null;
+};
+
+/**
+ * The transactions as a CSV file in the import's columns, every field quoted. Imports again
+ * as the same transactions; fields lose surrounding whitespace, as every imported field does.
+ */
+export function transactionsToCsv(transactions: CsvExportTransaction[]): string {
+  const quote = (value: string) =>
+    `"${(FORMULA_START.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
+  const line = (values: string[]) => values.map(quote).join(",");
+  const rows = transactions.map((t) =>
+    line(
+      CSV_COLUMNS.map((column) => (column === "date" ? t.date.split("T")[0] : (t[column] ?? ""))),
+    ),
+  );
+  return [line([...CSV_COLUMNS]), ...rows].join("\n");
+}

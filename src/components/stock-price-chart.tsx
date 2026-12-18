@@ -1,7 +1,7 @@
 "use client";
 
-import { format, parseISO, subMonths, subYears } from "date-fns";
-import { useState, useEffect } from "react";
+import { format, parseISO } from "date-fns";
+import { useState } from "react";
 import {
   ComposedChart,
   Bar,
@@ -17,8 +17,10 @@ import {
 import { AXIS_PROPS, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/components/chart-theme";
 import { SegmentedControl } from "@/components/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, toastError } from "@/lib/api-client";
+import { api } from "@/lib/api-client";
+import { presetRange, RANGE_PRESETS, type RangePreset } from "@/lib/chart-range";
 import { formatAmount, formatCompact, gainLossClass, priceChange, formatDate } from "@/lib/format";
+import { useLoad } from "@/lib/use-load";
 import { cn } from "@/lib/utils";
 
 interface StockPriceChartProps {
@@ -27,33 +29,9 @@ interface StockPriceChartProps {
   initialData: Array<{ date: string; close: number | null; volume: number | null }>;
 }
 
-type RangeKey = "1M" | "3M" | "6M" | "1Y" | "5Y" | "10Y" | "Total";
-
-const RANGES: RangeKey[] = ["1M", "3M", "6M", "1Y", "5Y", "10Y", "Total"];
-
-function getRangeTickFormat(range: RangeKey): string {
+function getRangeTickFormat(range: RangePreset): string {
   if (range === "1M" || range === "3M" || range === "6M") return "MMM dd";
   return "MMM yy";
-}
-
-function getFromDate(range: RangeKey): Date | null {
-  const now = new Date();
-  switch (range) {
-    case "1M":
-      return subMonths(now, 1);
-    case "3M":
-      return subMonths(now, 3);
-    case "6M":
-      return subMonths(now, 6);
-    case "1Y":
-      return subYears(now, 1);
-    case "5Y":
-      return subYears(now, 5);
-    case "10Y":
-      return subYears(now, 10);
-    case "Total":
-      return null; // no from date = all history
-  }
 }
 
 interface ChartDataPoint {
@@ -100,48 +78,17 @@ function StockTooltip({ active, payload, label, currency }: StockTooltipProps) {
 }
 
 export function StockPriceChart({ ticker, currency, initialData }: StockPriceChartProps) {
-  const [activeRange, setActiveRange] = useState<RangeKey>("1Y");
-  const [chartData, setChartData] = useState<ChartDataPoint[]>(initialData);
-  const [isLoading, setIsLoading] = useState(initialData.length === 0);
-
-  // Auto-fetch on mount when server had no cached data (new ticker)
-  useEffect(() => {
-    if (initialData.length === 0) {
-      api.stocks
-        .priceHistory(ticker) // defaults to the last year
-        .then(({ data }) => {
-          if (data.length) setChartData(data);
-        })
-        .catch(() => {})
-        .finally(() => setIsLoading(false));
-    }
-  }, [ticker, initialData.length]);
-
-  async function handleRangeChange(range: RangeKey) {
-    setActiveRange(range);
-
-    // For 1Y, revert to initialData without fetching
-    if (range === "1Y") {
-      setChartData(initialData);
-      return;
-    }
-
-    setIsLoading(true);
-
+  const [activeRange, setActiveRange] = useState<RangePreset>("1Y");
+  // 1Y comes with the page; other ranges, or 1Y when the server had none yet, load here
+  const fromServer = activeRange === "1Y" && initialData.length > 0;
+  const history = useLoad(fromServer ? null : `${ticker}:${activeRange}`, async () => {
     const to = new Date().toISOString().slice(0, 10);
-    const fromDate = getFromDate(range);
-    const from = fromDate ? fromDate.toISOString().slice(0, 10) : "1900-01-01";
-
-    try {
-      const { data } = await api.stocks.priceHistory(ticker, { from, to });
-      setChartData(data);
-    } catch (err) {
-      // The chart keeps the previous range
-      toastError(err, "Could not load price history");
-    } finally {
-      setIsLoading(false);
-    }
-  }
+    const from = presetRange(activeRange).from ?? "1900-01-01";
+    const range = activeRange === "1Y" ? {} : { from, to }; // 1Y is the server's default
+    return (await api.stocks.priceHistory(ticker, range)).data;
+  });
+  const isLoading = history.loading;
+  const chartData: ChartDataPoint[] = fromServer ? initialData : (history.data ?? []);
 
   const rangeChange = computeRangeChange(chartData, currency);
   const tickFormat = getRangeTickFormat(activeRange);
@@ -160,9 +107,9 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
         {/* Range selectors */}
         <SegmentedControl
           label="Time range"
-          options={RANGES}
+          options={RANGE_PRESETS}
           value={activeRange}
-          onChange={handleRangeChange}
+          onChange={setActiveRange}
           disabled={isLoading}
           className="sm:ml-auto"
         />
@@ -171,6 +118,10 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
       {/* Chart area */}
       {isLoading ? (
         <Skeleton className="h-[400px] w-full" />
+      ) : chartData.length === 0 ? (
+        <div className="flex h-[400px] items-center justify-center text-sm text-muted-foreground">
+          {history.error ? "Could not load price history" : "No price history for this range"}
+        </div>
       ) : (
         <ResponsiveContainer width="100%" height={400}>
           <ComposedChart data={chartData} margin={{ top: 4, right: 8, left: 8, bottom: 4 }}>

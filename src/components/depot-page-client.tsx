@@ -10,12 +10,9 @@ import { DepotHoldingsSection } from "@/components/depot-holdings-section";
 import { DepotPerformanceSection } from "@/components/depot-performance-section";
 import type { HoldingRow } from "@/components/holdings-table";
 import { SectionHeader } from "@/components/page-header";
-import {
-  exportTransactionsAsCsv,
-  TransactionHistory,
-  type TransactionRow,
-} from "@/components/transaction-history";
+import { TransactionHistory, type TransactionRow } from "@/components/transaction-history";
 import { Button } from "@/components/ui/button";
+import { transactionsToCsv } from "@/lib/csv-import";
 
 interface DepotPageClientProps {
   depotId: string;
@@ -32,6 +29,8 @@ interface DepotPageClientProps {
   fxUnavailable: boolean;
   fxTimestamp: string | null;
   hasForeignCurrencies: boolean;
+  /** Holdings left out of the total (no current price or FX rate). */
+  excludedTickers: string[];
 }
 
 export function DepotPageClient({
@@ -49,6 +48,7 @@ export function DepotPageClient({
   fxUnavailable,
   fxTimestamp,
   hasForeignCurrencies,
+  excludedTickers,
 }: DepotPageClientProps) {
   const router = useRouter();
   const [refreshKey, setRefreshKey] = useState(0);
@@ -82,6 +82,7 @@ export function DepotPageClient({
         fxUnavailable={fxUnavailable}
         fxTimestamp={fxTimestamp}
         hasForeignCurrencies={hasForeignCurrencies}
+        excludedTickers={excludedTickers}
       />
 
       {/* Transaction history section */}
@@ -99,7 +100,7 @@ export function DepotPageClient({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => exportTransactionsAsCsv(transactions, depotName)}
+                onClick={() => downloadCsv(transactions, depotName)}
               >
                 <DownloadIcon className="h-4 w-4" />
                 Export CSV
@@ -117,4 +118,20 @@ export function DepotPageClient({
       </div>
     </>
   );
+}
+
+/** Saves the transactions as `<depot>-transactions-<today>.csv`. */
+function downloadCsv(transactions: TransactionRow[], depotName: string) {
+  const today = new Date().toISOString().split("T")[0];
+  const safeName = depotName.replace(/[^a-zA-Z0-9-_]/g, "-").toLowerCase();
+  const blob = new Blob([transactionsToCsv(transactions)], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${safeName}-transactions-${today}.csv`;
+  // Some browsers only follow a link that is in the document, and need the URL a moment longer
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

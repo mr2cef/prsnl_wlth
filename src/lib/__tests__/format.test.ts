@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatCompact,
   formatDate,
+  formatUnvalued,
   formatQuantity,
   formatNumber,
   formatCurrency,
@@ -205,5 +206,14 @@ describe("formatDate", () => {
   });
   it("reads a date-only string as local date, not UTC", () => {
     expect(formatDate("2026-03-01")).toBe("01 Mar 2026");
+  });
+});
+
+describe("formatUnvalued", () => {
+  it("names up to two tickers and counts the rest", () => {
+    expect(formatUnvalued([], "excluded")).toBeUndefined();
+    expect(formatUnvalued(["AAPL"], "excluded")).toBe("excl. AAPL");
+    expect(formatUnvalued(["AAPL", "MSFT", "SAP", "ASML"], "excluded")).toBe("excl. AAPL, MSFT +2");
+    expect(formatUnvalued(["AAPL"], "at cost")).toBe("AAPL at cost");
   });
 });

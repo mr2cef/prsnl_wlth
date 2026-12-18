@@ -13,7 +13,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { ChangePasswordDialog } from "@/components/change-password-dialog";
+import { PasswordChangeDialog } from "@/components/password-change-dialog";
 import { SidebarShell, type NavEntry } from "@/components/sidebar-shell";
 import { authClient } from "@/lib/auth-client";
 
@@ -46,7 +46,7 @@ export function AppShell({ children, isAdmin }: { children: React.ReactNode; isA
       <SidebarShell title="Depot Manager" nav={NAV} footer={footer}>
         {children}
       </SidebarShell>
-      <ChangePasswordDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
+      <PasswordChangeDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
     </>
   );
 }

@@ -1,124 +1,108 @@
 "use client";
 
-import { Copy, Check } from "lucide-react";
-import { useState } from "react";
+import { startTransition, useActionState } from "react";
 
 import { FormError } from "@/components/form-message";
+import { TempPasswordField } from "@/components/temp-password-field";
 import {
   AlertDialog,
+  AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
   AlertDialogDescription,
   AlertDialogFooter,
-  AlertDialogCancel,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { adminResetUserPassword } from "@/lib/actions/admin";
+import { useBusyGuard } from "@/lib/use-busy-guard";
 
 interface AdminResetPasswordDialogProps {
   user: { id: string; name: string } | null;
   onClose: () => void;
 }
 
-type DialogState = "confirm" | "result";
-
 export function AdminResetPasswordDialog({ user, onClose }: AdminResetPasswordDialogProps) {
-  const [state, setState] = useState<DialogState>("confirm");
-  const [tempPassword, setTempPassword] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  function handleClose() {
-    setState("confirm");
-    setTempPassword("");
-    setError(null);
-    setIsLoading(false);
-    setCopied(false);
-    onClose();
-  }
-
-  async function handleReset() {
-    if (!user) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const result = await adminResetUserPassword(user.id);
-      setTempPassword(result.tempPassword);
-      setState("result");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reset password");
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  async function handleCopy() {
-    await navigator.clipboard.writeText(tempPassword);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
+  // While resetting, the dialog stays open: closing would lose the temporary password
+  const guard = useBusyGuard((open) => !open && onClose());
   return (
-    <AlertDialog open={user !== null} onOpenChange={(open) => !open && handleClose()}>
+    <AlertDialog open={user !== null} onOpenChange={guard.onOpenChange}>
       <AlertDialogContent className="sm:max-w-[425px]">
-        {state === "confirm" ? (
-          <>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Reset password</AlertDialogTitle>
-              <AlertDialogDescription>
-                Reset password for <strong>{user?.name}</strong>? This will revoke all their
-                sessions and force a password change on next login.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <FormError message={error} />
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={handleClose} disabled={isLoading}>
-                Cancel
-              </AlertDialogCancel>
-              <Button onClick={handleReset} disabled={isLoading}>
-                {isLoading ? "Resetting..." : "Reset password"}
-              </Button>
-            </AlertDialogFooter>
-          </>
-        ) : (
-          <>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Password reset</AlertDialogTitle>
-              <AlertDialogDescription>
-                Share this temporary password securely — it will not be shown again. The user will
-                be required to change it on next login.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <div className="flex flex-col gap-2">
-              <Label>Temporary password</Label>
-              <div className="flex gap-2">
-                <Input
-                  value={tempPassword}
-                  readOnly
-                  className="font-mono"
-                  onClick={(e) => (e.target as HTMLInputElement).select()}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={handleCopy}
-                  title="Copy to clipboard"
-                >
-                  {copied ? <Check className="h-4 w-4 text-gain" /> : <Copy className="h-4 w-4" />}
-                </Button>
-              </div>
-            </div>
-            <AlertDialogFooter>
-              <Button onClick={handleClose}>Done</Button>
-            </AlertDialogFooter>
-          </>
+        {/* Inside the content, so closing the dialog resets it */}
+        {user && (
+          <ResetPassword key={user.id} user={user} onClose={onClose} setBusy={guard.setBusy} />
         )}
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function ResetPassword({
+  user,
+  onClose,
+  setBusy,
+}: {
+  user: { id: string; name: string };
+  onClose: () => void;
+  setBusy: (busy: boolean) => void;
+}) {
+  // A normal Button, not AlertDialogAction: Radix would close before the reset ends
+  // busy is set before the action: updates inside it only show once it has finished
+  const [state, reset, pending] = useActionState<
+    Partial<Awaited<ReturnType<typeof adminResetUserPassword>>>,
+    void
+  >(async () => {
+    try {
+      return await adminResetUserPassword(user.id);
+    } catch {
+      return { error: "Failed to reset password" };
+    } finally {
+      setBusy(false);
+    }
+  }, {});
+  const tempPassword = "tempPassword" in state ? state.tempPassword : undefined;
+  const error = pending || !("error" in state) ? undefined : state.error;
+
+  if (tempPassword) {
+    return (
+      <>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Password reset</AlertDialogTitle>
+          <AlertDialogDescription>
+            Share this temporary password securely — it will not be shown again. The user will be
+            required to change it on next login.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <TempPasswordField password={tempPassword} />
+        <AlertDialogFooter>
+          <Button onClick={onClose}>Done</Button>
+        </AlertDialogFooter>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Reset password</AlertDialogTitle>
+        <AlertDialogDescription>
+          Reset password for <strong>{user.name}</strong>? This will revoke all their sessions and
+          force a password change on next login.
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <FormError message={error} />
+      <AlertDialogFooter>
+        <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+        <Button
+          onClick={() => {
+            setBusy(true);
+            startTransition(reset);
+          }}
+          disabled={pending}
+        >
+          {pending ? "Resetting..." : "Reset password"}
+        </Button>
+      </AlertDialogFooter>
+    </>
   );
 }

@@ -5,7 +5,13 @@ import { apiRoute } from "@/lib/api/handler";
 import { IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
-import { TransactionInputSchema, ensureStocks, toTransactionCreateData } from "@/lib/transactions";
+import { refreshLater } from "@/lib/stock/service";
+import {
+  TransactionInputSchema,
+  ensureStocks,
+  reconcileFxRates,
+  toTransactionsCreateData,
+} from "@/lib/transactions";
 
 export const POST = apiRoute(
   {
@@ -14,15 +20,21 @@ export const POST = apiRoute(
     status: 201,
   },
   async ({ user, params, body }) => {
-    if (!(await findDepotForUser(params.id, user.id, "write"))) throw notFound();
+    const depot = await findDepotForUser(params.id, user.id, "write");
+    if (!depot) throw notFound();
 
-    await ensureStocks(body.rows.flatMap((r) => (r.ticker ? [r.ticker] : [])));
+    const data = await toTransactionsCreateData(depot, body.rows);
+    const tickers = [...new Set(body.rows.flatMap((r) => (r.ticker ? [r.ticker] : [])))];
+    await ensureStocks(tickers);
     // All rows or none
-    const rows = await prisma.$transaction(
-      body.rows.map((r) =>
-        prisma.transaction.create({ data: toTransactionCreateData(params.id, r) }),
-      ),
+    const rows = await prisma.$transaction(data.map((d) => prisma.transaction.create({ data: d })));
+    await reconcileFxRates(
+      depot.id,
+      depot.currency,
+      rows.map((r) => r.id),
     );
+    // Prices and KPIs of the imported stocks, so the depot page has them
+    refreshLater(tickers);
     return { created: rows.length, rows };
   },
 );

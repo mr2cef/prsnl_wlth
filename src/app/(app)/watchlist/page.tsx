@@ -4,6 +4,7 @@ import { computeHoldings } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { getCachedQuoteSWR } from "@/lib/stock/service";
+import { loadStockRows } from "@/lib/stock/stock-rows";
 
 export default async function WatchlistPage() {
   const user = await requireUser();
@@ -20,41 +21,15 @@ export default async function WatchlistPage() {
 
   const tickers = entries.map((e) => e.ticker);
 
-  // Batch-fetch fundamentals + quotes + 30-day price history in parallel (never per-entry calls)
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-  const [fundamentalsRows, quotes, priceHistoryRows] = await Promise.all([
-    prisma.fundamentalsCache.findMany({
-      where: { ticker: { in: tickers } },
-      select: { ticker: true, peRatio: true, dividendYield: true },
-    }),
+  // Batched for all entries, never one call per row
+  const [stockRow, quotes] = await Promise.all([
+    loadStockRows(tickers),
     Promise.all(tickers.map((t) => getCachedQuoteSWR(t))),
-    prisma.priceCache.findMany({
-      where: {
-        ticker: { in: tickers },
-        date: { gte: thirtyDaysAgo },
-      },
-      select: { ticker: true, close: true }, // omit date — not needed client-side
-      orderBy: { date: "asc" }, // chronological for left-to-right sparkline
-    }),
   ]);
-
-  const fundamentalsMap = new Map(fundamentalsRows.map((r) => [r.ticker, r]));
   const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
 
-  // Group price history by ticker; .toNumber() REQUIRED — Decimal cannot cross RSC boundary
-  const sparklineMap = new Map<string, Array<{ close: number }>>();
-  for (const row of priceHistoryRows) {
-    if (row.close == null) continue;
-    const arr = sparklineMap.get(row.ticker) ?? [];
-    arr.push({ close: row.close.toNumber() });
-    sparklineMap.set(row.ticker, arr);
-  }
-
-  // Serialize for RSC boundary — Decimal objects CANNOT cross the boundary
   const rows: WatchlistRow[] = entries.map((e) => {
-    const f = fundamentalsMap.get(e.ticker) ?? null;
+    const stock = stockRow(e.ticker);
     const q = quoteMap.get(e.ticker) ?? null;
     return {
       id: e.id,
@@ -63,9 +38,9 @@ export default async function WatchlistPage() {
       tags: e.tags.map((wt) => ({ id: wt.tag.id, name: wt.tag.name, color: wt.tag.color ?? null })),
       currentPrice: q?.price != null ? String(q.price) : null,
       currency: q?.currency ?? e.stock?.currency ?? null,
-      peRatio: f?.peRatio?.toFixed(2) ?? null,
-      dividendYield: f?.dividendYield?.toFixed(6) ?? null,
-      sparklineData: sparklineMap.get(e.ticker) ?? [], // empty array = no history
+      peRatio: stock.peRatio,
+      dividendYield: stock.dividendYield,
+      sparklineData: stock.sparklineData,
     };
   });
 

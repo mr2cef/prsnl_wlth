@@ -25,8 +25,3 @@ export interface StockFundamentals {
   sector: string | null;
   industry: string | null;
 }
-
-export interface StockProvider {
-  getQuote(ticker: string): Promise<StockQuote | null>;
-  getFundamentals(ticker: string): Promise<StockFundamentals | null>;
-}

@@ -1,4 +1,5 @@
-import type { StockFundamentals, StockProvider, StockQuote } from "./provider";
+import { toMajorUnit } from "./minor-unit";
+import type { StockFundamentals, StockQuote } from "./provider";
 import { yahoo as yf } from "./yahoo-client";
 
 async function getQuote(ticker: string): Promise<StockQuote | null> {
@@ -6,8 +7,7 @@ async function getQuote(ticker: string): Promise<StockQuote | null> {
     const result = await yf.quote(ticker);
     return {
       ticker,
-      price: result?.regularMarketPrice ?? null,
-      currency: result?.currency ?? null,
+      ...toMajorUnit(result?.regularMarketPrice ?? null, result?.currency ?? null),
       name: result?.displayName ?? result?.shortName ?? null,
       exchange: result?.fullExchangeName ?? result?.exchange ?? null,
       marketState: result?.marketState ?? null,
@@ -63,4 +63,4 @@ async function getFundamentals(ticker: string): Promise<StockFundamentals | null
   };
 }
 
-export const yahooProvider: StockProvider = { getQuote, getFundamentals };
+export const yahooProvider = { getQuote, getFundamentals };

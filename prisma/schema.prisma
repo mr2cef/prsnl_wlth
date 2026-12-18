@@ -143,7 +143,7 @@ model Transaction {
   price     Decimal  // price/share for BUY/SELL; cash amount for CASH_IN/CASH_OUT/DIVIDEND
   fees      Decimal  @default(0)
   currency  String   // CRITICAL: transaction currency -- must be here from day one
-  fxRate    Decimal  @default(1)
+  fxRate    Decimal  @default(1) // transaction currency → depot currency on the trade date
   notes     String?
   createdAt DateTime @default(now())
 
@@ -257,6 +257,16 @@ model FxRateCache {
   fetchedAt    DateTime
 
   @@id([fromCurrency, toCurrency])
+}
+
+/// Daily closing FX rates (Yahoo "USDEUR=X"), for trade-day rates and the performance timeline.
+model FxRateHistory {
+  fromCurrency String
+  toCurrency   String
+  date         DateTime // UTC midnight of the trading day
+  rate         Decimal
+
+  @@id([fromCurrency, toCurrency, date])
 }
 
 model DcfOverride {
