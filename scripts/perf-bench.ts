@@ -16,6 +16,7 @@ import { findDepotForUser } from "../src/lib/depot-access";
 import { loadDepotValuation } from "../src/lib/depot-valuation";
 import { computeHoldings } from "../src/lib/holdings";
 import { loadPerformanceTimeline } from "../src/lib/performance";
+import { thinTimeline } from "../src/lib/performance-timeline";
 import { prisma } from "../src/lib/prisma";
 import { isoDay } from "../src/lib/stock/fx-history";
 import { getOldestFxTimestamp } from "../src/lib/stock/fx-rate";
@@ -39,14 +40,14 @@ globalThis.fetch = () => {
 
 const loadDepot = () => prisma.depot.findFirstOrThrow({ where: { ownerId: PERF_USER_ID } });
 
-/** The performance route: depot, its transactions, the cached timeline. */
+/** The performance route: depot, its transactions, the cached and thinned timeline. */
 async function performanceRoute(from?: Date) {
   const depot = await loadDepot();
   const transactions = await prisma.transaction.findMany({
     where: { depotId: depot.id },
     orderBy: { date: "asc" },
   });
-  return loadPerformanceTimeline(depot, transactions, from);
+  return thinTimeline(await loadPerformanceTimeline(depot, transactions, from), transactions);
 }
 
 /** The data each page or route loads, through the same functions. */
@@ -165,18 +166,21 @@ async function main() {
   console.log(`heap limit ${limit.toFixed(0)} MB, ${RUNS} runs per path, median (max)\n`);
   if (limit > 700) console.warn("Run with NODE_OPTIONS=--max-old-space-size=512 like the server\n");
   if (!gc) console.warn("Without --expose-gc in NODE_OPTIONS, heap includes earlier garbage\n");
-  console.log("path                  time ms          block ms         heap +MB");
+  console.log("path                  time ms          block ms         heap +MB         JSON KB");
 
   for (const [name, run] of Object.entries(PATHS)) {
     if (args.only && name !== args.only) continue;
-    await run(); // warm-up: module loading, Prisma connection, JIT
+    // Warm-up (module loading, Prisma connection, JIT) and size of the answer as JSON
+    const json = JSON.stringify(await run(), (_, v: unknown) =>
+      typeof v === "bigint" ? v.toString() : v,
+    );
     const samples: Sample[] = [];
     for (let i = 0; i < RUNS; i++) samples.push(await measure(run));
     const cols = (["ms", "blockMs", "heapMb"] as const).map((key) => {
       const values = samples.map((s) => s[key]);
       return `${fmt(median(values))} (${fmt(Math.max(...values)).trim()})`.padEnd(17);
     });
-    console.log(`${name.padEnd(22)}${cols.join("")}`);
+    console.log(`${name.padEnd(22)}${cols.join("")}${fmt(json.length / 1024)}`);
   }
   if (networkCalls > 0) console.warn(`\n${networkCalls} blocked network calls: seed again`);
 }
