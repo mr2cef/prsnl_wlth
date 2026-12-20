@@ -7,8 +7,8 @@ import {
   convertPrices,
   firstTradeByTicker,
   replayTimeline,
+  firstChangedDay,
   timelineBasis,
-  validSnapshots,
   type PriceMap,
   type TimelineTransaction,
 } from "../performance-timeline";
@@ -158,51 +158,34 @@ describe("firstTradeByTicker", () => {
   });
 });
 
-describe("timelineBasis", () => {
+describe("timelineBasis and firstChangedDay", () => {
   const txns = [on(5, cash("CASH_IN", 1000)), on(10, trade("BUY", "AAPL", 2, 100))];
   const basis = timelineBasis(txns, "EUR");
 
-  it("changes on each transaction day and holds in between", () => {
-    expect(basis("2026-01-04")).not.toBe(basis("2026-01-05"));
-    expect(basis("2026-01-05")).toBe(basis("2026-01-09"));
-    expect(basis("2026-01-09")).not.toBe(basis("2026-01-10"));
+  it("finds nothing changed for the same transactions in any order", () => {
+    expect(firstChangedDay(basis, timelineBasis([...txns].reverse(), "EUR"))).toBeNull();
   });
 
-  it("does not depend on the order of the transactions", () => {
-    expect(timelineBasis([...txns].reverse(), "EUR")("2026-01-10")).toBe(basis("2026-01-10"));
+  it("finds the day of an edited transaction", () => {
+    const edited = [txns[0], on(10, trade("BUY", "AAPL", 3, 100))];
+    expect(firstChangedDay(basis, timelineBasis(edited, "EUR"))).toBe("2026-01-10");
   });
 
-  it("changes from the day of an edited transaction on, not before", () => {
-    const edited = timelineBasis([txns[0], on(10, trade("BUY", "AAPL", 3, 100))], "EUR");
-    expect(edited("2026-01-09")).toBe(basis("2026-01-09"));
-    expect(edited("2026-01-10")).not.toBe(basis("2026-01-10"));
+  it("finds the day of an added transaction between the others", () => {
+    const added = [...txns, on(7, cash("CASH_IN", 500))];
+    expect(firstChangedDay(basis, timelineBasis(added, "EUR"))).toBe("2026-01-07");
   });
 
-  it("changes everywhere with the depot currency", () => {
-    expect(timelineBasis(txns, "USD")("2026-01-04")).not.toBe(basis("2026-01-04"));
-  });
-});
-
-describe("validSnapshots", () => {
-  const basisOn = (day: string) => (day < "2026-01-03" ? "a" : "b");
-  const row = (date: string, basis: string) => ({ date, basis });
-
-  it("keeps a gapless run from the first day on the current basis", () => {
-    const rows = [row("2026-01-01", "a"), row("2026-01-02", "a"), row("2026-01-03", "b")];
-    expect(validSnapshots(rows, "2026-01-01", basisOn)).toEqual(rows);
+  it("finds the day of a deleted last transaction", () => {
+    expect(firstChangedDay(basis, timelineBasis([txns[0]], "EUR"))).toBe("2026-01-10");
   });
 
-  it("stops at the first day on an old basis", () => {
-    const rows = [row("2026-01-01", "a"), row("2026-01-02", "a"), row("2026-01-03", "a")];
-    expect(validSnapshots(rows, "2026-01-01", basisOn)).toEqual(rows.slice(0, 2));
+  it("finds an earlier start, so no stored day remains", () => {
+    const earlier = [on(2, cash("CASH_IN", 1)), ...txns];
+    expect(firstChangedDay(basis, timelineBasis(earlier, "EUR"))).toBe("2026-01-02");
   });
 
-  it("stops at a gap", () => {
-    const rows = [row("2026-01-01", "a"), row("2026-01-03", "b")];
-    expect(validSnapshots(rows, "2026-01-01", basisOn)).toEqual(rows.slice(0, 1));
-  });
-
-  it("drops everything when the timeline starts earlier than the stored days", () => {
-    expect(validSnapshots([row("2026-01-02", "a")], "2026-01-01", basisOn)).toEqual([]);
+  it("finds everything changed with the depot currency", () => {
+    expect(firstChangedDay(basis, timelineBasis(txns, "USD"))).toBe("");
   });
 });

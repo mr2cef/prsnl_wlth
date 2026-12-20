@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { addDays, format, parseISO } from "date-fns";
+import { format } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
 import { applyCashFlow, investsFromDeposits, NO_CASH_FLOWS, type TxnInput } from "@/lib/holdings";
@@ -157,17 +157,22 @@ export function replayTimeline(
 
 const dayOf = (date: Date) => format(date, "yyyy-MM-dd");
 
+/** The basis of the timeline from `day` on, until the next step. */
+export interface BasisStep {
+  day: string;
+  basis: string;
+}
+
 /**
- * Fingerprint of what a day of the timeline depends on besides prices: the depot currency
- * and every transaction up to that day. A stored day stays valid while it matches, so any
- * write (edit, import, FX reconcile, currency change) invalidates from its date onwards.
- *
- * @returns Lookup by "YYYY-MM-DD"
+ * Fingerprint of what each day of the timeline depends on besides prices: the depot
+ * currency and every transaction up to that day, as steps on the transaction days. The
+ * first step (day "") holds the currency alone. Any write (edit, import, FX reconcile,
+ * currency change) changes the steps from its date onwards.
  */
 export function timelineBasis(
   transactions: TimelineTransaction[],
   depotCurrency: string,
-): (day: string) => string {
+): BasisStep[] {
   const rows = transactions
     .map((t) => ({
       day: dayOf(t.date),
@@ -185,31 +190,26 @@ export function timelineBasis(
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const hash = createHash("sha1").update(depotCurrency);
   const digest = () => hash.copy().digest("base64url").slice(0, 16);
-  const before = digest();
-  // Change points: the basis from each transaction day on
-  const steps: Array<{ day: string; basis: string }> = [];
+  const steps: BasisStep[] = [{ day: "", basis: digest() }];
   for (const [i, { day, key }] of rows.entries()) {
     hash.update(`\n${key}`);
     if (rows[i + 1]?.day !== day) steps.push({ day, basis: digest() });
   }
-  return (day) => steps.findLast((step) => step.day <= day)?.basis ?? before;
+  return steps;
 }
 
 /**
- * The stored days that still hold: a gapless run from the first day of the timeline,
- * each on the current basis. Everything after the first mismatch is recomputed.
+ * First day whose basis differs between two step lists: days before it were computed
+ * on the same transactions. "" if everything changed, null if nothing did.
  */
-export function validSnapshots<T extends { date: string; basis: string }>(
-  rows: T[],
-  firstDay: string,
-  basisOn: (day: string) => string,
-): T[] {
-  let expected = firstDay;
-  let valid = 0;
-  for (const row of rows) {
-    if (row.date !== expected || row.basis !== basisOn(row.date)) break;
-    expected = dayOf(addDays(parseISO(row.date), 1));
-    valid++;
+export function firstChangedDay(stored: BasisStep[], current: BasisStep[]): string | null {
+  const length = Math.max(stored.length, current.length);
+  for (let i = 0; i < length; i++) {
+    const a = stored[i];
+    const b = current[i];
+    if (a?.day === b?.day && a?.basis === b?.basis) continue;
+    if (!a || !b) return (a ?? b).day;
+    return a.day < b.day ? a.day : b.day;
   }
-  return rows.slice(0, valid);
+  return null;
 }

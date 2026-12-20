@@ -12,13 +12,14 @@ import {
 
 import { type Prisma } from "@/generated/prisma/client";
 import { filterByRange } from "@/lib/chart-range";
-import { readSnapshots, saveSnapshots } from "@/lib/depot-snapshot";
+import { readSnapshot, saveSnapshot } from "@/lib/depot-snapshot";
 import {
   convertPrices,
   firstTradeByTicker,
   replayTimeline,
+  firstChangedDay,
   timelineBasis,
-  validSnapshots,
+  type BasisStep,
   type ChartPoint,
   type ListedPriceMap,
   type TimelineTransaction,
@@ -149,37 +150,42 @@ const running = new Map<string, Promise<ChartPoint[]>>();
 /**
  * The whole timeline: stored days that still hold, the rest computed in chunks with a
  * pause in between, so a first computation does not block the server for seconds.
- * Settled new days are stored.
+ * Settled days are stored.
  */
-async function computeWithSnapshots(
+async function computeWithSnapshot(
   depot: { id: string; currency: string },
   transactions: TimelineTransaction[],
-  basisOn: (day: string) => string,
+  basis: BasisStep[],
 ): Promise<ChartPoint[]> {
+  const cached = await readSnapshot(depot.id);
+  // Stored days before the first change of transactions, closes or FX rates still hold
+  const cutoff = cached
+    ? [firstChangedDay(cached.basis, basis), cached.staleFrom].filter((d) => d != null).sort()[0]
+    : "";
+  const stored = cached?.points.filter((p) => cutoff == null || p.date < cutoff) ?? [];
+
   const earliest = transactions.reduce((min, t) => (t.date < min ? t.date : min), new Date());
-  const stored = validSnapshots(await readSnapshots(depot.id), day(earliest), basisOn);
   const last = stored.at(-1);
   const start = last ? addDays(parseISO(last.date), 1) : startOfDay(earliest);
   const end = new Date();
-
   const fresh: ChartPoint[] = [];
   for (let from = start; from <= end; from = addDays(from, CHUNK_DAYS)) {
     if (fresh.length > 0) await new Promise((resolve) => setImmediate(resolve));
     const to = min([endOfDay(addDays(from, CHUNK_DAYS - 1)), end]);
     fresh.push(...(await computePerformanceTimeline(transactions, depot.currency, from, to)));
   }
+
+  const timeline = [...stored, ...fresh];
   const settled = day(subDays(end, SETTLE_DAYS));
-  await saveSnapshots(
-    depot.id,
-    day(start),
-    fresh.filter((p) => p.date <= settled),
-    basisOn,
-  );
-  return [...stored.map(({ basis: _, ...point }) => point), ...fresh];
+  const toStore = timeline.filter((p) => p.date <= settled);
+  if (cutoff != null || toStore.length !== stored.length) {
+    await saveSnapshot(depot.id, toStore, basis);
+  }
+  return timeline;
 }
 
 /**
- * Daily performance timeline of a depot, cached per day in DepotSnapshot. Concurrent
+ * Daily performance timeline of a depot, cached in DepotSnapshot. Concurrent
  * calls for the same depot and transactions share one computation.
  *
  * @param depot - Id and currency of the depot
@@ -194,14 +200,12 @@ export async function loadPerformanceTimeline(
   to?: Date,
 ): Promise<ChartPoint[]> {
   if (transactions.length === 0) return [];
-  const basisOn = timelineBasis(transactions, depot.currency);
+  const basis = timelineBasis(transactions, depot.currency);
   // The basis after the last transaction: another set of transactions computes apart
-  const key = `${depot.id}:${basisOn("9999-12-31")}`;
+  const key = `${depot.id}:${basis.at(-1)?.basis}`;
   let timeline = running.get(key);
   if (!timeline) {
-    timeline = computeWithSnapshots(depot, transactions, basisOn).finally(() =>
-      running.delete(key),
-    );
+    timeline = computeWithSnapshot(depot, transactions, basis).finally(() => running.delete(key));
     running.set(key, timeline);
   }
   return filterByRange(await timeline, { from: from && day(from), to: to && day(to) });
