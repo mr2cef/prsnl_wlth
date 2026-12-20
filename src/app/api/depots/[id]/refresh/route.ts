@@ -12,13 +12,14 @@ export const POST = apiRoute({ params: IdParams }, async ({ user, params }) => {
 
   // Per user: a viewer of a shared depot cannot block its owner, and one user with
   // several depots cannot multiply the load on Yahoo
-  const retryAfterMs = claimRefresh(user.id);
+  const key = `depot:${user.id}`;
+  const retryAfterMs = claimRefresh(key);
   if (retryAfterMs > 0) throw tooManyRequests("Refreshed recently", { retryAfterMs });
 
   try {
     await refreshDepotNow(depot);
   } catch (err) {
-    releaseRefresh(user.id);
+    releaseRefresh(key);
     throw err;
   }
   return { retryAfterMs: MANUAL_REFRESH_INTERVAL_MS };
