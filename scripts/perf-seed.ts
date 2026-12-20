@@ -37,6 +37,8 @@ function random(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+// One generator per series: a series that grows by a day keeps all earlier values and
+// does not shift the draws of the others, so runs on different days compare
 const rand = random(20201201);
 const between = (min: number, max: number) => min + rand() * (max - min);
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
@@ -49,11 +51,11 @@ function tradingDays(): Date[] {
 }
 
 /** A random walk with the given daily volatility, one value per day. */
-function walk(start: number, days: number, volatility: number): number[] {
+function walk(next: () => number, start: number, days: number, volatility: number): number[] {
   const values: number[] = [];
   let value = start;
   for (let i = 0; i < days; i++) {
-    value *= 1 + (rand() - 0.49) * 2 * volatility;
+    value *= 1 + (next() - 0.49) * 2 * volatility;
     values.push(value);
   }
   return values;
@@ -64,10 +66,12 @@ async function insertInBatches<T>(rows: T[], insert: (batch: T[]) => Promise<unk
 }
 
 async function main() {
-  rmSync("perf.db", { force: true });
+  // A journal left by an aborted run would be replayed into the fresh database
+  for (const suffix of ["", "-journal", "-wal", "-shm"])
+    rmSync(`perf.db${suffix}`, { force: true });
   execFileSync("npx", ["prisma", "migrate", "deploy"], {
     env: { ...process.env, DATABASE_URL: PERF_DB_URL },
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "inherit"],
   });
 
   const days = tradingDays();
@@ -76,7 +80,10 @@ async function main() {
 
   // FX history up to yesterday, like the closes Yahoo delivers
   const fx = Object.fromEntries(
-    Object.entries(FX_START).map(([c, start]) => [c, walk(start, days.length, 0.004)]),
+    Object.entries(FX_START).map(([c, start], i) => [
+      c,
+      walk(random(1000 + i), start, days.length, 0.004),
+    ]),
   ) as Record<keyof typeof FX_START, number[]>;
   const rateOn = (currency: string, day: Date) =>
     currency === PERF_DEPOT_CURRENCY
@@ -107,7 +114,7 @@ async function main() {
   ).map(({ currency, suffix }, i) => ({
     ticker: `PERF${String(i + 1).padStart(2, "0")}${suffix}`,
     currency,
-    closes: walk(between(15, 400), days.length + 1, 0.015),
+    closes: walk(random(i + 1), between(15, 400), days.length + 1, 0.015),
   }));
   await prisma.stock.createMany({
     data: stocks.map(({ ticker, currency }, i) => ({
@@ -128,7 +135,7 @@ async function main() {
         high: round(close * 1.01, 4),
         low: round(close * 0.99, 4),
         close,
-        volume: Math.round(between(1e4, 1e6)),
+        volume: Math.round(1e4 + ((close * 7919) % 1) * 1e6),
         currency,
       };
     }),
@@ -208,8 +215,9 @@ async function main() {
     });
   };
 
-  cash(days[0], 60000);
-  for (let month = 1; month * 21 < days.length; month++) cash(days[month * 21], 1000);
+  // Enough cash for all buys, so the balance never goes negative
+  cash(days[0], 90000);
+  for (let month = 1; month * 21 < days.length; month++) cash(days[month * 21], 1500);
   stocks.forEach((_, i) => trade("BUY", i, i * 6));
   for (let i = 0; i < 30; i++) trade("BUY", i % 40, 300 + i * 40);
   for (let i = 0; i < 12; i++) trade("SELL", (i * 3) % 40, 500 + i * 80);
