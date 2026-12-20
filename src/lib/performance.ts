@@ -145,7 +145,18 @@ async function computePerformanceTimeline(
 }
 
 const day = (date: Date) => format(date, "yyyy-MM-dd");
-const running = new Map<string, Promise<ChartPoint[]>>();
+/**
+ * A finished timeline is reused this long: dashboard, depot page and range switches ask
+ * again within seconds, and the recent days would be recomputed each time. Today's
+ * point may lag a quote refresh by this much; a new transaction changes the key.
+ */
+const REUSE_MS = 60_000;
+const timelines = new Map<string, Promise<ChartPoint[]>>();
+
+/** Drops reused timelines, so the next call reads DepotSnapshot again (load measurement). */
+export function forgetTimelines(): void {
+  timelines.clear();
+}
 
 /**
  * The whole timeline: stored days that still hold, the rest computed in chunks with a
@@ -185,8 +196,8 @@ async function computeWithSnapshot(
 }
 
 /**
- * Daily performance timeline of a depot, cached in DepotSnapshot. Concurrent
- * calls for the same depot and transactions share one computation.
+ * Daily performance timeline of a depot, cached in DepotSnapshot. Calls for the same
+ * depot and transactions share one computation, also for REUSE_MS after it finished.
  *
  * @param depot - Id and currency of the depot
  * @param transactions - All depot transactions
@@ -201,10 +212,15 @@ export async function loadPerformanceTimeline(
   const basis = timelineBasis(transactions, depot.currency);
   // The basis after the last transaction: another set of transactions computes apart
   const key = `${depot.id}:${basis.at(-1)?.basis}`;
-  let timeline = running.get(key);
+  let timeline = timelines.get(key);
   if (!timeline) {
-    timeline = computeWithSnapshot(depot, transactions, basis).finally(() => running.delete(key));
-    running.set(key, timeline);
+    const computed = computeWithSnapshot(depot, transactions, basis);
+    const forget = () => {
+      if (timelines.get(key) === computed) timelines.delete(key);
+    };
+    computed.then(() => setTimeout(forget, REUSE_MS).unref(), forget);
+    timelines.set(key, computed);
+    timeline = computed;
   }
   return filterByRange(await timeline, range);
 }
