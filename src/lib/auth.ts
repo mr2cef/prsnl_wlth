@@ -1,13 +1,31 @@
+import { getIP } from "@better-auth/core/utils/ip";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 
-import { changedPasswordUserId, signInEmail, signInSucceeded } from "@/lib/auth-hooks";
-import { clearFailedLogins, loginLockedFor, recordFailedLogin } from "@/lib/login-throttle";
+import {
+  allowedWithTemporaryPassword,
+  changedPasswordUserId,
+  signInEmail,
+  signInSucceeded,
+} from "@/lib/auth-hooks";
+import { claimLoginAttempt, clearLoginAttempts, loginThrottleKey } from "@/lib/login-throttle";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 import { prisma } from "./prisma";
+
+type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+
+/** Throttle key of a password sign-in from a client; null for anything else. */
+function signInThrottleKey(ctx: HookContext): string | null {
+  const email = signInEmail(ctx.path, ctx.body);
+  const source = ctx.request ?? ctx.headers;
+  // Server-side calls (no request) are not throttled
+  if (!email || !source) return null;
+  // Same resolution as the rate limiter, including TRUSTED_PROXIES
+  return loginThrottleKey(email, getIP(source, ctx.context.options));
+}
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
@@ -48,18 +66,25 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      const email = signInEmail(ctx.path, ctx.body);
-      if (email && loginLockedFor(email) > 0) {
+      const key = signInThrottleKey(ctx);
+      if (key && claimLoginAttempt(key) > 0) {
         throw new APIError("TOO_MANY_REQUESTS", {
           message: "Too many failed sign-ins. Try again in 15 minutes.",
         });
       }
+
+      // A temporary password only allows changing it: also no admin plugin endpoints
+      if (!allowedWithTemporaryPassword(ctx.path)) {
+        const session = await getSessionFromCtx(ctx);
+        if (session?.user.mustChangePassword) {
+          throw new APIError("FORBIDDEN", { message: "Password change required" });
+        }
+      }
     }),
     after: createAuthMiddleware(async (ctx) => {
-      const email = signInEmail(ctx.path, ctx.body);
-      if (email) {
-        if (signInSucceeded(ctx.context.returned)) clearFailedLogins(email);
-        else recordFailedLogin(email);
+      const key = signInThrottleKey(ctx);
+      if (key) {
+        if (signInSucceeded(ctx.context.returned)) clearLoginAttempts(key);
         return;
       }
 

@@ -20,6 +20,19 @@ export function signInEmail(path: string, body: unknown): string | null {
   return "email" in body && typeof body.email === "string" ? body.email : null;
 }
 
+// What the password change dialog needs; every other auth endpoint waits for a real password
+const TEMPORARY_PASSWORD_PATHS = new Set([
+  "/sign-in/email",
+  "/sign-out",
+  "/get-session",
+  "/change-password",
+]);
+
+/** Whether an auth endpoint may be used while the password must still be changed. */
+export function allowedWithTemporaryPassword(path: string): boolean {
+  return TEMPORARY_PASSWORD_PATHS.has(path);
+}
+
 /** Whether a sign-in request succeeded. */
 export function signInSucceeded(returned: unknown): boolean {
   return returnedUserId(returned) !== null;

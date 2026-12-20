@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { changedPasswordUserId, signInEmail, signInSucceeded } from "../auth-hooks";
+import {
+  allowedWithTemporaryPassword,
+  changedPasswordUserId,
+  signInEmail,
+  signInSucceeded,
+} from "../auth-hooks";
+
+describe("allowedWithTemporaryPassword", () => {
+  it("allows only what the password change needs", () => {
+    expect(allowedWithTemporaryPassword("/change-password")).toBe(true);
+    expect(allowedWithTemporaryPassword("/get-session")).toBe(true);
+    expect(allowedWithTemporaryPassword("/admin/impersonate-user")).toBe(false);
+    expect(allowedWithTemporaryPassword("/admin/set-user-password")).toBe(false);
+    expect(allowedWithTemporaryPassword("/update-user")).toBe(false);
+  });
+});
 
 describe("signInEmail", () => {
   it("returns the email of a password sign-in only", () => {
