@@ -14,7 +14,7 @@ npx prisma migrate dev --name <beschreibung>        # Schemaänderung
 npx tsx scripts/seed-admin.ts     # Admin admin@depot.local / admin1234 (muss beim ersten Login geändert werden)
 docker compose up -d --build      # Produktions-Image lokal (Dockerfile, docker/entrypoint.sh)
 npx tsx scripts/perf-seed.ts      # Lasttest-DB perf.db (am Tag der Messung neu anlegen)
-NODE_OPTIONS=--max-old-space-size=512 npx tsx scripts/perf-bench.ts   # Zeit, Heap, Event-Loop-Blockade je Pfad
+NODE_OPTIONS="--max-old-space-size=512 --expose-gc" npx tsx scripts/perf-bench.ts   # Zeit, Heap, Event-Loop-Blockade je Pfad
 ```
 
 Ein Stop-Hook führt `npm run check` aus, wenn Code geändert wurde. Ein PostToolUse-Hook formatiert jede bearbeitete Datei mit Prettier.
