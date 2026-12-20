@@ -10,8 +10,9 @@ on:
     # Weekly, so new queries also run against code nobody touched.
     - cron: "23 4 * * 1"
 
+# Per event, so a push to main does not cancel the weekly run (same ref).
 concurrency:
-  group: codeql-${{ github.ref }}
+  group: codeql-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
