@@ -10,8 +10,6 @@ import "./perf-db";
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
 
-import { addDays, isWeekend } from "date-fns";
-
 import { PERF_DB_URL, PERF_DEPOT_CURRENCY, PERF_USER_ID } from "./perf-db";
 import { Prisma } from "../src/generated/prisma/client";
 import { prisma } from "../src/lib/prisma";
@@ -46,7 +44,11 @@ const round = (value: number, digits: number) => Number(value.toFixed(digits));
 /** Weekdays from START to the day before TODAY: the closed trading days. */
 function tradingDays(): Date[] {
   const days: Date[] = [];
-  for (let d = START; d < TODAY; d = addDays(d, 1)) if (!isWeekend(d)) days.push(d);
+  // In UTC: date-fns steps in local time and would shift summer days to 23:00 UTC
+  for (let t = START.getTime(); t < TODAY.getTime(); t += 86_400_000) {
+    const day = new Date(t);
+    if (day.getUTCDay() % 6 !== 0) days.push(day);
+  }
   return days;
 }
 
