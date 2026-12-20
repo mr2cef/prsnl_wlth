@@ -2,7 +2,7 @@ import { tooManyRequests } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/handler";
 import { depotAccessWhere } from "@/lib/depot-access";
 import { prisma } from "@/lib/prisma";
-import { claimRefresh, releaseRefresh } from "@/lib/refresh-limit";
+import { claimRefresh, MANUAL_REFRESH_INTERVAL_MS, releaseRefresh } from "@/lib/refresh-limit";
 import { fetchAndUpsertCalendarEvents } from "@/lib/stock/dividend-events";
 
 const RATE_LIMIT_DELAY_MS = 1000;
@@ -32,7 +32,7 @@ export const POST = apiRoute({}, async ({ user }) => {
       await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_DELAY_MS));
     }
 
-    return { ok: true, refreshed: tickers.length };
+    return { retryAfterMs: MANUAL_REFRESH_INTERVAL_MS };
   } catch (err) {
     releaseRefresh(key);
     throw err;

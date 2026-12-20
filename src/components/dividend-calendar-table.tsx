@@ -1,8 +1,7 @@
 "use client";
 
+import { format } from "date-fns";
 import { RefreshCw } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
@@ -16,8 +15,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Money } from "@/components/value";
-import { api, toastError } from "@/lib/api-client";
+import { api } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
+import { useLimitedRefresh } from "@/lib/use-limited-refresh";
+import { cn } from "@/lib/utils";
 
 export interface DividendRow {
   ticker: string;
@@ -31,21 +32,10 @@ export interface DividendRow {
 }
 
 export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
-  const router = useRouter();
-  const [refreshing, setRefreshing] = useState(false);
-
-  async function handleRefresh() {
-    setRefreshing(true);
-    try {
-      await api.dividends.refresh();
-      router.refresh();
-    } catch (err) {
-      // The calendar keeps showing the cached dividends
-      toastError(err, "Could not refresh dividends");
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const { refresh, pending, nextAt } = useLimitedRefresh(api.dividends.refresh, {
+    success: "Dividends refreshed",
+    failure: "Could not refresh dividends",
+  });
 
   return (
     <>
@@ -55,11 +45,14 @@ export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
           <Button
             variant="ghost"
             size="icon"
-            onClick={handleRefresh}
-            disabled={refreshing}
+            onClick={refresh}
+            disabled={pending || nextAt !== null}
             aria-label="Refresh dividend data"
+            title={
+              nextAt ? `Next refresh from ${format(nextAt, "HH:mm")}` : "Refresh dividend data"
+            }
           >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            <RefreshCw className={cn("h-4 w-4", pending && "animate-spin")} />
           </Button>
         }
       />
