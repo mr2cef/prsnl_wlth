@@ -1,9 +1,10 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 
-import { changedPasswordUserId } from "@/lib/auth-hooks";
+import { changedPasswordUserId, signInEmail, signInSucceeded } from "@/lib/auth-hooks";
+import { clearFailedLogins, loginLockedFor, recordFailedLogin } from "@/lib/login-throttle";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 import { prisma } from "./prisma";
@@ -37,9 +38,24 @@ export const auth = betterAuth({
     }),
   ],
   hooks: {
-    // A successful password change lifts the must-change flag. Done here, not by the
-    // client, so the flag cannot be cleared without actually changing the password.
+    before: createAuthMiddleware(async (ctx) => {
+      const email = signInEmail(ctx.path, ctx.body);
+      if (email && loginLockedFor(email) > 0) {
+        throw new APIError("TOO_MANY_REQUESTS", {
+          message: "Too many failed sign-ins. Try again in 15 minutes.",
+        });
+      }
+    }),
     after: createAuthMiddleware(async (ctx) => {
+      const email = signInEmail(ctx.path, ctx.body);
+      if (email) {
+        if (signInSucceeded(ctx.context.returned)) clearFailedLogins(email);
+        else recordFailedLogin(email);
+        return;
+      }
+
+      // A successful password change lifts the must-change flag. Done here, not by the
+      // client, so the flag cannot be cleared without actually changing the password.
       const userId = changedPasswordUserId(ctx.path, ctx.context.returned);
       if (!userId) return;
       try {
