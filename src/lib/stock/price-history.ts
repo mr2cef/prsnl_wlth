@@ -59,6 +59,16 @@ export async function backfillPrices(
     currency,
   }));
 
+  // Only a close that is new or different outdates stored timelines, not a re-download
+  const closeKey = (close: number | null, cur: string) => `${close}|${cur}`;
+  const known = new Map(
+    (await readCachedPrices(ticker, from, to)).map((r) => [
+      r.date.getTime(),
+      closeKey(r.close?.toNumber() ?? null, r.currency),
+    ]),
+  );
+  const firstChange = rows.find((r) => known.get(r.date.getTime()) !== closeKey(r.close, currency));
+
   await ensureStocks([ticker]);
   await prisma.$transaction(
     rows.map(({ date, ...prices }) =>
@@ -69,8 +79,9 @@ export async function backfillPrices(
       }),
     ),
   );
-  // Stored timelines of depots with this ticker may have valued these days without them
-  await discardSnapshots({ transactions: { some: { ticker } } }, rows[0].date);
+  if (firstChange) {
+    await discardSnapshots({ transactions: { some: { ticker } } }, firstChange.date);
+  }
   return rows.flatMap((r) => (r.close != null ? [{ date: r.date, close: r.close, currency }] : []));
 }
 

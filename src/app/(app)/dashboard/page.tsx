@@ -9,7 +9,7 @@ import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
 import { Button } from "@/components/ui/button";
 import { summarizeByCurrency } from "@/lib/depot-summary";
 import { loadDepotValuation } from "@/lib/depot-valuation";
-import { computePerformanceTimeline } from "@/lib/performance";
+import { loadPerformanceTimeline } from "@/lib/performance";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 
@@ -31,11 +31,7 @@ export default async function DashboardPage() {
   const depots = await Promise.all(
     myDepots.map(async (depot) => {
       const { transactions, valuation } = await loadDepotValuation(depot);
-      const sparklineData = await computePerformanceTimeline(
-        transactions,
-        depot.currency,
-        thirtyDaysAgo,
-      );
+      const sparklineData = await loadPerformanceTimeline(depot, transactions, thirtyDaysAgo);
       return { depot, valuation, sparklineData };
     }),
   );

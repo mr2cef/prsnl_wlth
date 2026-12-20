@@ -61,6 +61,30 @@ export function firstTradeByTicker(transactions: TimelineTransaction[]): Map<str
   return first;
 }
 
+/**
+ * Tickers that matter from `start` on, with their first trade: all traded ones except
+ * those sold out for good before `start`. Their closes after the sale are not needed,
+ * and their coverage must not trigger downloads. An oversell is skipped as in replayTimeline.
+ */
+export function tickersFrom(transactions: TimelineTransaction[], start: Date): Map<string, Date> {
+  const held = new Map<string, Prisma.Decimal>();
+  const lastTrade = new Map<string, Date>();
+  const sorted = [...transactions].sort((a, b) => a.date.getTime() - b.date.getTime());
+  for (const { type, ticker, quantity, date } of sorted) {
+    if ((type !== "BUY" && type !== "SELL") || ticker == null || quantity == null) continue;
+    const current = held.get(ticker) ?? new Prisma.Decimal(0);
+    const next = type === "BUY" ? current.plus(quantity) : current.minus(quantity);
+    if (!next.isNegative()) held.set(ticker, next);
+    lastTrade.set(ticker, date);
+  }
+  const first = firstTradeByTicker(transactions);
+  for (const [ticker, qty] of held) {
+    const last = lastTrade.get(ticker);
+    if (qty.isZero() && last && last < start) first.delete(ticker);
+  }
+  return first;
+}
+
 /** Latest close per ticker dated before the given day, as the starting value. */
 function closesBefore(prices: PriceMap, dateStr: string): Map<string, Prisma.Decimal> {
   const result = new Map<string, Prisma.Decimal>();
@@ -166,7 +190,7 @@ export interface BasisStep {
 /**
  * Fingerprint of what each day of the timeline depends on besides prices: the depot
  * currency and every transaction up to that day, as steps on the transaction days. The
- * first step (day "") holds the currency alone. Any write (edit, import, FX reconcile,
+ * first step (day "") holds what applies to all days: currency and deposit rule. Any write (edit, import, FX reconcile,
  * currency change) changes the steps from its date onwards.
  */
 export function timelineBasis(
@@ -188,7 +212,8 @@ export function timelineBasis(
       ].join("|"),
     }))
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  const hash = createHash("sha1").update(depotCurrency);
+  // Whether deposits count as invested depends on all transactions, not those up to a day
+  const hash = createHash("sha1").update(`${depotCurrency}|${investsFromDeposits(transactions)}`);
   const digest = () => hash.copy().digest("base64url").slice(0, 16);
   const steps: BasisStep[] = [{ day: "", basis: digest() }];
   for (const [i, { day, key }] of rows.entries()) {

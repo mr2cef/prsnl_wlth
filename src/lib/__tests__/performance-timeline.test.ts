@@ -8,6 +8,7 @@ import {
   firstTradeByTicker,
   replayTimeline,
   firstChangedDay,
+  tickersFrom,
   timelineBasis,
   type PriceMap,
   type TimelineTransaction,
@@ -187,5 +188,36 @@ describe("timelineBasis and firstChangedDay", () => {
 
   it("finds everything changed with the depot currency", () => {
     expect(firstChangedDay(basis, timelineBasis(txns, "USD"))).toBe("");
+  });
+});
+
+describe("tickersFrom", () => {
+  const start = new Date(2026, 0, 10);
+
+  it("drops a ticker sold out before the start", () => {
+    const txns = [on(1, trade("BUY", "AAPL", 2, 100)), on(5, trade("SELL", "AAPL", 2, 110))];
+    expect(tickersFrom(txns, start).has("AAPL")).toBe(false);
+  });
+
+  it("keeps a ticker still held or sold out from the start on", () => {
+    const txns = [
+      on(1, trade("BUY", "AAPL", 2, 100)),
+      on(1, trade("BUY", "MSFT", 1, 300)),
+      on(12, trade("SELL", "MSFT", 1, 310)),
+    ];
+    expect([...tickersFrom(txns, start).keys()].sort()).toEqual(["AAPL", "MSFT"]);
+  });
+
+  it("keeps a ticker after an oversell, which replayTimeline skips", () => {
+    const txns = [on(1, trade("BUY", "AAPL", 2, 100)), on(5, trade("SELL", "AAPL", 3, 110))];
+    expect(tickersFrom(txns, start).get("AAPL")).toEqual(new Date(2026, 0, 1));
+  });
+});
+
+describe("timelineBasis deposit rule", () => {
+  it("changes every day when the first deposit is added", () => {
+    const buys = [on(5, trade("BUY", "AAPL", 2, 100))];
+    const withDeposit = [...buys, on(20, cash("CASH_IN", 1000))];
+    expect(firstChangedDay(timelineBasis(buys, "EUR"), timelineBasis(withDeposit, "EUR"))).toBe("");
   });
 });

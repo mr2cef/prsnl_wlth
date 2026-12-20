@@ -15,7 +15,7 @@ import { PERF_USER_ID } from "./perf-db";
 import { findDepotForUser } from "../src/lib/depot-access";
 import { loadDepotValuation } from "../src/lib/depot-valuation";
 import { computeHoldings } from "../src/lib/holdings";
-import { computePerformanceTimeline, loadPerformanceTimeline } from "../src/lib/performance";
+import { loadPerformanceTimeline } from "../src/lib/performance";
 import { prisma } from "../src/lib/prisma";
 import { isoDay } from "../src/lib/stock/fx-history";
 import { getOldestFxTimestamp } from "../src/lib/stock/fx-rate";
@@ -61,11 +61,7 @@ const PATHS: Record<string, () => Promise<unknown>> = {
   dashboard: async () => {
     const depot = await loadDepot();
     const { transactions, valuation } = await loadDepotValuation(depot);
-    const sparkline = await computePerformanceTimeline(
-      transactions,
-      depot.currency,
-      subDays(new Date(), 30),
-    );
+    const sparkline = await loadPerformanceTimeline(depot, transactions, subDays(new Date(), 30));
     return { valuation, sparkline };
   },
   "depot page": async () => {

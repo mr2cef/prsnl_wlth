@@ -15,7 +15,7 @@ import { filterByRange } from "@/lib/chart-range";
 import { readSnapshot, saveSnapshot } from "@/lib/depot-snapshot";
 import {
   convertPrices,
-  firstTradeByTicker,
+  tickersFrom,
   replayTimeline,
   firstChangedDay,
   timelineBasis,
@@ -127,7 +127,7 @@ async function loadRates(prices: ListedPriceMap, depotCurrency: string) {
  * @param from - Optional start date for the range
  * @param to - Optional end date for the range
  */
-export async function computePerformanceTimeline(
+async function computePerformanceTimeline(
   transactions: TimelineTransaction[],
   depotCurrency: string,
   from?: Date,
@@ -139,7 +139,7 @@ export async function computePerformanceTimeline(
   const start = startOfDay(from ?? earliest);
   const end = to ?? new Date();
   if (start > end) return [];
-  const prices = await loadPrices(firstTradeByTicker(transactions), start, end);
+  const prices = await loadPrices(tickersFrom(transactions, start), start, end);
   const converted = convertPrices(prices, await loadRates(prices, depotCurrency));
   return replayTimeline(transactions, eachDayOfInterval({ start, end }), converted);
 }
@@ -179,7 +179,7 @@ async function computeWithSnapshot(
   const settled = day(subDays(end, SETTLE_DAYS));
   const toStore = timeline.filter((p) => p.date <= settled);
   if (cutoff != null || toStore.length !== stored.length) {
-    await saveSnapshot(depot.id, toStore, basis);
+    await saveSnapshot(depot.id, toStore, basis, cached?.staleFrom ?? null);
   }
   return timeline;
 }
