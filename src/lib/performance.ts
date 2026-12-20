@@ -11,7 +11,7 @@ import {
 } from "date-fns";
 
 import { type Prisma } from "@/generated/prisma/client";
-import { filterByRange } from "@/lib/chart-range";
+import { filterByRange, type DateRange } from "@/lib/chart-range";
 import { readSnapshot, saveSnapshot } from "@/lib/depot-snapshot";
 import {
   convertPrices,
@@ -190,14 +190,12 @@ async function computeWithSnapshot(
  *
  * @param depot - Id and currency of the depot
  * @param transactions - All depot transactions
- * @param from - Optional start date for the range
- * @param to - Optional end date for the range
+ * @param range - Inclusive "YYYY-MM-DD" bounds, open if missing
  */
 export async function loadPerformanceTimeline(
   depot: { id: string; currency: string },
   transactions: TimelineTransaction[],
-  from?: Date,
-  to?: Date,
+  range: DateRange = {},
 ): Promise<ChartPoint[]> {
   if (transactions.length === 0) return [];
   const basis = timelineBasis(transactions, depot.currency);
@@ -208,5 +206,5 @@ export async function loadPerformanceTimeline(
     timeline = computeWithSnapshot(depot, transactions, basis).finally(() => running.delete(key));
     running.set(key, timeline);
   }
-  return filterByRange(await timeline, { from: from && day(from), to: to && day(to) });
+  return filterByRange(await timeline, range);
 }

@@ -1,4 +1,4 @@
-import { format, subMonths, subYears } from "date-fns";
+import { format, subDays, subMonths, subYears } from "date-fns";
 
 /** Time ranges of every chart, so all charts offer the same choice. */
 export const RANGE_PRESETS = ["1M", "3M", "6M", "1Y", "5Y", "10Y", "All"] as const;
@@ -24,6 +24,14 @@ const PRESET_START: Record<RangePreset, (today: Date) => Date | null> = {
 export function presetRange(preset: RangePreset, today = new Date()): DateRange {
   const start = PRESET_START[preset](today);
   return start ? { from: format(start, "yyyy-MM-dd") } : {};
+}
+
+/** Ranges up to this many days come with a point per day, longer ones with one per week. */
+export const MAX_DAILY_DAYS = 400;
+
+/** Start of the longest range that still comes daily, ending today. */
+export function dailyRangeStart(today = new Date()): string {
+  return format(subDays(today, MAX_DAILY_DAYS - 1), "yyyy-MM-dd");
 }
 
 /** Points within the range. Empty if none fall into it, never a silent fallback. */
