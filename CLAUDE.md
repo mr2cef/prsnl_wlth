@@ -40,7 +40,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Summen je Währung fürs Dashboard: `summarizeByCurrency()` (`src/lib/depot-summary.ts`)
 - Aktien in Tabellen (Kennzahlen + Sparkline): `loadStockRows()` (`src/lib/stock/stock-rows.ts`); Aktienseite: `loadStockPage()` (`src/lib/stock/stock-page.ts`)
 - Gruppieren: `groupBy()` (`src/lib/utils.ts`), nicht `Map.groupBy` (erst ab Node 21); Element in Set an/aus: `toggled()` (`src/lib/utils.ts`)
-- Performance-Verlauf: `computePerformanceTimeline()` (`src/lib/performance.ts`) lädt Kurse, `convertPrices()` und `replayTimeline()` (`src/lib/performance-timeline.ts`) rechnen rein
+- Performance-Verlauf: `loadPerformanceTimeline()` (`src/lib/performance.ts`) mit Tages-Cache in `DepotSnapshot` (`src/lib/depot-snapshot.ts`, gültig über `timelineBasis()`/`validSnapshots()`), `computePerformanceTimeline()` rechnet einen Zeitraum ohne Cache, `convertPrices()` und `replayTimeline()` (`src/lib/performance-timeline.ts`) rechnen rein. Wer Kurse oder FX-Kurse vergangener Tage schreibt, ruft `discardSnapshots()` auf
 - Yahoo-Kurse in Pence u. ä.: `toMajorUnit()`, `majorCurrency()` (`src/lib/stock/minor-unit.ts`) an jeder Stelle, an der Yahoo-Daten hereinkommen
 - Zeiträume für Charts: `RANGE_PRESETS`, `presetRange()`, `filterByRange()` (`src/lib/chart-range.ts`)
 - API aus Client-Komponenten: `api.<bereich>.<aktion>()`, `ApiError`, `errorMessage()`, `toastError()` für Fehler ohne eigene Anzeige, `pollUntil()` (`src/lib/api-client.ts`); Daten im Client nachladen: `useLoad()` mit `SEARCH_DEBOUNCE_MS` für Suchen (`src/lib/use-load.ts`); Änderung per Button mit Fehler und Busy-Zustand: `useAction()` (`src/lib/use-action.ts`), Formulare mit Ergebnis über `useActionState`; Dialog offen halten, solange der Inhalt arbeitet: `useBusyGuard()` (`src/lib/use-busy-guard.ts`)
@@ -54,7 +54,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 
 ## Architekturentscheidungen
 
-- Das Transaktionslog ist die einzige Quelle der Wahrheit. Holdings, WACB, P&L und Cash werden daraus berechnet. Kein Cash-Konto, keine Snapshot-Tabelle.
+- Das Transaktionslog ist die einzige Quelle der Wahrheit. Holdings, WACB, P&L und Cash werden daraus berechnet. Kein Cash-Konto. `DepotSnapshot` ist nur ein Cache des Performance-Verlaufs: Ein Tag gilt, solange der Fingerabdruck aus Depotwährung und Transaktionen bis zu diesem Tag passt, und darf jederzeit gelöscht werden.
 - `Transaction.ticker`/`quantity` sind nullable (CASH_IN, CASH_OUT, DIVIDEND).
 - FX: aktueller Wert zum aktuellen Kurs (`FxRateCache`), Einstand, Cash und Dividenden zum `Transaction.fxRate` des Handelstags (Tageskurse in `FxRateHistory`). Jeder Schreibpfad setzt `fxRate`; ohne Kurs wird nicht gespeichert (503). Ein Wechsel der Depotwährung rechnet alle `fxRate` neu. Keine interaktiven `$transaction(async tx => …)`: Der SQLite-Adapter sperrt nur `BEGIN`, Abfragen anderer Requests landen sonst in der offenen Transaktion. Bestandsdaten: `npx tsx scripts/backfill-fx-rates.ts`.
 - Kurse nach SWR (`getCachedQuoteSWR`): Renders blockieren nie, Skeleton und danach Polling.
