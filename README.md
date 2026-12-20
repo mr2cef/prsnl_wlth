@@ -55,11 +55,11 @@ Copy `.env.example` to `.env`. All three variables are required; in production t
 
 Optional:
 
-| Variable          | Meaning                                                                                                                                                                                                                                  | Example         |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `TRUSTED_PROXIES` | Addresses or CIDR ranges of the reverse proxy, comma-separated. The login rate limit (3 attempts per 10 s per IP) then takes the client address from `X-Forwarded-For`. In Docker the proxy on the host connects from the bridge network | `172.16.0.0/12` |
+| Variable          | Meaning                                                                                                                                                                                                                                                                                                                                       | Example         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `TRUSTED_PROXIES` | Addresses or CIDR ranges of your reverse proxies, comma-separated. The login rate limit (3 attempts per 10 s per IP) then takes the client address from `X-Forwarded-For`, skipping these proxies from the right. The proxy must set the header (Caddy does by default; nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`) | `172.16.0.0/12` |
 
-Without `TRUSTED_PROXIES`, the rate limit only uses `X-Forwarded-For` when it holds exactly one address, which a client can set itself. Independently, an account is locked for 15 minutes after 10 failed sign-ins.
+Without `TRUSTED_PROXIES`, the rate limit only uses `X-Forwarded-For` when it holds exactly one address, which a client can set itself. List only proxies that appear in that header: if the proxy does not send it, Next.js fills in the connecting address (in Docker the bridge gateway), and trusting that would put all clients into one bucket. Independently, one email is locked for 15 minutes after 10 failed sign-ins from the same IP.
 
 ## Local development
 
