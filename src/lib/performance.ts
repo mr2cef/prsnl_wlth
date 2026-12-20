@@ -1,10 +1,25 @@
-import { eachDayOfInterval, max, startOfDay, subDays } from "date-fns";
+import {
+  addDays,
+  eachDayOfInterval,
+  endOfDay,
+  format,
+  max,
+  min,
+  parseISO,
+  startOfDay,
+  subDays,
+} from "date-fns";
 
 import { type Prisma } from "@/generated/prisma/client";
+import { filterByRange } from "@/lib/chart-range";
+import { readSnapshot, saveSnapshot } from "@/lib/depot-snapshot";
 import {
   convertPrices,
-  firstTradeByTicker,
+  tickersFrom,
   replayTimeline,
+  firstChangedDay,
+  timelineBasis,
+  type BasisStep,
   type ChartPoint,
   type ListedPriceMap,
   type TimelineTransaction,
@@ -14,8 +29,10 @@ import { downloadOnce } from "@/lib/stock/download-once";
 import { isoDay, loadTradeDayRates } from "@/lib/stock/fx-history";
 import { backfillPrices, needsBackfill } from "@/lib/stock/price-history";
 
-/** Look-back for the starting close, so a weekend or holiday at the start has a price. */
-const SEED_DAYS = 14;
+/** Recent days are recomputed on every call: their closes and FX rates may still change. */
+const SETTLE_DAYS = 7;
+/** Days computed in one go before other requests get a turn. */
+const CHUNK_DAYS = 90;
 
 /**
  * Loads the closes of the traded tickers from the cache, backfilling from Yahoo where it
@@ -32,15 +49,31 @@ async function loadPrices(
   const prices: ListedPriceMap = new Map(tickers.map((t) => [t, new Map()]));
   if (tickers.length === 0) return prices;
 
-  const readCloses = async (where: Prisma.PriceCacheWhereInput) => {
-    const rows = await prisma.priceCache.findMany({
-      where: { ...where, date: { gte: subDays(from, SEED_DAYS), lte: to } },
-      select: { ticker: true, date: true, close: true, currency: true },
-    });
+  const select = { ticker: true, date: true, close: true, currency: true } as const;
+  const addCloses = (rows: Prisma.PriceCacheGetPayload<{ select: typeof select }>[]) => {
     for (const { ticker, date, close, currency } of rows) {
       if (close != null) prices.get(ticker)?.set(isoDay(date), { close, currency });
     }
   };
+  const readCloses = async (where: Prisma.PriceCacheWhereInput) =>
+    addCloses(
+      await prisma.priceCache.findMany({
+        where: { ...where, date: { gte: from, lte: to } },
+        select,
+      }),
+    );
+  // The last close before the range carries in, so a range starts where the whole
+  // timeline would be on that day, also after a gap in the closes
+  const seeds = await Promise.all(
+    tickers.map((ticker) =>
+      prisma.priceCache.findFirst({
+        where: { ticker, date: { lt: from }, close: { not: null } },
+        orderBy: { date: "desc" },
+        select,
+      }),
+    ),
+  );
+  addCloses(seeds.filter((row) => row != null));
   await readCloses({ ticker: { in: tickers } });
 
   for (const [ticker, firstTrade] of firstTrades) {
@@ -94,7 +127,7 @@ async function loadRates(prices: ListedPriceMap, depotCurrency: string) {
  * @param from - Optional start date for the range
  * @param to - Optional end date for the range
  */
-export async function computePerformanceTimeline(
+async function computePerformanceTimeline(
   transactions: TimelineTransaction[],
   depotCurrency: string,
   from?: Date,
@@ -106,7 +139,74 @@ export async function computePerformanceTimeline(
   const start = startOfDay(from ?? earliest);
   const end = to ?? new Date();
   if (start > end) return [];
-  const prices = await loadPrices(firstTradeByTicker(transactions), start, end);
+  const prices = await loadPrices(tickersFrom(transactions, start), start, end);
   const converted = convertPrices(prices, await loadRates(prices, depotCurrency));
   return replayTimeline(transactions, eachDayOfInterval({ start, end }), converted);
+}
+
+const day = (date: Date) => format(date, "yyyy-MM-dd");
+const running = new Map<string, Promise<ChartPoint[]>>();
+
+/**
+ * The whole timeline: stored days that still hold, the rest computed in chunks with a
+ * pause in between, so a first computation does not block the server for seconds.
+ * Settled days are stored.
+ */
+async function computeWithSnapshot(
+  depot: { id: string; currency: string },
+  transactions: TimelineTransaction[],
+  basis: BasisStep[],
+): Promise<ChartPoint[]> {
+  const cached = await readSnapshot(depot.id);
+  // Stored days before the first change of transactions, closes or FX rates still hold
+  const cutoff = cached
+    ? [firstChangedDay(cached.basis, basis), cached.staleFrom].filter((d) => d != null).sort()[0]
+    : "";
+  const stored = cached?.points.filter((p) => cutoff == null || p.date < cutoff) ?? [];
+
+  const earliest = transactions.reduce((min, t) => (t.date < min ? t.date : min), new Date());
+  const last = stored.at(-1);
+  const start = last ? addDays(parseISO(last.date), 1) : startOfDay(earliest);
+  const end = new Date();
+  const fresh: ChartPoint[] = [];
+  for (let from = start; from <= end; from = addDays(from, CHUNK_DAYS)) {
+    if (fresh.length > 0) await new Promise((resolve) => setImmediate(resolve));
+    const to = min([endOfDay(addDays(from, CHUNK_DAYS - 1)), end]);
+    fresh.push(...(await computePerformanceTimeline(transactions, depot.currency, from, to)));
+  }
+
+  const timeline = [...stored, ...fresh];
+  const settled = day(subDays(end, SETTLE_DAYS));
+  const toStore = timeline.filter((p) => p.date <= settled);
+  if (cutoff != null || toStore.length !== stored.length) {
+    await saveSnapshot(depot.id, toStore, basis, cached?.staleFrom ?? null);
+  }
+  return timeline;
+}
+
+/**
+ * Daily performance timeline of a depot, cached in DepotSnapshot. Concurrent
+ * calls for the same depot and transactions share one computation.
+ *
+ * @param depot - Id and currency of the depot
+ * @param transactions - All depot transactions
+ * @param from - Optional start date for the range
+ * @param to - Optional end date for the range
+ */
+export async function loadPerformanceTimeline(
+  depot: { id: string; currency: string },
+  transactions: TimelineTransaction[],
+  from?: Date,
+  to?: Date,
+): Promise<ChartPoint[]> {
+  if (transactions.length === 0) return [];
+  const basis = timelineBasis(transactions, depot.currency);
+  // The basis after the last transaction: another set of transactions computes apart
+  const key = `${depot.id}:${basis.at(-1)?.basis}`;
+  let timeline = running.get(key);
+  if (!timeline) {
+    timeline = computeWithSnapshot(depot, transactions, basis).finally(() => running.delete(key));
+    running.set(key, timeline);
+  }
+  return filterByRange(await timeline, { from: from && day(from), to: to && day(to) });
 }

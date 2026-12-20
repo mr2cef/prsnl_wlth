@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { discardSnapshots } from "@/lib/depot-snapshot";
 import { prisma } from "@/lib/prisma";
 
 import { downloadOnce } from "./download-once";
@@ -43,8 +44,18 @@ async function readSeries(from: string, to: string, start: Date, end: Date): Pro
   return new Map(rows.map((r) => [isoDay(r.date), r.rate.toNumber()]));
 }
 
-/** Loads daily closes of the pair from Yahoo into FxRateHistory. */
-async function backfillSeries(from: string, to: string, start: Date, end: Date): Promise<void> {
+/**
+ * Loads daily closes of the pair from Yahoo into FxRateHistory. Stored timelines of depots
+ * in `to` are outdated from the first rate that is new or different from `known`; closes
+ * convert by their listing currency, so any depot in `to` may use the pair.
+ */
+async function backfillSeries(
+  from: string,
+  to: string,
+  start: Date,
+  end: Date,
+  known: FxSeries,
+): Promise<void> {
   const { meta, quotes } = await yahoo.chart(`${from}${to}=X`, {
     period1: start,
     period2: new Date(end.getTime() + MS_PER_DAY),
@@ -67,6 +78,8 @@ async function backfillSeries(from: string, to: string, start: Date, end: Date):
       }),
     ),
   );
+  const firstChange = closes.find(({ date, rate }) => known.get(isoDay(date)) !== rate);
+  if (firstChange) await discardSnapshots({ currency: to }, firstChange.date);
 }
 
 /**
@@ -98,7 +111,7 @@ export async function getFxSeries(
     return !series.has(key) && key < today && latest < key;
   });
   if (awaitingClose || missing || needsBackfill(series.size, since, end)) {
-    const download = () => backfillSeries(from, to, since, end);
+    const download = () => backfillSeries(from, to, since, end, series);
     try {
       await (awaitingClose
         ? download()
