@@ -18,8 +18,14 @@ export const DateRangeQuery = z.object({
 
 /** Search queries shorter than this return no results. */
 export const MIN_SEARCH_LENGTH = 2;
-// Bounded: the query goes into a LIKE scan of the user table and out to Yahoo
-export const SearchQuery = z.object({ q: z.string().trim().max(100).default("") });
+// Cut, not refused: the query goes into a LIKE scan of the user table and out to Yahoo
+export const SearchQuery = z.object({
+  q: z
+    .string()
+    .trim()
+    .default("")
+    .transform((q) => q.slice(0, 100)),
+});
 
 // ─── Request bodies (shared with src/lib/api-client.ts) ───────────────────────
 
