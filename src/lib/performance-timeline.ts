@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { format } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
+import { MAX_DAILY_DAYS } from "@/lib/chart-range";
 import { applyCashFlow, investsFromDeposits, NO_CASH_FLOWS, type TxnInput } from "@/lib/holdings";
 
 export interface ChartPoint {
@@ -239,9 +240,6 @@ export function firstChangedDay(stored: BasisStep[], current: BasisStep[]): stri
   return null;
 }
 
-/** Up to this many days a timeline keeps every day: a 1Y range stays daily. */
-const MAX_DAILY_POINTS = 400;
-
 /**
  * Fewer points for a long range: one per ISO week, its last day. The first and last day
  * and every day with a transaction stay, so steps in invested capital show where they happen.
@@ -250,7 +248,7 @@ export function thinTimeline(
   points: ChartPoint[],
   transactions: Pick<TimelineTransaction, "date">[],
 ): ChartPoint[] {
-  if (points.length <= MAX_DAILY_POINTS) return points;
+  if (points.length <= MAX_DAILY_DAYS) return points;
   const tradeDays = new Set(transactions.map((t) => dayOf(t.date)));
   // Monday-based week number since 1970-01-01, a Thursday; date-fns per point took 40 ms
   const week = (day: string) => Math.floor((Date.parse(day) / 86_400_000 + 3) / 7);

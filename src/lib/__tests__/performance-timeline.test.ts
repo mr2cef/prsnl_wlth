@@ -2,6 +2,7 @@ import { eachDayOfInterval, format } from "date-fns";
 import { describe, expect, it } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
+import { MAX_DAILY_DAYS } from "@/lib/chart-range";
 
 import {
   convertPrices,
@@ -238,9 +239,13 @@ describe("thinTimeline", () => {
       dividendAccumulated: 0,
     }));
 
-  it("keeps every day up to a year", () => {
-    const points = series("2025-01-01", 367);
+  it("keeps every day up to MAX_DAILY_DAYS, so 1Y in a leap year stays daily", () => {
+    const points = series("2024-01-01", MAX_DAILY_DAYS);
     expect(thinTimeline(points, [])).toBe(points);
+  });
+
+  it("thins from one day more", () => {
+    expect(thinTimeline(series("2024-01-01", MAX_DAILY_DAYS + 1), []).length).toBeLessThan(70);
   });
 
   it("keeps one day per week of a longer range, plus first and last day", () => {

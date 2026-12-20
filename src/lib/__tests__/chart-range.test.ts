@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterByRange, presetRange } from "../chart-range";
+import { dailyRangeStart, filterByRange, presetRange } from "../chart-range";
 
 const points = ["2026-01-01", "2026-06-01", "2026-12-01"].map((date) => ({ date }));
 
@@ -14,6 +14,14 @@ describe("presetRange", () => {
 
   it("leaves All unbounded", () => {
     expect(presetRange("All", today)).toEqual({});
+  });
+});
+
+describe("dailyRangeStart", () => {
+  it("covers 1Y, so every preset up to a year loads daily", () => {
+    const today = new Date(2028, 11, 31); // 1Y spans 367 days after the leap day
+    const from = presetRange("1Y", today).from ?? "";
+    expect(dailyRangeStart(today) <= from).toBe(true);
   });
 });
 

@@ -12,7 +12,14 @@ import { SegmentedControl } from "@/components/segmented-control";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api-client";
-import { presetRange, RANGE_PRESETS, type DateRange, type RangePreset } from "@/lib/chart-range";
+import {
+  dailyRangeStart,
+  filterByRange,
+  presetRange,
+  RANGE_PRESETS,
+  type DateRange,
+  type RangePreset,
+} from "@/lib/chart-range";
 import { useLoad } from "@/lib/use-load";
 
 interface DepotPerformanceSectionProps {
@@ -34,14 +41,16 @@ export function DepotPerformanceSection({
   const [option, setOption] = useState<RangeOption>("All");
   const [custom, setCustom] = useState<DateRange>({});
   const [showCustom, setShowCustom] = useState(false);
-  // The server cuts the range and thins long ones, so a long range loads fewer points
   const range = option === "Custom" ? custom : presetRange(option);
-  const key = `${depotId}:${refreshKey ?? 0}:${range.from ?? ""}:${range.to ?? ""}`;
-  const performance = useLoad(hasTransactions ? key : null, () =>
-    api.depots.performance(depotId, range),
+  // At most two loads, each cut here: recent days daily, the whole history thinned weekly
+  const recentFrom = dailyRangeStart();
+  const daily = range.from != null && range.from >= recentFrom;
+  const performance = useLoad(
+    hasTransactions ? `${depotId}:${refreshKey ?? 0}:${daily ? recentFrom : "all"}` : null,
+    () => api.depots.performance(depotId, daily ? { from: recentFrom } : {}),
   );
   const { loading, error } = performance;
-  const visibleData = performance.data ?? [];
+  const visibleData = filterByRange(performance.data ?? [], range);
 
   const selectOption = (next: RangeOption) => {
     setOption(next);
@@ -64,31 +73,6 @@ export function DepotPerformanceSection({
         <EmptyState
           title="No performance yet"
           description="Add transactions to see how the depot develops over time."
-        />
-      </div>
-    );
-  }
-
-  // Loading state
-  if (loading) {
-    return (
-      <div className="space-y-2">
-        <SectionHeader title="Performance" />
-        <KpiGridSkeleton labels={DEPOT_KPI_LABELS} className={DEPOT_KPI_COLUMNS} />
-        <ChartPanel>
-          <Skeleton className="h-[350px] w-full" />
-        </ChartPanel>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-2">
-        <SectionHeader title="Performance" />
-        <EmptyState
-          title="Price history unavailable"
-          description="Historical prices for your holdings could not be loaded."
         />
       </div>
     );
@@ -129,7 +113,21 @@ export function DepotPerformanceSection({
         }
       />
 
-      {visibleData.length === 0 ? (
+      {/* Header and range controls stay while loading or after an error, so another
+          range can be picked and custom dates keep their focus */}
+      {loading ? (
+        <>
+          <KpiGridSkeleton labels={DEPOT_KPI_LABELS} className={DEPOT_KPI_COLUMNS} />
+          <ChartPanel>
+            <Skeleton className="h-[350px] w-full" />
+          </ChartPanel>
+        </>
+      ) : error ? (
+        <EmptyState
+          title="Price history unavailable"
+          description="Historical prices for your holdings could not be loaded."
+        />
+      ) : visibleData.length === 0 ? (
         <EmptyState
           title="No data in this range"
           description="Pick a longer time range or adjust the dates."

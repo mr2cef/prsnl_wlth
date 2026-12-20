@@ -5,6 +5,7 @@ import { findDepotForUser } from "@/lib/depot-access";
 import { loadPerformanceTimeline } from "@/lib/performance";
 import { thinTimeline } from "@/lib/performance-timeline";
 import { prisma } from "@/lib/prisma";
+import { isoDay } from "@/lib/stock/fx-history";
 
 export const GET = apiRoute(
   {
@@ -19,7 +20,11 @@ export const GET = apiRoute(
       where: { depotId: depot.id },
       orderBy: { date: "asc" },
     });
-    const points = await loadPerformanceTimeline(depot, transactions, query.from, query.to);
+    // The client sends days; coerced to UTC midnight, isoDay gives them back unchanged
+    const points = await loadPerformanceTimeline(depot, transactions, {
+      from: query.from && isoDay(query.from),
+      to: query.to && isoDay(query.to),
+    });
     return thinTimeline(points, transactions);
   },
 );
