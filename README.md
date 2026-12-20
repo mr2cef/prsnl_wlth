@@ -53,6 +53,14 @@ Copy `.env.example` to `.env`. All three variables are required; in production t
 | `BETTER_AUTH_URL`    | The URL users open in the browser. Logins from other origins are rejected, so behind a proxy this is the `https://` address | `https://depot.example` |
 | `DATABASE_URL`       | SQLite file, relative to the project root. Fixed to the volume in Docker                                                    | `file:./dev.db`         |
 
+Optional:
+
+| Variable          | Meaning                                                                                                                                                                                                                                  | Example         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `TRUSTED_PROXIES` | Addresses or CIDR ranges of the reverse proxy, comma-separated. The login rate limit (3 attempts per 10 s per IP) then takes the client address from `X-Forwarded-For`. In Docker the proxy on the host connects from the bridge network | `172.16.0.0/12` |
+
+Without `TRUSTED_PROXIES`, the rate limit only uses `X-Forwarded-For` when it holds exactly one address, which a client can set itself. Independently, an account is locked for 15 minutes after 10 failed sign-ins.
+
 ## Local development
 
 Requires Node.js 20.19 or newer (CI and the image use Node 24) and npm. Other package managers are not supported; only `package-lock.json` is maintained.

@@ -37,6 +37,15 @@ export const auth = betterAuth({
       defaultRole: "user",
     }),
   ],
+  advanced: {
+    // Behind a reverse proxy: its addresses, so the per-IP rate limit takes the client from
+    // X-Forwarded-For instead of trusting a header any client can set (see README)
+    ipAddress: {
+      trustedProxies: process.env.TRUSTED_PROXIES?.split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    },
+  },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       const email = signInEmail(ctx.path, ctx.body);
