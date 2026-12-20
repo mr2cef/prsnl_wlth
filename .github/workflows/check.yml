@@ -23,6 +23,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
-      # Only what ships in the image; dev tooling findings come in via Dependabot.
+      # App dependencies; the Prisma CLI in the image is audited in the Dockerfile,
+      # dev tooling findings come in via Dependabot.
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run check

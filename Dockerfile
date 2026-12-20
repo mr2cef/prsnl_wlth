@@ -17,13 +17,15 @@ RUN npm ci --no-audit --no-fund
 
 # Migration tooling only: the Prisma CLI in the version from the lockfile. The
 # allowScripts list lets npm 12+ run the engine download; overrides carry the
-# audit fixes for Prisma's transitive dependencies.
+# audit fixes for Prisma's transitive dependencies. The audit here covers this
+# tooling: it ships in the image, but as devDependencies the audit in CI skips it.
 FROM deps AS migrate
 RUN mkdir /migrate && cd /migrate \
   && node -e "const {allowScripts,overrides}=require('/app/package.json');require('fs').writeFileSync('package.json',JSON.stringify({private:true,allowScripts,overrides}))" \
   && npm install --no-audit --no-fund --omit=dev \
      "prisma@$(node -p "require('/app/node_modules/prisma/package.json').version")" \
-     "dotenv@$(node -p "require('/app/node_modules/dotenv/package.json').version")"
+     "dotenv@$(node -p "require('/app/node_modules/dotenv/package.json').version")" \
+  && npm audit --audit-level=high
 
 FROM deps AS builder
 COPY . .
