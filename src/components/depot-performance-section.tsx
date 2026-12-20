@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { CHART_COLORS, ChartLegend, ChartPanel } from "@/components/chart-theme";
 import { DEPOT_KPI_COLUMNS, DEPOT_KPI_LABELS, DepotKpiCards } from "@/components/depot-kpi-cards";
@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api-client";
 import {
+  dailyRangeStart,
   filterByRange,
   presetRange,
   RANGE_PRESETS,
@@ -40,17 +41,16 @@ export function DepotPerformanceSection({
   const [option, setOption] = useState<RangeOption>("All");
   const [custom, setCustom] = useState<DateRange>({});
   const [showCustom, setShowCustom] = useState(false);
-  const performance = useLoad(hasTransactions ? `${depotId}:${refreshKey ?? 0}` : null, () =>
-    api.depots.performance(depotId),
+  const range = option === "Custom" ? custom : presetRange(option);
+  // At most two loads, each cut here: recent days daily, the whole history thinned weekly
+  const recentFrom = dailyRangeStart();
+  const daily = range.from != null && range.from >= recentFrom;
+  const performance = useLoad(
+    hasTransactions ? `${depotId}:${refreshKey ?? 0}:${daily ? recentFrom : "all"}` : null,
+    () => api.depots.performance(depotId, daily ? { from: recentFrom } : {}),
   );
-  // A failed load shows the empty state, like a depot without prices
-  const { loading } = performance;
-  const allData = useMemo(() => performance.data ?? [], [performance.data]);
-
-  const visibleData = useMemo(
-    () => filterByRange(allData, option === "Custom" ? custom : presetRange(option)),
-    [allData, option, custom],
-  );
+  const { loading, error } = performance;
+  const visibleData = filterByRange(performance.data ?? [], range);
 
   const selectOption = (next: RangeOption) => {
     setOption(next);
@@ -73,32 +73,6 @@ export function DepotPerformanceSection({
         <EmptyState
           title="No performance yet"
           description="Add transactions to see how the depot develops over time."
-        />
-      </div>
-    );
-  }
-
-  // Loading state
-  if (loading) {
-    return (
-      <div className="space-y-2">
-        <SectionHeader title="Performance" />
-        <KpiGridSkeleton labels={DEPOT_KPI_LABELS} className={DEPOT_KPI_COLUMNS} />
-        <ChartPanel>
-          <Skeleton className="h-[350px] w-full" />
-        </ChartPanel>
-      </div>
-    );
-  }
-
-  // Error or no price data state
-  if (allData.length === 0) {
-    return (
-      <div className="space-y-2">
-        <SectionHeader title="Performance" />
-        <EmptyState
-          title="Price history unavailable"
-          description="Historical prices for your holdings could not be loaded."
         />
       </div>
     );
@@ -139,7 +113,21 @@ export function DepotPerformanceSection({
         }
       />
 
-      {visibleData.length === 0 ? (
+      {/* Header and range controls stay while loading or after an error, so another
+          range can be picked and custom dates keep their focus */}
+      {loading ? (
+        <>
+          <KpiGridSkeleton labels={DEPOT_KPI_LABELS} className={DEPOT_KPI_COLUMNS} />
+          <ChartPanel>
+            <Skeleton className="h-[350px] w-full" />
+          </ChartPanel>
+        </>
+      ) : error ? (
+        <EmptyState
+          title="Price history unavailable"
+          description="Historical prices for your holdings could not be loaded."
+        />
+      ) : visibleData.length === 0 ? (
         <EmptyState
           title="No data in this range"
           description="Pick a longer time range or adjust the dates."

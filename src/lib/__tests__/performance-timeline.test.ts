@@ -1,15 +1,18 @@
-import { eachDayOfInterval } from "date-fns";
+import { eachDayOfInterval, format } from "date-fns";
 import { describe, expect, it } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
+import { MAX_DAILY_DAYS } from "@/lib/chart-range";
 
 import {
   convertPrices,
   firstTradeByTicker,
   replayTimeline,
   firstChangedDay,
+  thinTimeline,
   tickersFrom,
   timelineBasis,
+  type ChartPoint,
   type PriceMap,
   type TimelineTransaction,
 } from "../performance-timeline";
@@ -219,5 +222,44 @@ describe("timelineBasis deposit rule", () => {
     const buys = [on(5, trade("BUY", "AAPL", 2, 100))];
     const withDeposit = [...buys, on(20, cash("CASH_IN", 1000))];
     expect(firstChangedDay(timelineBasis(buys, "EUR"), timelineBasis(withDeposit, "EUR"))).toBe("");
+  });
+});
+
+describe("thinTimeline", () => {
+  const series = (start: string, count: number): ChartPoint[] =>
+    eachDayOfInterval({
+      start: new Date(`${start}T00:00:00`),
+      end: new Date(new Date(`${start}T00:00:00`).getTime() + (count - 1) * 86_400_000),
+    }).map((d) => ({
+      date: format(d, "yyyy-MM-dd"),
+      investedCapital: 0,
+      stockHoldings: 0,
+      cashBalance: 0,
+      totalDepotValue: 0,
+      dividendAccumulated: 0,
+    }));
+
+  it("keeps every day up to MAX_DAILY_DAYS, so 1Y in a leap year stays daily", () => {
+    const points = series("2024-01-01", MAX_DAILY_DAYS);
+    expect(thinTimeline(points, [])).toBe(points);
+  });
+
+  it("thins from one day more", () => {
+    expect(thinTimeline(series("2024-01-01", MAX_DAILY_DAYS + 1), []).length).toBeLessThan(70);
+  });
+
+  it("keeps one day per week of a longer range, plus first and last day", () => {
+    const points = series("2024-01-01", 731); // Monday 2024-01-01 to Wednesday 2025-12-31
+    const thinned = thinTimeline(points, []);
+    expect(thinned[0].date).toBe("2024-01-01");
+    expect(thinned[1].date).toBe("2024-01-07"); // Sunday
+    expect(thinned.at(-1)?.date).toBe("2025-12-31");
+    expect(thinned.length).toBeLessThan(110);
+  });
+
+  it("keeps the days with transactions", () => {
+    const points = series("2024-01-01", 731);
+    const thinned = thinTimeline(points, [{ date: new Date(2024, 2, 13, 15, 30) }]);
+    expect(thinned.map((p) => p.date)).toContain("2024-03-13");
   });
 });

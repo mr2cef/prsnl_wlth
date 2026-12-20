@@ -7,6 +7,7 @@ import { GroupLabel, PageHeader } from "@/components/page-header";
 import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
 import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
 import { Button } from "@/components/ui/button";
+import { presetRange } from "@/lib/chart-range";
 import { summarizeByCurrency } from "@/lib/depot-summary";
 import { loadDepotValuation } from "@/lib/depot-valuation";
 import { loadPerformanceTimeline } from "@/lib/performance";
@@ -25,13 +26,10 @@ export default async function DashboardPage() {
     },
   });
 
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
   const depots = await Promise.all(
     myDepots.map(async (depot) => {
       const { transactions, valuation } = await loadDepotValuation(depot);
-      const sparklineData = await loadPerformanceTimeline(depot, transactions, thirtyDaysAgo);
+      const sparklineData = await loadPerformanceTimeline(depot, transactions, presetRange("1M"));
       return { depot, valuation, sparklineData };
     }),
   );
