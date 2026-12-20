@@ -5,10 +5,8 @@ import { requireUser } from "@/lib/session";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
 
-  return (
-    <>
-      <AppShell isAdmin={user.role === "admin"}>{children}</AppShell>
-      {user.mustChangePassword && <PasswordChangeDialog required />}
-    </>
-  );
+  // Nothing behind the dialog: the API refuses a temporary password anyway
+  if (user.mustChangePassword) return <PasswordChangeDialog required />;
+
+  return <AppShell isAdmin={user.role === "admin"}>{children}</AppShell>;
 }

@@ -14,6 +14,9 @@ export const badRequest = (message: string, details?: unknown) =>
 
 export const unauthorized = () => new HttpError(401, "Unauthorized");
 
+/** Signed in, but the account may not use the API yet (temporary password). */
+export const passwordChangeRequired = () => new HttpError(403, "Password change required");
+
 /** Also used for resources the user may not see, so their existence is not revealed. */
 export const notFound = (message = "Not found") => new HttpError(404, message);
 

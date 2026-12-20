@@ -29,6 +29,7 @@ export async function requireAdmin() {
 export async function assertUser() {
   const user = await currentUser();
   if (!user) throw new Error("Unauthorized");
+  if (user.mustChangePassword) throw new Error("Password change required");
   return user;
 }
 
