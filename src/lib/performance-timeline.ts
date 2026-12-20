@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
 import { applyCashFlow, investsFromDeposits, NO_CASH_FLOWS, type TxnInput } from "@/lib/holdings";
@@ -252,7 +252,8 @@ export function thinTimeline(
 ): ChartPoint[] {
   if (points.length <= MAX_DAILY_POINTS) return points;
   const tradeDays = new Set(transactions.map((t) => dayOf(t.date)));
-  const week = (day: string) => format(parseISO(day), "RRRR-II");
+  // Monday-based week number since 1970-01-01, a Thursday; date-fns per point took 40 ms
+  const week = (day: string) => Math.floor((Date.parse(day) / 86_400_000 + 3) / 7);
   return points.filter(
     (p, i) =>
       i === 0 ||
