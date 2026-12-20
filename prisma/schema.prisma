@@ -201,17 +201,21 @@ model Dividend {
   @@id([ticker, exDate])
 }
 
+// Cache of the performance timeline, one row per settled day. The transaction log stays
+// the source of truth: a row counts only while `basis` matches, and may be dropped anytime.
 model DepotSnapshot {
-  id              String   @id @default(cuid())
-  depotId         String
-  depot           Depot    @relation(fields: [depotId], references: [id], onDelete: Cascade)
-  date            DateTime
-  investedCapital Decimal
-  marketValue     Decimal
-  currency        String   // CRITICAL: snapshot currency
+  depotId             String
+  depot               Depot    @relation(fields: [depotId], references: [id], onDelete: Cascade)
+  date                String   // "YYYY-MM-DD" as in the chart points
+  basis               String   // fingerprint of depot currency and transactions up to date
+  investedCapital     Decimal
+  stockHoldings       Decimal
+  cashBalance         Decimal
+  totalDepotValue     Decimal
+  dividendAccumulated Decimal
+  atCost              String?  // tickers valued at their trade price, comma-separated
 
-  @@unique([depotId, date])
-  @@index([depotId, date])
+  @@id([depotId, date])
 }
 
 model WatchlistEntry {

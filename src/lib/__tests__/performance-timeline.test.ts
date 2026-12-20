@@ -7,6 +7,8 @@ import {
   convertPrices,
   firstTradeByTicker,
   replayTimeline,
+  timelineBasis,
+  validSnapshots,
   type PriceMap,
   type TimelineTransaction,
 } from "../performance-timeline";
@@ -153,5 +155,54 @@ describe("firstTradeByTicker", () => {
       { ...trade("BUY", "AAPL", 1, 100), date: new Date(2022, 0, 1) },
     ]);
     expect(first).toEqual(new Map([["AAPL", new Date(2022, 0, 1)]]));
+  });
+});
+
+describe("timelineBasis", () => {
+  const txns = [on(5, cash("CASH_IN", 1000)), on(10, trade("BUY", "AAPL", 2, 100))];
+  const basis = timelineBasis(txns, "EUR");
+
+  it("changes on each transaction day and holds in between", () => {
+    expect(basis("2026-01-04")).not.toBe(basis("2026-01-05"));
+    expect(basis("2026-01-05")).toBe(basis("2026-01-09"));
+    expect(basis("2026-01-09")).not.toBe(basis("2026-01-10"));
+  });
+
+  it("does not depend on the order of the transactions", () => {
+    expect(timelineBasis([...txns].reverse(), "EUR")("2026-01-10")).toBe(basis("2026-01-10"));
+  });
+
+  it("changes from the day of an edited transaction on, not before", () => {
+    const edited = timelineBasis([txns[0], on(10, trade("BUY", "AAPL", 3, 100))], "EUR");
+    expect(edited("2026-01-09")).toBe(basis("2026-01-09"));
+    expect(edited("2026-01-10")).not.toBe(basis("2026-01-10"));
+  });
+
+  it("changes everywhere with the depot currency", () => {
+    expect(timelineBasis(txns, "USD")("2026-01-04")).not.toBe(basis("2026-01-04"));
+  });
+});
+
+describe("validSnapshots", () => {
+  const basisOn = (day: string) => (day < "2026-01-03" ? "a" : "b");
+  const row = (date: string, basis: string) => ({ date, basis });
+
+  it("keeps a gapless run from the first day on the current basis", () => {
+    const rows = [row("2026-01-01", "a"), row("2026-01-02", "a"), row("2026-01-03", "b")];
+    expect(validSnapshots(rows, "2026-01-01", basisOn)).toEqual(rows);
+  });
+
+  it("stops at the first day on an old basis", () => {
+    const rows = [row("2026-01-01", "a"), row("2026-01-02", "a"), row("2026-01-03", "a")];
+    expect(validSnapshots(rows, "2026-01-01", basisOn)).toEqual(rows.slice(0, 2));
+  });
+
+  it("stops at a gap", () => {
+    const rows = [row("2026-01-01", "a"), row("2026-01-03", "b")];
+    expect(validSnapshots(rows, "2026-01-01", basisOn)).toEqual(rows.slice(0, 1));
+  });
+
+  it("drops everything when the timeline starts earlier than the stored days", () => {
+    expect(validSnapshots([row("2026-01-02", "a")], "2026-01-01", basisOn)).toEqual([]);
   });
 });

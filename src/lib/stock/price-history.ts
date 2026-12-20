@@ -1,3 +1,4 @@
+import { discardSnapshots } from "@/lib/depot-snapshot";
 import { prisma } from "@/lib/prisma";
 import { ensureStocks } from "@/lib/transactions";
 
@@ -68,6 +69,8 @@ export async function backfillPrices(
       }),
     ),
   );
+  // Stored timelines of depots with this ticker may have valued these days without them
+  await discardSnapshots({ transactions: { some: { ticker } } }, rows[0].date);
   return rows.flatMap((r) => (r.close != null ? [{ date: r.date, close: r.close, currency }] : []));
 }
 

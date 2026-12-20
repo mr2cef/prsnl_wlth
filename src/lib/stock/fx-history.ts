@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { discardSnapshots } from "@/lib/depot-snapshot";
 import { prisma } from "@/lib/prisma";
 
 import { downloadOnce } from "./download-once";
@@ -67,6 +68,12 @@ async function backfillSeries(from: string, to: string, start: Date, end: Date):
       }),
     ),
   );
+  if (closes.length > 0) {
+    await discardSnapshots(
+      { currency: to, transactions: { some: { currency: from } } },
+      closes[0].date,
+    );
+  }
 }
 
 /**
