@@ -97,7 +97,7 @@ model Depot {
   updatedAt   DateTime @updatedAt
 
   transactions Transaction[]
-  snapshots    DepotSnapshot[]
+  snapshot     DepotSnapshot?
   shares       DepotShare[]
 
   @@index([ownerId])
@@ -203,17 +203,14 @@ model Dividend {
   @@id([ticker, exDate])
 }
 
+// Cache of the performance timeline per depot. The transaction log stays the source of
+// truth: days count only while `basis` matches, and the row may be dropped anytime.
 model DepotSnapshot {
-  id              String   @id @default(cuid())
-  depotId         String
-  depot           Depot    @relation(fields: [depotId], references: [id], onDelete: Cascade)
-  date            DateTime
-  investedCapital Decimal
-  marketValue     Decimal
-  currency        String   // CRITICAL: snapshot currency
-
-  @@unique([depotId, date])
-  @@index([depotId, date])
+  depotId   String  @id
+  depot     Depot   @relation(fields: [depotId], references: [id], onDelete: Cascade)
+  points    String  // JSON ChartPoint[] of the settled days, as the API returns them
+  basis     String  // JSON BasisStep[]: fingerprint of currency and transactions per day
+  staleFrom String? // "YYYY-MM-DD": closes or FX rates from this day on arrived later
 }
 
 model WatchlistEntry {

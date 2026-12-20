@@ -11,11 +11,11 @@ import { getHeapStatistics } from "node:v8";
 
 import { subDays, subYears } from "date-fns";
 
-import { PERF_DEPOT_CURRENCY, PERF_USER_ID } from "./perf-db";
+import { PERF_USER_ID } from "./perf-db";
 import { findDepotForUser } from "../src/lib/depot-access";
 import { loadDepotValuation } from "../src/lib/depot-valuation";
 import { computeHoldings } from "../src/lib/holdings";
-import { computePerformanceTimeline } from "../src/lib/performance";
+import { loadPerformanceTimeline } from "../src/lib/performance";
 import { prisma } from "../src/lib/prisma";
 import { isoDay } from "../src/lib/stock/fx-history";
 import { getOldestFxTimestamp } from "../src/lib/stock/fx-rate";
@@ -39,30 +39,29 @@ globalThis.fetch = () => {
 
 const loadDepot = () => prisma.depot.findFirstOrThrow({ where: { ownerId: PERF_USER_ID } });
 
-/** The transactions as the performance route loads them. */
-async function loadTransactions() {
+/** The performance route: depot, its transactions, the cached timeline. */
+async function performanceRoute(from?: Date) {
   const depot = await loadDepot();
-  return prisma.transaction.findMany({ where: { depotId: depot.id }, orderBy: { date: "asc" } });
+  const transactions = await prisma.transaction.findMany({
+    where: { depotId: depot.id },
+    orderBy: { date: "asc" },
+  });
+  return loadPerformanceTimeline(depot, transactions, from);
 }
 
 /** The data each page or route loads, through the same functions. */
 const PATHS: Record<string, () => Promise<unknown>> = {
-  "performance all": async () =>
-    computePerformanceTimeline(await loadTransactions(), PERF_DEPOT_CURRENCY),
-  "performance 1y": async () =>
-    computePerformanceTimeline(
-      await loadTransactions(),
-      PERF_DEPOT_CURRENCY,
-      subYears(new Date(), 1),
-    ),
+  // Without stored days: the first call after a deploy or an edit of an early transaction
+  "performance cold": async () => {
+    await prisma.depotSnapshot.deleteMany();
+    return performanceRoute();
+  },
+  "performance all": () => performanceRoute(),
+  "performance 1y": () => performanceRoute(subYears(new Date(), 1)),
   dashboard: async () => {
     const depot = await loadDepot();
     const { transactions, valuation } = await loadDepotValuation(depot);
-    const sparkline = await computePerformanceTimeline(
-      transactions,
-      depot.currency,
-      subDays(new Date(), 30),
-    );
+    const sparkline = await loadPerformanceTimeline(depot, transactions, subDays(new Date(), 30));
     return { valuation, sparkline };
   },
   "depot page": async () => {

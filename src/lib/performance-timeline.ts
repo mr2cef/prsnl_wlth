@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { format } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
@@ -55,6 +57,30 @@ export function firstTradeByTicker(transactions: TimelineTransaction[]): Map<str
     if ((type !== "BUY" && type !== "SELL") || ticker == null) continue;
     const known = first.get(ticker);
     if (!known || date < known) first.set(ticker, date);
+  }
+  return first;
+}
+
+/**
+ * Tickers that matter from `start` on, with their first trade: all traded ones except
+ * those sold out for good before `start`. Their closes after the sale are not needed,
+ * and their coverage must not trigger downloads. An oversell is skipped as in replayTimeline.
+ */
+export function tickersFrom(transactions: TimelineTransaction[], start: Date): Map<string, Date> {
+  const held = new Map<string, Prisma.Decimal>();
+  const lastTrade = new Map<string, Date>();
+  const sorted = [...transactions].sort((a, b) => a.date.getTime() - b.date.getTime());
+  for (const { type, ticker, quantity, date } of sorted) {
+    if ((type !== "BUY" && type !== "SELL") || ticker == null || quantity == null) continue;
+    const current = held.get(ticker) ?? new Prisma.Decimal(0);
+    const next = type === "BUY" ? current.plus(quantity) : current.minus(quantity);
+    if (!next.isNegative()) held.set(ticker, next);
+    lastTrade.set(ticker, date);
+  }
+  const first = firstTradeByTicker(transactions);
+  for (const [ticker, qty] of held) {
+    const last = lastTrade.get(ticker);
+    if (qty.isZero() && last && last < start) first.delete(ticker);
   }
   return first;
 }
@@ -151,4 +177,64 @@ export function replayTimeline(
   }
 
   return points;
+}
+
+const dayOf = (date: Date) => format(date, "yyyy-MM-dd");
+
+/** The basis of the timeline from `day` on, until the next step. */
+export interface BasisStep {
+  day: string;
+  basis: string;
+}
+
+/**
+ * Fingerprint of what each day of the timeline depends on besides prices: the depot
+ * currency and every transaction up to that day, as steps on the transaction days. The
+ * first step (day "") holds what applies to all days: currency and deposit rule. Any write (edit, import, FX reconcile,
+ * currency change) changes the steps from its date onwards.
+ */
+export function timelineBasis(
+  transactions: TimelineTransaction[],
+  depotCurrency: string,
+): BasisStep[] {
+  const rows = transactions
+    .map((t) => ({
+      day: dayOf(t.date),
+      key: [
+        t.date.toISOString(),
+        t.type,
+        t.ticker,
+        t.quantity?.toString(),
+        t.price.toString(),
+        t.fees.toString(),
+        t.currency,
+        t.fxRate?.toString(),
+      ].join("|"),
+    }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  // Whether deposits count as invested depends on all transactions, not those up to a day
+  const hash = createHash("sha1").update(`${depotCurrency}|${investsFromDeposits(transactions)}`);
+  const digest = () => hash.copy().digest("base64url").slice(0, 16);
+  const steps: BasisStep[] = [{ day: "", basis: digest() }];
+  for (const [i, { day, key }] of rows.entries()) {
+    hash.update(`\n${key}`);
+    if (rows[i + 1]?.day !== day) steps.push({ day, basis: digest() });
+  }
+  return steps;
+}
+
+/**
+ * First day whose basis differs between two step lists: days before it were computed
+ * on the same transactions. "" if everything changed, null if nothing did.
+ */
+export function firstChangedDay(stored: BasisStep[], current: BasisStep[]): string | null {
+  const length = Math.max(stored.length, current.length);
+  for (let i = 0; i < length; i++) {
+    const a = stored[i];
+    const b = current[i];
+    if (a?.day === b?.day && a?.basis === b?.basis) continue;
+    if (!a || !b) return (a ?? b).day;
+    return a.day < b.day ? a.day : b.day;
+  }
+  return null;
 }
