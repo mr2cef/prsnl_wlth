@@ -8,6 +8,7 @@ import { after } from "next/server";
 import {
   readCachedFundamentals,
   readCachedQuote,
+  readCachedQuotes,
   writeFundamentalsCache,
   writePriceCache,
 } from "./cache";
@@ -72,14 +73,16 @@ export async function getCachedFundamentals(ticker: string): Promise<StockFundam
 }
 
 /**
- * Stale-while-revalidate: the cached quote at once, even if stale, with a refresh after
+ * Stale-while-revalidate: the cached quotes at once, even if stale, with a refresh after
  * the response. Never waits for a provider, so page renders do not block.
  * Null only for a ticker that was never cached.
  */
-export async function getCachedQuoteSWR(ticker: string): Promise<StockQuote | null> {
-  const { quote, stale } = await readCachedQuote(ticker);
-  if (stale) after(() => refreshQuote(ticker));
-  return quote;
+export async function getCachedQuotesSWR(
+  tickers: string[],
+): Promise<Map<string, StockQuote | null>> {
+  const cached = await readCachedQuotes(tickers);
+  for (const [ticker, { stale }] of cached) if (stale) after(() => refreshQuote(ticker));
+  return new Map([...cached].map(([ticker, { quote }]) => [ticker, quote]));
 }
 
 /** Refreshes quote and fundamentals of a ticker in parallel. */

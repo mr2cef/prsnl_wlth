@@ -53,10 +53,40 @@ export function toFundamentals(row: FundamentalsCache): StockFundamentals {
   };
 }
 
+const cachedQuote = (row: PriceCache | null) => ({
+  quote: row && toQuote(row),
+  stale: isStale(row?.date, PRICE_TTL_MS),
+});
+
 /** The latest cached quote of a ticker (null if never cached) and whether it is stale. */
 export async function readCachedQuote(ticker: string) {
-  const row = await prisma.priceCache.findFirst({ where: { ticker }, orderBy: { date: "desc" } });
-  return { quote: row && toQuote(row), stale: isStale(row?.date, PRICE_TTL_MS) };
+  return cachedQuote(
+    await prisma.priceCache.findFirst({ where: { ticker }, orderBy: { date: "desc" } }),
+  );
+}
+
+/** Rows this recent hold the latest quote of every ticker refreshed in the last week. */
+const RECENT_QUOTE_MS = 7 * DAY_MS;
+
+/**
+ * readCachedQuote for many tickers: one query over the recent rows instead of one per
+ * ticker; a ticker without a recent row is looked up on its own.
+ */
+export async function readCachedQuotes(tickers: string[]) {
+  const recent = await prisma.priceCache.findMany({
+    where: { ticker: { in: tickers }, date: { gte: new Date(Date.now() - RECENT_QUOTE_MS) } },
+    orderBy: { date: "desc" },
+  });
+  const latest = new Map<string, PriceCache>();
+  for (const row of recent) if (!latest.has(row.ticker)) latest.set(row.ticker, row);
+  return new Map(
+    await Promise.all(
+      tickers.map(async (t) => {
+        const row = latest.get(t);
+        return [t, row ? cachedQuote(row) : await readCachedQuote(t)] as const;
+      }),
+    ),
+  );
 }
 
 /** Cached fundamentals of a ticker (null if never cached) and whether they are stale. */
