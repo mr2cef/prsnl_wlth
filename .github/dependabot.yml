@@ -1,0 +1,43 @@
+# Weekly, grouped update PRs. They open against main (the default branch);
+# retarget them to the current feat/v<version> branch before merging.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    labels: [tech-debt]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      # Majors stay separate PRs: each needs its own review.
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Follows the lowest supported Node major (engines), not the latest.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels: [deployment]
+    commit-message:
+      prefix: build
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    labels: [deployment]
+    commit-message:
+      prefix: build
+    ignore:
+      # The Node major is chosen deliberately and must match CI (check.yml).
+      - dependency-name: node
+        update-types: [version-update:semver-major]
