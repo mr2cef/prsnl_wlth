@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   // Self-contained server for the Docker image (see Dockerfile).
   output: "standalone",
   allowedDevOrigins: ["127.0.0.1", "localhost"],
+  // Agent instructions live in CLAUDE.md; Next would otherwise write AGENTS.md on every dev start.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     // The browser checks /sw.js for updates; it must never come from a stale cache.
     return [
