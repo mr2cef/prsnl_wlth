@@ -3,6 +3,7 @@ import { apiRoute } from "@/lib/api/handler";
 import { DateRangeQuery, IdParams } from "@/lib/api/schemas";
 import { findDepotForUser } from "@/lib/depot-access";
 import { loadPerformanceTimeline } from "@/lib/performance";
+import { thinTimeline } from "@/lib/performance-timeline";
 import { prisma } from "@/lib/prisma";
 
 export const GET = apiRoute(
@@ -18,6 +19,7 @@ export const GET = apiRoute(
       where: { depotId: depot.id },
       orderBy: { date: "asc" },
     });
-    return loadPerformanceTimeline(depot, transactions, query.from, query.to);
+    const points = await loadPerformanceTimeline(depot, transactions, query.from, query.to);
+    return thinTimeline(points, transactions);
   },
 );

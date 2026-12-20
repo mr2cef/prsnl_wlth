@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { CHART_COLORS, ChartLegend, ChartPanel } from "@/components/chart-theme";
 import { DEPOT_KPI_COLUMNS, DEPOT_KPI_LABELS, DepotKpiCards } from "@/components/depot-kpi-cards";
@@ -12,13 +12,7 @@ import { SegmentedControl } from "@/components/segmented-control";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api-client";
-import {
-  filterByRange,
-  presetRange,
-  RANGE_PRESETS,
-  type DateRange,
-  type RangePreset,
-} from "@/lib/chart-range";
+import { presetRange, RANGE_PRESETS, type DateRange, type RangePreset } from "@/lib/chart-range";
 import { useLoad } from "@/lib/use-load";
 
 interface DepotPerformanceSectionProps {
@@ -40,17 +34,14 @@ export function DepotPerformanceSection({
   const [option, setOption] = useState<RangeOption>("All");
   const [custom, setCustom] = useState<DateRange>({});
   const [showCustom, setShowCustom] = useState(false);
-  const performance = useLoad(hasTransactions ? `${depotId}:${refreshKey ?? 0}` : null, () =>
-    api.depots.performance(depotId),
+  // The server cuts the range and thins long ones, so a long range loads fewer points
+  const range = option === "Custom" ? custom : presetRange(option);
+  const key = `${depotId}:${refreshKey ?? 0}:${range.from ?? ""}:${range.to ?? ""}`;
+  const performance = useLoad(hasTransactions ? key : null, () =>
+    api.depots.performance(depotId, range),
   );
-  // A failed load shows the empty state, like a depot without prices
-  const { loading } = performance;
-  const allData = useMemo(() => performance.data ?? [], [performance.data]);
-
-  const visibleData = useMemo(
-    () => filterByRange(allData, option === "Custom" ? custom : presetRange(option)),
-    [allData, option, custom],
-  );
+  const { loading, error } = performance;
+  const visibleData = performance.data ?? [];
 
   const selectOption = (next: RangeOption) => {
     setOption(next);
@@ -91,8 +82,7 @@ export function DepotPerformanceSection({
     );
   }
 
-  // Error or no price data state
-  if (allData.length === 0) {
+  if (error) {
     return (
       <div className="space-y-2">
         <SectionHeader title="Performance" />
