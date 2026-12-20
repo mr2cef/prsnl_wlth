@@ -45,6 +45,8 @@ model Session {
   updatedAt DateTime
   ipAddress String?
   userAgent String?
+  // Admin plugin field; better-auth checks the schema at runtime and fails without it
+  impersonatedBy String?
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
