@@ -1,8 +1,7 @@
 # syntax=docker/dockerfile:1
 # Debian, not Alpine: better-sqlite3 and the Prisma schema engine need glibc.
-ARG NODE_IMAGE=node:24-slim
-
-FROM ${NODE_IMAGE} AS base
+# Pinned by digest so Dependabot can bring base image patches in as reviewable PRs.
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
 RUN apt-get update -y && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
