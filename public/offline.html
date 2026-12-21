@@ -32,7 +32,9 @@
         line-height: 1.5;
         color: #9a9894;
       }
-      button {
+      a {
+        display: inline-flex;
+        align-items: center;
         min-height: 2.75rem;
         padding: 0 1rem;
         border: 0;
@@ -42,7 +44,7 @@
         font: inherit;
         font-size: 0.875rem;
         font-weight: 500;
-        cursor: pointer;
+        text-decoration: none;
       }
     </style>
   </head>
@@ -53,7 +55,8 @@
       <p>
         Depot Manager needs a connection to show current prices. Check your network and try again.
       </p>
-      <button type="button" onclick="location.reload()">Try again</button>
+      <!-- A link to the current page, not a script: the CSP allows no inline handlers -->
+      <a href="">Try again</a>
     </main>
   </body>
 </html>
