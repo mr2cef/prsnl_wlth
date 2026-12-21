@@ -27,7 +27,7 @@ describe("contentSecurityPolicy", () => {
   it("adds eval and the HMR socket in development only", () => {
     const csp = contentSecurityPolicy("abc", true);
     expect(directive(csp, "script-src")).toContain("'unsafe-eval'");
-    expect(directive(csp, "connect-src")).toBe("'self' ws:");
+    expect(directive(csp, "connect-src")).toBe("'self' ws: wss:");
   });
 });
 
