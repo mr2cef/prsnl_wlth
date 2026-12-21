@@ -15,7 +15,7 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # Follows the lowest supported Node major (engines), not the latest.
+      # Follows the Node major of the image and engines, not the latest.
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
 

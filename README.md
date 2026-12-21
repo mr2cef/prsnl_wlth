@@ -63,7 +63,7 @@ Without `TRUSTED_PROXIES`, the rate limit only uses `X-Forwarded-For` when it ho
 
 ## Local development
 
-Requires Node.js 20.19 or newer (CI and the image use Node 24) and npm. Other package managers are not supported; only `package-lock.json` is maintained.
+Requires Node.js 24 or newer (the version of CI and the image) and npm. Other package managers are not supported; only `package-lock.json` is maintained.
 
 ```bash
 git clone https://github.com/mr2cef/prsnl_wlth.git
