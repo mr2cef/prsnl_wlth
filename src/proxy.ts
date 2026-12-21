@@ -5,13 +5,13 @@ import { contentSecurityPolicy, createNonce } from "@/lib/csp";
 
 /**
  * Passes the request on with a fresh CSP nonce. Next.js reads the policy from the request
- * and puts the nonce on its scripts; the layout reads `x-nonce` for next-themes.
+ * and puts the nonce on its scripts. API responses are JSON and need no policy.
  */
 function next(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
   const nonce = createNonce();
   const csp = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development");
   const headers = new Headers(request.headers);
-  headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", csp);

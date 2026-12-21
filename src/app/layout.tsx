@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
-import { headers } from "next/headers";
+import { connection } from "next/server";
 
 import "./globals.css";
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
-import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME, APP_SHORT_NAME, APP_THEME_COLOR } from "@/lib/app-meta";
 
@@ -31,24 +30,17 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // CSP nonce from the proxy for the theme script. Reading headers also renders every page
-  // per request, which the nonce needs: a prerendered page would carry none.
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // Render every page per request: Next.js puts the CSP nonce from the proxy on its
+  // scripts only then, a prerendered page would carry none and be blocked.
+  await connection();
 
+  // Always dark: no theme switch, so no theme script that would need the nonce
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark">
       <body className={`${plexSans.variable} ${plexMono.variable}`}>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          enableSystem={false}
-          disableTransitionOnChange
-          nonce={nonce}
-        >
-          {children}
-          <Toaster richColors />
-          <ServiceWorkerRegistration />
-        </ThemeProvider>
+        {children}
+        <Toaster richColors theme="dark" />
+        <ServiceWorkerRegistration />
       </body>
     </html>
   );
