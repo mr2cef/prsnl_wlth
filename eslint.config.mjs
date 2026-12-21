@@ -14,7 +14,10 @@ const eslintConfig = defineConfig([
       // AppLink turns off prefetch, which only loads the shell of the dynamic pages
       "no-restricted-imports": [
         "error",
-        { paths: [{ name: "next/link", message: "Use AppLink from @/components/app-link." }] },
+        {
+          paths: [{ name: "next/link", message: "Use AppLink from @/components/app-link." }],
+          patterns: [{ group: ["next/dist/client/**/link"], message: "Use AppLink." }],
+        },
       ],
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],

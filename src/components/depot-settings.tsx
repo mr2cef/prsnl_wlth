@@ -122,8 +122,9 @@ function DeleteDepotButton({ depotId }: { depotId: string }) {
       setConfirm(false);
       throw err;
     }
-    // push loads the dynamic list fresh; a refresh after it loaded it a second time
     router.push("/depots");
+    // Also drops the deleted depot's pages from the router cache (Back would show them)
+    router.refresh();
   }, "Failed to delete depot");
   // After a success the button stays disabled while the page changes
   const isDeleting = remove.pending || remove.done;
