@@ -1,10 +1,10 @@
 "use client";
 
 import { Menu, type LucideIcon } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+import { AppLink } from "@/components/app-link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -40,14 +40,14 @@ function NavItem({
   );
   if (entry.href !== undefined) {
     return (
-      <Link
+      <AppLink
         href={entry.href}
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
         className={className}
       >
         {content}
-      </Link>
+      </AppLink>
     );
   }
   return (

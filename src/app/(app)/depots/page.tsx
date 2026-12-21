@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
-import Link from "next/link";
 
+import { AppLink } from "@/components/app-link";
 import { DepotCard } from "@/components/depot-card";
 import { EmptyState } from "@/components/empty-state";
 import { GroupLabel, PageHeader } from "@/components/page-header";
@@ -32,10 +32,10 @@ export default async function DepotsPage() {
         description="Your depots, public depots, and depots shared with you"
         actions={
           <Button asChild>
-            <Link href="/depots/new">
+            <AppLink href="/depots/new">
               <Plus className="h-4 w-4" />
               New depot
-            </Link>
+            </AppLink>
           </Button>
         }
       />
@@ -110,7 +110,7 @@ export default async function DepotsPage() {
           description="A depot holds the transactions of one account or strategy."
           action={
             <Button asChild size="sm">
-              <Link href="/depots/new">Create depot</Link>
+              <AppLink href="/depots/new">Create depot</AppLink>
             </Button>
           }
         />
