@@ -25,10 +25,10 @@ import {
   type TimelineTransaction,
 } from "@/lib/performance-timeline";
 import { prisma } from "@/lib/prisma";
-import { reusePromise } from "@/lib/utils";
 import { downloadOnce } from "@/lib/stock/download-once";
 import { isoDay, loadTradeDayRates } from "@/lib/stock/fx-history";
 import { backfillPrices, needsBackfill } from "@/lib/stock/price-history";
+import { reusePromise } from "@/lib/utils";
 
 /** Recent days are recomputed on every call: their closes and FX rates may still change. */
 const SETTLE_DAYS = 7;
