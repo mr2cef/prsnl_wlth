@@ -1,7 +1,7 @@
 // Service worker: makes the app installable and shows an offline page when the
 // network is gone. It caches only the offline page and its icon, never depot data
 // or API responses, so nothing private stays on the device.
-const CACHE = "offline-v1";
+const CACHE = "offline-v2";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {

@@ -67,6 +67,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Der Prisma-Client wird nach `src/generated/prisma/` generiert (gitignored). Fehlt er, `npx prisma generate`.
 - npm 12 führt Install-Skripte nur für Pakete in `allowScripts` (`package.json`) aus. Neue Pakete mit nativem Build dort eintragen. Nach einem Node-Update `npm rebuild better-sqlite3`.
 - Prisma-`Decimal` wird in JSON zum String, `BigInt` braucht einen Replacer (erledigt `apiRoute`).
+- Die CSP (`contentSecurityPolicy()` in `src/lib/csp.ts`, gesetzt in `src/proxy.ts`) erlaubt Skripte nur mit Nonce und alles andere nur vom eigenen Origin. Inline-Handler (`onclick="…"`), fremde Skripte, Bilder oder Fonts scheitern still im Browser: Quelle in der CSP freigeben oder lokal ausliefern. Eigene Inline-Skripte vermeiden; die Nonce nie als Prop an Client-Komponenten geben (landet lesbar im RSC-Payload).
 
 ## Rahmenbedingungen
 

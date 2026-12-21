@@ -1,6 +1,22 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@/lib/auth";
+import { contentSecurityPolicy, createNonce } from "@/lib/csp";
+
+/**
+ * Passes the request on with a fresh CSP nonce. Next.js reads the policy from the request
+ * and puts the nonce on its scripts. API responses are JSON and need no policy.
+ */
+function next(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
+  const nonce = createNonce();
+  const csp = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development");
+  const headers = new Headers(request.headers);
+  headers.set("Content-Security-Policy", csp);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -14,7 +30,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/favicon");
 
   if (isPublicPath) {
-    return NextResponse.next();
+    return next(request);
   }
 
   // Protected paths: /dashboard, /depots, /admin
@@ -50,7 +66,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  return next(request);
 }
 
 export const config = {
