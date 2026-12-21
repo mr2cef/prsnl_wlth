@@ -8,7 +8,7 @@ export const MANUAL_REFRESH_INTERVAL_MS = 15 * 60 * 1000;
 const lastRefresh = new Map<string, number>();
 
 /**
- * Claims a manual refresh for `key` (the user). Returns 0 when granted, otherwise the
+ * Claims a manual refresh for `key` (the user, prefixed per kind of refresh). Returns 0 when granted, otherwise the
  * milliseconds until the next one is allowed.
  */
 export function claimRefresh(key: string, now = Date.now()): number {

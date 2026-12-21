@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { auth, type Session } from "@/lib/auth";
 
-import { HttpError, badRequest, unauthorized } from "./errors";
+import { HttpError, badRequest, passwordChangeRequired, unauthorized } from "./errors";
 
 type User = Session["user"];
 type RawParams = Record<string, string | string[] | undefined>;
@@ -46,6 +46,8 @@ export function apiRoute<
     try {
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session) throw unauthorized();
+      // A temporary password only allows changing it (better-auth routes, not apiRoute)
+      if (session.user.mustChangePassword) throw passwordChangeRequired();
 
       const rawParams = await context.params;
       const result = await handler({
