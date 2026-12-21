@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { headers } from "next/headers";
 
 import "./globals.css";
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
@@ -29,7 +30,11 @@ export const viewport: Viewport = {
   themeColor: APP_THEME_COLOR,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // CSP nonce from the proxy for the theme script. Reading headers also renders every page
+  // per request, which the nonce needs: a prerendered page would carry none.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${plexSans.variable} ${plexMono.variable}`}>
@@ -38,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           defaultTheme="dark"
           enableSystem={false}
           disableTransitionOnChange
+          nonce={nonce}
         >
           {children}
           <Toaster richColors />
