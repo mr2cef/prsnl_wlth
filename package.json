@@ -64,7 +64,7 @@
     "tsx": "^4.23.16",
     "tw-animate-css": "^1.5.0",
     "typescript": "^5",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "@prisma/engines": true,
