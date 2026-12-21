@@ -14,9 +14,10 @@ import { subYears } from "date-fns";
 import { PERF_USER_ID } from "./perf-db";
 import { dailyRangeStart, presetRange, type DateRange } from "../src/lib/chart-range";
 import { findDepotForUser } from "../src/lib/depot-access";
+import { pricesWritten } from "../src/lib/depot-snapshot";
 import { loadDepotValuation } from "../src/lib/depot-valuation";
 import { computeHoldings } from "../src/lib/holdings";
-import { forgetTimelines, loadPerformanceTimeline } from "../src/lib/performance";
+import { loadPerformanceTimeline } from "../src/lib/performance";
 import { thinTimeline } from "../src/lib/performance-timeline";
 import { prisma } from "../src/lib/prisma";
 import { isoDay } from "../src/lib/stock/fx-history";
@@ -55,13 +56,13 @@ async function performanceRoute(range: DateRange = {}) {
 const PATHS: Record<string, () => Promise<unknown>> = {
   // Without stored days: the first call after a deploy or an edit of an early transaction
   "performance cold": async () => {
-    forgetTimelines();
+    pricesWritten();
     await prisma.depotSnapshot.deleteMany();
     return performanceRoute();
   },
-  // Stored days, recent ones recomputed: a call after the reuse window
+  // Stored days, recent ones recomputed: a call after the reuse window or a new quote
   "performance stored": () => {
-    forgetTimelines();
+    pricesWritten();
     return performanceRoute();
   },
   // Within the reuse window

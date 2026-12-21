@@ -5,6 +5,7 @@
  */
 
 import type { FundamentalsCache, PriceCache } from "@/generated/prisma/client";
+import { pricesWritten } from "@/lib/depot-snapshot";
 import { prisma } from "@/lib/prisma";
 
 import type { StockFundamentals, StockQuote } from "./provider";
@@ -152,6 +153,8 @@ export async function writePriceCache(ticker: string, quote: StockQuote): Promis
     },
     update: { close: quote.price, currency },
   });
+  // Today's point of a reused performance timeline is outdated now
+  pricesWritten();
 }
 
 /** Stores fundamentals with fetchedAt = now; sector and industry only when known. */

@@ -12,7 +12,7 @@ import {
 
 import { type Prisma } from "@/generated/prisma/client";
 import { filterByRange, type DateRange } from "@/lib/chart-range";
-import { readSnapshot, saveSnapshot } from "@/lib/depot-snapshot";
+import { priceWriteCount, readSnapshot, saveSnapshot } from "@/lib/depot-snapshot";
 import {
   convertPrices,
   tickersFrom,
@@ -25,6 +25,7 @@ import {
   type TimelineTransaction,
 } from "@/lib/performance-timeline";
 import { prisma } from "@/lib/prisma";
+import { reusePromise } from "@/lib/utils";
 import { downloadOnce } from "@/lib/stock/download-once";
 import { isoDay, loadTradeDayRates } from "@/lib/stock/fx-history";
 import { backfillPrices, needsBackfill } from "@/lib/stock/price-history";
@@ -147,16 +148,12 @@ async function computePerformanceTimeline(
 const day = (date: Date) => format(date, "yyyy-MM-dd");
 /**
  * A finished timeline is reused this long: dashboard, depot page and range switches ask
- * again within seconds, and the recent days would be recomputed each time. Today's
- * point may lag a quote refresh by this much; a new transaction changes the key.
+ * again within seconds, and the recent days would be recomputed each time. The key holds
+ * the transactions, the day and the count of price writes, so a new transaction, a new
+ * day or a new quote computes afresh.
  */
 const REUSE_MS = 60_000;
 const timelines = new Map<string, Promise<ChartPoint[]>>();
-
-/** Drops reused timelines, so the next call reads DepotSnapshot again (load measurement). */
-export function forgetTimelines(): void {
-  timelines.clear();
-}
 
 /**
  * The whole timeline: stored days that still hold, the rest computed in chunks with a
@@ -197,7 +194,7 @@ async function computeWithSnapshot(
 
 /**
  * Daily performance timeline of a depot, cached in DepotSnapshot. Calls for the same
- * depot and transactions share one computation, also for REUSE_MS after it finished.
+ * depot, transactions, day and prices share one computation, also for REUSE_MS after.
  *
  * @param depot - Id and currency of the depot
  * @param transactions - All depot transactions
@@ -210,17 +207,9 @@ export async function loadPerformanceTimeline(
 ): Promise<ChartPoint[]> {
   if (transactions.length === 0) return [];
   const basis = timelineBasis(transactions, depot.currency);
-  // The basis after the last transaction: another set of transactions computes apart
-  const key = `${depot.id}:${basis.at(-1)?.basis}`;
-  let timeline = timelines.get(key);
-  if (!timeline) {
-    const computed = computeWithSnapshot(depot, transactions, basis);
-    const forget = () => {
-      if (timelines.get(key) === computed) timelines.delete(key);
-    };
-    computed.then(() => setTimeout(forget, REUSE_MS).unref(), forget);
-    timelines.set(key, computed);
-    timeline = computed;
-  }
+  const key = [depot.id, basis.at(-1)?.basis, day(new Date()), priceWriteCount()].join(":");
+  const timeline = reusePromise(timelines, key, REUSE_MS, () =>
+    computeWithSnapshot(depot, transactions, basis),
+  );
   return filterByRange(await timeline, range);
 }
