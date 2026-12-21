@@ -23,6 +23,7 @@ paths:
 ## Geld und Zahlen
 
 - Geldbeträge mit `Prisma.Decimal` rechnen, von der Datenbank bis zum Ergebnis. Kein `parseFloat`/`Number()` mitten in einer Geldrechnung.
+- Reine Anzeigepfade (Charts, Sparklines) lesen Kurse ebenfalls als Decimal und wandeln erst am Rand in `number`. Ein eigener Lesepfad ohne Decimal (Raw-SQL mit REAL) lohnt sich erst, wenn ein Request mehr als ~10.000 Kurszeilen liest. Seit dem Cache des Performance-Verlaufs tut das keiner mehr; eine Tabelle mit 40 Sparklines kostet ~5 ms (Messung #93).
 - Decimal an genau einer Stelle serialisieren (Helper oder DTO-Mapper an der RSC- bzw. JSON-Grenze). Prisma-Decimal wird in JSON zum String.
 - Fremdwährung: aktueller Wert zum aktuellen Kurs, Einstand zum historischen `Transaction.fxRate`. Fehlt ein Kurs, den Betrag nicht unkonvertiert mitaddieren.
 

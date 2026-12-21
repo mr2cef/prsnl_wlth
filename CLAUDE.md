@@ -32,7 +32,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Session: `requireUser()`/`requireAdmin()` in Seiten, `assertUser()`/`assertAdmin()` in Server-Actions (`src/lib/session.ts`)
 - Transaktionen: `TransactionInputSchema`, `toTransactionsCreateData()` (mit Kurs des Handelstags), `tradeDayFxRates()`, nach jedem Schreiben `reconcileFxRates()` (Depotwährung kann sich währenddessen ändern), Währungswechsel `setDepotCurrency()`, `ensureStocks()` (`src/lib/transactions.ts`)
 - Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
-- Kurse und Fundamentaldaten: `getCachedQuoteSWR()` in Seiten (blockiert nie), `getCachedQuote()`/`getCachedFundamentals()` wo auf frische Daten gewartet wird (`src/lib/stock/service.ts`); Cache lesen: `readCachedQuote()`, `readCachedFundamentals()` (`src/lib/stock/cache.ts`)
+- Kurse und Fundamentaldaten: `getCachedQuotesSWR(tickers)` in Seiten (blockiert nie, eine Abfrage für alle Ticker), `getCachedQuote()`/`getCachedFundamentals()` wo auf frische Daten gewartet wird (`src/lib/stock/service.ts`); Cache lesen: `readCachedQuote()`/`readCachedQuotes()`, `readCachedFundamentals()` (`src/lib/stock/cache.ts`)
 - Aktueller FX-Kurs: `getCachedFxRate()`, `getOldestFxTimestamp()`, `refreshFxRate()` (`src/lib/stock/fx-rate.ts`)
 - Kursdaten nachladen: `refreshLater()` nach der Antwort (eine Warteschlange, je Ticker höchstens alle 6 h), `refreshTickersNow()` sofort (`src/lib/stock/service.ts`); Depot sofort aktualisieren: `refreshDepotNow()` (`src/lib/depot-refresh.ts`), begrenzt pro User mit `claimRefresh()`/`releaseRefresh()` (`src/lib/refresh-limit.ts`)
 - Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`); FX-Historie: `getFxSeries()`, `rateOnOrBefore()`, `loadTradeDayRates()` (`src/lib/stock/fx-history.ts`)
@@ -57,7 +57,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Das Transaktionslog ist die einzige Quelle der Wahrheit. Holdings, WACB, P&L und Cash werden daraus berechnet. Kein Cash-Konto. `DepotSnapshot` ist nur ein Cache des Performance-Verlaufs: Ein Tag gilt, solange der Fingerabdruck aus Depotwährung und Transaktionen bis zu diesem Tag passt, und darf jederzeit gelöscht werden.
 - `Transaction.ticker`/`quantity` sind nullable (CASH_IN, CASH_OUT, DIVIDEND).
 - FX: aktueller Wert zum aktuellen Kurs (`FxRateCache`), Einstand, Cash und Dividenden zum `Transaction.fxRate` des Handelstags (Tageskurse in `FxRateHistory`). Jeder Schreibpfad setzt `fxRate`; ohne Kurs wird nicht gespeichert (503). Ein Wechsel der Depotwährung rechnet alle `fxRate` neu. Keine interaktiven `$transaction(async tx => …)`: Der SQLite-Adapter sperrt nur `BEGIN`, Abfragen anderer Requests landen sonst in der offenen Transaktion. Bestandsdaten: `npx tsx scripts/backfill-fx-rates.ts`.
-- Kurse nach SWR (`getCachedQuoteSWR`): Renders blockieren nie, Skeleton und danach Polling.
+- Kurse nach SWR (`getCachedQuotesSWR`): Renders blockieren nie, Skeleton und danach Polling.
 - Sichtbarkeit pro Depot: public/private plus Freigabe read/write an einzelne User. Jeder User hat genau eine Watchlist.
 - Bulk-/CSV-Import atomar in `prisma.$transaction`, Duplikate vorher über Datum+Typ+Ticker+Preis+Menge erkennen.
 - Admins setzen keine Passwörter, sondern ein temporäres Passwort plus `mustChangePassword`.

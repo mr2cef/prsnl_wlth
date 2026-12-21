@@ -5,6 +5,7 @@
  */
 
 import type { FundamentalsCache, PriceCache } from "@/generated/prisma/client";
+import { pricesWritten } from "@/lib/depot-snapshot";
 import { prisma } from "@/lib/prisma";
 
 import type { StockFundamentals, StockQuote } from "./provider";
@@ -19,7 +20,7 @@ export function isStale(at: Date | null | undefined, ttlMs: number, now = Date.n
 }
 
 /** A cached price as a quote; name, exchange and market state are not cached. */
-export function toQuote(row: PriceCache): StockQuote {
+export function toQuote(row: Pick<PriceCache, "ticker" | "close" | "currency">): StockQuote {
   return {
     ticker: row.ticker,
     price: row.close?.toNumber() ?? null,
@@ -53,10 +54,59 @@ export function toFundamentals(row: FundamentalsCache): StockFundamentals {
   };
 }
 
+type QuoteRow = Pick<PriceCache, "ticker" | "date" | "close" | "currency">;
+const QUOTE_COLUMNS = { ticker: true, date: true, close: true, currency: true } as const;
+
+const cachedQuote = (row: QuoteRow | null) => ({
+  quote: row && toQuote(row),
+  stale: isStale(row?.date, PRICE_TTL_MS),
+});
+
 /** The latest cached quote of a ticker (null if never cached) and whether it is stale. */
 export async function readCachedQuote(ticker: string) {
-  const row = await prisma.priceCache.findFirst({ where: { ticker }, orderBy: { date: "desc" } });
-  return { quote: row && toQuote(row), stale: isStale(row?.date, PRICE_TTL_MS) };
+  return cachedQuote(
+    await prisma.priceCache.findFirst({ where: { ticker }, orderBy: { date: "desc" } }),
+  );
+}
+
+/** Rows this recent hold the latest quote of every ticker refreshed in the last week. */
+const RECENT_QUOTE_MS = 7 * DAY_MS;
+
+/**
+ * readCachedQuote for many tickers in at most three queries, never one per ticker: the
+ * recent rows cover regularly refreshed tickers; for the others the date of their
+ * latest row is looked up, then those rows.
+ */
+export async function readCachedQuotes(tickers: string[]) {
+  const latest = new Map<string, QuoteRow>();
+  const keepNewest = (rows: QuoteRow[]) => {
+    for (const row of rows) {
+      const known = latest.get(row.ticker);
+      if (!known || row.date > known.date) latest.set(row.ticker, row);
+    }
+  };
+  keepNewest(
+    await prisma.priceCache.findMany({
+      where: { ticker: { in: tickers }, date: { gte: new Date(Date.now() - RECENT_QUOTE_MS) } },
+      select: QUOTE_COLUMNS,
+    }),
+  );
+
+  const older = tickers.filter((t) => !latest.has(t));
+  if (older.length > 0) {
+    const lastDates = await prisma.priceCache.groupBy({
+      by: ["ticker"],
+      where: { ticker: { in: older } },
+      _max: { date: true },
+    });
+    const keys = lastDates.flatMap(({ ticker, _max }) =>
+      _max.date ? [{ ticker, date: _max.date }] : [],
+    );
+    if (keys.length > 0) {
+      keepNewest(await prisma.priceCache.findMany({ where: { OR: keys }, select: QUOTE_COLUMNS }));
+    }
+  }
+  return new Map(tickers.map((t) => [t, cachedQuote(latest.get(t) ?? null)] as const));
 }
 
 /** Cached fundamentals of a ticker (null if never cached) and whether they are stale. */
@@ -122,6 +172,8 @@ export async function writePriceCache(ticker: string, quote: StockQuote): Promis
     },
     update: { close: quote.price, currency },
   });
+  // Today's point of a reused performance timeline is outdated now
+  pricesWritten();
 }
 
 /** Stores fundamentals with fetchedAt = now; sector and industry only when known. */
