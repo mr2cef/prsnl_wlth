@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@better-auth/core": "^1.7.31",
-    "@hookform/resolvers": "^5.9.2",
+    "@hookform/resolvers": "^7.0.24",
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "better-auth": "^1.7.31",
