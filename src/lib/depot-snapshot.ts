@@ -2,6 +2,19 @@ import { type Prisma } from "@/generated/prisma/client";
 import { type BasisStep, type ChartPoint } from "@/lib/performance-timeline";
 import { prisma } from "@/lib/prisma";
 
+let priceWrites = 0;
+
+/**
+ * Counts writes of closes and FX rates in this process. A timeline reused in memory is
+ * keyed by it, so it never outlives the price data it was computed from.
+ */
+export const priceWriteCount = () => priceWrites;
+
+/** Records a write of closes or FX rates. */
+export function pricesWritten(): void {
+  priceWrites++;
+}
+
 /** The stored timeline of a depot with the basis it was computed on. */
 interface StoredTimeline {
   points: ChartPoint[];
@@ -49,6 +62,7 @@ export async function saveSnapshot(
  * Called where closes or FX rates of past days arrive after a timeline was stored.
  */
 export async function discardSnapshots(depot: Prisma.DepotWhereInput, from: Date): Promise<void> {
+  pricesWritten();
   // UTC day, as the keys of closes and FX rates
   const day = from.toISOString().slice(0, 10);
   await prisma.depotSnapshot.updateMany({

@@ -12,7 +12,7 @@ import {
 
 import { type Prisma } from "@/generated/prisma/client";
 import { filterByRange, type DateRange } from "@/lib/chart-range";
-import { readSnapshot, saveSnapshot } from "@/lib/depot-snapshot";
+import { priceWriteCount, readSnapshot, saveSnapshot } from "@/lib/depot-snapshot";
 import {
   convertPrices,
   tickersFrom,
@@ -28,6 +28,7 @@ import { prisma } from "@/lib/prisma";
 import { downloadOnce } from "@/lib/stock/download-once";
 import { isoDay, loadTradeDayRates } from "@/lib/stock/fx-history";
 import { backfillPrices, needsBackfill } from "@/lib/stock/price-history";
+import { reusePromise } from "@/lib/utils";
 
 /** Recent days are recomputed on every call: their closes and FX rates may still change. */
 const SETTLE_DAYS = 7;
@@ -145,7 +146,14 @@ async function computePerformanceTimeline(
 }
 
 const day = (date: Date) => format(date, "yyyy-MM-dd");
-const running = new Map<string, Promise<ChartPoint[]>>();
+/**
+ * A finished timeline is reused this long: dashboard, depot page and range switches ask
+ * again within seconds, and the recent days would be recomputed each time. The key holds
+ * the transactions, the day and the count of price writes, so a new transaction, a new
+ * day or a new quote computes afresh.
+ */
+const REUSE_MS = 60_000;
+const timelines = new Map<string, Promise<ChartPoint[]>>();
 
 /**
  * The whole timeline: stored days that still hold, the rest computed in chunks with a
@@ -185,8 +193,8 @@ async function computeWithSnapshot(
 }
 
 /**
- * Daily performance timeline of a depot, cached in DepotSnapshot. Concurrent
- * calls for the same depot and transactions share one computation.
+ * Daily performance timeline of a depot, cached in DepotSnapshot. Calls for the same
+ * depot, transactions, day and prices share one computation, also for REUSE_MS after.
  *
  * @param depot - Id and currency of the depot
  * @param transactions - All depot transactions
@@ -199,12 +207,9 @@ export async function loadPerformanceTimeline(
 ): Promise<ChartPoint[]> {
   if (transactions.length === 0) return [];
   const basis = timelineBasis(transactions, depot.currency);
-  // The basis after the last transaction: another set of transactions computes apart
-  const key = `${depot.id}:${basis.at(-1)?.basis}`;
-  let timeline = running.get(key);
-  if (!timeline) {
-    timeline = computeWithSnapshot(depot, transactions, basis).finally(() => running.delete(key));
-    running.set(key, timeline);
-  }
+  const key = [depot.id, basis.at(-1)?.basis, day(new Date()), priceWriteCount()].join(":");
+  const timeline = reusePromise(timelines, key, REUSE_MS, () =>
+    computeWithSnapshot(depot, transactions, basis),
+  );
   return filterByRange(await timeline, range);
 }

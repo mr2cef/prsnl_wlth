@@ -14,6 +14,7 @@ import { subYears } from "date-fns";
 import { PERF_USER_ID } from "./perf-db";
 import { dailyRangeStart, presetRange, type DateRange } from "../src/lib/chart-range";
 import { findDepotForUser } from "../src/lib/depot-access";
+import { pricesWritten } from "../src/lib/depot-snapshot";
 import { loadDepotValuation } from "../src/lib/depot-valuation";
 import { computeHoldings } from "../src/lib/holdings";
 import { loadPerformanceTimeline } from "../src/lib/performance";
@@ -22,7 +23,7 @@ import { prisma } from "../src/lib/prisma";
 import { isoDay } from "../src/lib/stock/fx-history";
 import { getOldestFxTimestamp } from "../src/lib/stock/fx-rate";
 import { getPriceHistory } from "../src/lib/stock/price-history";
-import { getCachedQuoteSWR } from "../src/lib/stock/service";
+import { getCachedQuotesSWR } from "../src/lib/stock/service";
 import { loadStockPage } from "../src/lib/stock/stock-page";
 import { loadStockRows } from "../src/lib/stock/stock-rows";
 
@@ -55,9 +56,16 @@ async function performanceRoute(range: DateRange = {}) {
 const PATHS: Record<string, () => Promise<unknown>> = {
   // Without stored days: the first call after a deploy or an edit of an early transaction
   "performance cold": async () => {
+    pricesWritten();
     await prisma.depotSnapshot.deleteMany();
     return performanceRoute();
   },
+  // Stored days, recent ones recomputed: a call after the reuse window or a new quote
+  "performance stored": () => {
+    pricesWritten();
+    return performanceRoute();
+  },
+  // Within the reuse window
   "performance all": () => performanceRoute(),
   "performance daily": () => performanceRoute({ from: dailyRangeStart() }),
   dashboard: async () => {
@@ -98,7 +106,7 @@ const PATHS: Record<string, () => Promise<unknown>> = {
     });
     return Promise.all([
       loadStockRows(tickers),
-      Promise.all(tickers.map(getCachedQuoteSWR)),
+      getCachedQuotesSWR(tickers),
       computeHoldings(owned),
       prisma.tag.findMany({ where: { userId: PERF_USER_ID }, orderBy: { name: "asc" } }),
     ]);
@@ -173,7 +181,9 @@ async function main() {
     if (args.only && name !== args.only) continue;
     // Warm-up (module loading, Prisma connection, JIT) and size of the answer as JSON
     const bytes = Buffer.byteLength(
-      JSON.stringify(await run(), (_, v: unknown) => (typeof v === "bigint" ? v.toString() : v)),
+      JSON.stringify(await run(), (_, v: unknown) =>
+        typeof v === "bigint" ? v.toString() : v instanceof Map ? Object.fromEntries(v) : v,
+      ),
     );
     const samples: Sample[] = [];
     for (let i = 0; i < RUNS; i++) samples.push(await measure(run));

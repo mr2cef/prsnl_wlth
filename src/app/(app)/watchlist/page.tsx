@@ -3,7 +3,7 @@ import { type WatchlistRow } from "@/components/watchlist-table";
 import { computeHoldings } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-import { getCachedQuoteSWR } from "@/lib/stock/service";
+import { getCachedQuotesSWR } from "@/lib/stock/service";
 import { loadStockRows } from "@/lib/stock/stock-rows";
 
 export default async function WatchlistPage() {
@@ -22,11 +22,10 @@ export default async function WatchlistPage() {
   const tickers = entries.map((e) => e.ticker);
 
   // Batched for all entries, never one call per row
-  const [stockRow, quotes] = await Promise.all([
+  const [stockRow, quoteMap] = await Promise.all([
     loadStockRows(tickers),
-    Promise.all(tickers.map((t) => getCachedQuoteSWR(t))),
+    getCachedQuotesSWR(tickers),
   ]);
-  const quoteMap = new Map(tickers.map((t, i) => [t, quotes[i]]));
 
   const rows: WatchlistRow[] = entries.map((e) => {
     const stock = stockRow(e.ticker);
