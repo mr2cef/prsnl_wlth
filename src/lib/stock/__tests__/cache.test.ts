@@ -7,6 +7,7 @@ vi.mock("@/lib/prisma", () => ({
     priceCache: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
+      groupBy: vi.fn(),
       upsert: vi.fn(),
     },
     fundamentalsCache: {
@@ -34,6 +35,7 @@ const mockPrisma = prisma as unknown as {
   priceCache: {
     findFirst: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
+    groupBy: ReturnType<typeof vi.fn>;
     upsert: ReturnType<typeof vi.fn>;
   };
   fundamentalsCache: { findUnique: ReturnType<typeof vi.fn>; upsert: ReturnType<typeof vi.fn> };
@@ -95,24 +97,31 @@ describe("readCachedQuotes", () => {
     currency: "USD",
   });
 
-  it("takes the latest recent row per ticker from one query", async () => {
-    // Newest first, as ordered by the query
-    mockPrisma.priceCache.findMany.mockResolvedValue([
-      row("AAPL", 2, "151"),
-      row("MSFT", 3, "400"),
+  it("takes the newest recent row per ticker from one query", async () => {
+    mockPrisma.priceCache.findMany.mockResolvedValueOnce([
       row("AAPL", 26, "150"),
+      row("MSFT", 3, "400"),
+      row("AAPL", 2, "151"),
     ]);
     const quotes = await readCachedQuotes(["AAPL", "MSFT"]);
     expect(quotes.get("AAPL")).toMatchObject({ quote: { price: 151 }, stale: false });
     expect(quotes.get("MSFT")).toMatchObject({ quote: { price: 400 }, stale: false });
-    expect(mockPrisma.priceCache.findFirst).not.toHaveBeenCalled();
+    expect(mockPrisma.priceCache.groupBy).not.toHaveBeenCalled();
   });
 
-  it("looks up a ticker without a recent row on its own", async () => {
-    mockPrisma.priceCache.findMany.mockResolvedValue([]);
-    mockPrisma.priceCache.findFirst.mockResolvedValue(row("OLD", 24 * 30, "12"));
-    const quotes = await readCachedQuotes(["OLD"]);
+  it("looks up older and never cached tickers together, not one by one", async () => {
+    mockPrisma.priceCache.findMany
+      .mockResolvedValueOnce([row("AAPL", 2, "151")])
+      .mockResolvedValueOnce([row("OLD", 24 * 30, "12")]);
+    mockPrisma.priceCache.groupBy.mockResolvedValue([
+      { ticker: "OLD", _max: { date: new Date(NOW - 24 * 30 * 60 * 60 * 1000) } },
+    ]);
+    const quotes = await readCachedQuotes(["AAPL", "OLD", "NEW"]);
+    expect(quotes.get("AAPL")).toMatchObject({ quote: { price: 151 }, stale: false });
     expect(quotes.get("OLD")).toMatchObject({ quote: { price: 12 }, stale: true });
+    expect(quotes.get("NEW")).toEqual({ quote: null, stale: true });
+    expect(mockPrisma.priceCache.findMany).toHaveBeenCalledTimes(2);
+    expect(mockPrisma.priceCache.findFirst).not.toHaveBeenCalled();
   });
 });
 
