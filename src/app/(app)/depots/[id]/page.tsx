@@ -1,8 +1,8 @@
 import { format } from "date-fns";
 import { Settings } from "lucide-react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AppLink } from "@/components/app-link";
 import { DepotVisibility } from "@/components/depot-card";
 import { DepotPageClient } from "@/components/depot-page-client";
 import { DepotRefreshButton } from "@/components/depot-refresh-button";
@@ -95,10 +95,10 @@ export default async function DepotPage({ params }: { params: Promise<{ id: stri
             <DepotRefreshButton depotId={id} />
             {isOwner && (
               <Button asChild variant="outline" size="sm">
-                <Link href={`/depots/${id}/settings`}>
+                <AppLink href={`/depots/${id}/settings`}>
                   <Settings className="h-4 w-4" />
                   Settings
-                </Link>
+                </AppLink>
               </Button>
             )}
           </div>

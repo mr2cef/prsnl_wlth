@@ -123,6 +123,7 @@ function DeleteDepotButton({ depotId }: { depotId: string }) {
       throw err;
     }
     router.push("/depots");
+    // Also drops the deleted depot's pages from the router cache (Back would show them)
     router.refresh();
   }, "Failed to delete depot");
   // After a success the button stays disabled while the page changes

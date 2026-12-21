@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
-import Link from "next/link";
 
+import { AppLink } from "@/components/app-link";
 import { DepotCard } from "@/components/depot-card";
 import { EmptyState } from "@/components/empty-state";
 import { GroupLabel, PageHeader } from "@/components/page-header";
@@ -73,10 +73,10 @@ export default async function DashboardPage() {
         <div className="mb-3 flex items-center justify-between">
           <GroupLabel>My depots</GroupLabel>
           <Button asChild size="sm" variant="outline">
-            <Link href="/depots/new">
+            <AppLink href="/depots/new">
               <Plus className="h-3 w-3" />
               New
-            </Link>
+            </AppLink>
           </Button>
         </div>
 
@@ -106,7 +106,7 @@ export default async function DashboardPage() {
             description="A depot holds the transactions of one account or strategy."
             action={
               <Button asChild size="sm">
-                <Link href="/depots/new">Create depot</Link>
+                <AppLink href="/depots/new">Create depot</AppLink>
               </Button>
             }
           />
