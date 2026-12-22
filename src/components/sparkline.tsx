@@ -23,7 +23,8 @@ export function Sparkline({
 
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={values.map((value) => ({ value }))}>
+      {/* No tab stop per table row: a sparkline has nothing to explore by keyboard */}
+      <LineChart data={values.map((value) => ({ value }))} accessibilityLayer={false}>
         <Line
           type="monotone"
           dataKey="value"

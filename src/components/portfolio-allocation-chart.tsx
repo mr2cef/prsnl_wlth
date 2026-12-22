@@ -1,6 +1,6 @@
 "use client";
 
-import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { PieChart, Pie, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 import { CHART_COLORS, TOOLTIP_STYLE } from "@/components/chart-theme";
 import type { AllocationEntry } from "@/lib/depot-summary";
@@ -18,7 +18,10 @@ export function PortfolioAllocationChart({ data }: PortfolioAllocationChartProps
     <ResponsiveContainer width="100%" height={260}>
       <PieChart>
         <Pie
-          data={data}
+          data={data.map((d, i) => ({
+            ...d,
+            fill: CHART_COLORS.series[i % CHART_COLORS.series.length],
+          }))}
           dataKey="value"
           nameKey="name"
           cx="50%"
@@ -27,16 +30,10 @@ export function PortfolioAllocationChart({ data }: PortfolioAllocationChartProps
           outerRadius={100}
           paddingAngle={1}
           stroke="var(--background)"
-          label={({ name, percent }: { name: string; percent: number }) =>
-            `${name} ${(percent * 100).toFixed(0)}%`
-          }
+          label={({ name, percent = 0 }) => `${name} ${(percent * 100).toFixed(0)}%`}
           labelLine={false}
-        >
-          {data.map((_, i) => (
-            <Cell key={i} fill={CHART_COLORS.series[i % CHART_COLORS.series.length]} />
-          ))}
-        </Pie>
-        <Tooltip formatter={(value: number) => formatNumber(value)} {...TOOLTIP_STYLE} />
+        />
+        <Tooltip formatter={(value) => formatNumber(Number(value))} {...TOOLTIP_STYLE} />
         <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
       </PieChart>
     </ResponsiveContainer>
