@@ -11,7 +11,7 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
-  type TooltipProps,
+  type TooltipContentProps,
 } from "recharts";
 
 import { AXIS_PROPS, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/components/chart-theme";
@@ -46,7 +46,7 @@ function computeRangeChange(data: ChartDataPoint[], currency: string | null) {
   return closes.length < 2 ? null : priceChange(closes[0], closes.at(-1), currency);
 }
 
-interface StockTooltipProps extends TooltipProps<number, string> {
+interface StockTooltipProps extends TooltipContentProps {
   currency: string | null;
 }
 
@@ -146,7 +146,10 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
               width={60}
             />
             <YAxis yAxisId="volume" hide={true} />
-            <Tooltip content={<StockTooltip currency={currency} />} cursor={TOOLTIP_STYLE.cursor} />
+            <Tooltip
+              content={(props) => <StockTooltip {...props} currency={currency} />}
+              cursor={TOOLTIP_STYLE.cursor}
+            />
             <Bar
               yAxisId="volume"
               dataKey="volume"
