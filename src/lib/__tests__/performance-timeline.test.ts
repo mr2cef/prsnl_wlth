@@ -1,12 +1,18 @@
-import { eachDayOfInterval } from "date-fns";
+import { eachDayOfInterval, format } from "date-fns";
 import { describe, expect, it } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
+import { MAX_DAILY_DAYS } from "@/lib/chart-range";
 
 import {
   convertPrices,
   firstTradeByTicker,
   replayTimeline,
+  firstChangedDay,
+  thinTimeline,
+  tickersFrom,
+  timelineBasis,
+  type ChartPoint,
   type PriceMap,
   type TimelineTransaction,
 } from "../performance-timeline";
@@ -153,5 +159,107 @@ describe("firstTradeByTicker", () => {
       { ...trade("BUY", "AAPL", 1, 100), date: new Date(2022, 0, 1) },
     ]);
     expect(first).toEqual(new Map([["AAPL", new Date(2022, 0, 1)]]));
+  });
+});
+
+describe("timelineBasis and firstChangedDay", () => {
+  const txns = [on(5, cash("CASH_IN", 1000)), on(10, trade("BUY", "AAPL", 2, 100))];
+  const basis = timelineBasis(txns, "EUR");
+
+  it("finds nothing changed for the same transactions in any order", () => {
+    expect(firstChangedDay(basis, timelineBasis([...txns].reverse(), "EUR"))).toBeNull();
+  });
+
+  it("finds the day of an edited transaction", () => {
+    const edited = [txns[0], on(10, trade("BUY", "AAPL", 3, 100))];
+    expect(firstChangedDay(basis, timelineBasis(edited, "EUR"))).toBe("2026-01-10");
+  });
+
+  it("finds the day of an added transaction between the others", () => {
+    const added = [...txns, on(7, cash("CASH_IN", 500))];
+    expect(firstChangedDay(basis, timelineBasis(added, "EUR"))).toBe("2026-01-07");
+  });
+
+  it("finds the day of a deleted last transaction", () => {
+    expect(firstChangedDay(basis, timelineBasis([txns[0]], "EUR"))).toBe("2026-01-10");
+  });
+
+  it("finds an earlier start, so no stored day remains", () => {
+    const earlier = [on(2, cash("CASH_IN", 1)), ...txns];
+    expect(firstChangedDay(basis, timelineBasis(earlier, "EUR"))).toBe("2026-01-02");
+  });
+
+  it("finds everything changed with the depot currency", () => {
+    expect(firstChangedDay(basis, timelineBasis(txns, "USD"))).toBe("");
+  });
+});
+
+describe("tickersFrom", () => {
+  const start = new Date(2026, 0, 10);
+
+  it("drops a ticker sold out before the start", () => {
+    const txns = [on(1, trade("BUY", "AAPL", 2, 100)), on(5, trade("SELL", "AAPL", 2, 110))];
+    expect(tickersFrom(txns, start).has("AAPL")).toBe(false);
+  });
+
+  it("keeps a ticker still held or sold out from the start on", () => {
+    const txns = [
+      on(1, trade("BUY", "AAPL", 2, 100)),
+      on(1, trade("BUY", "MSFT", 1, 300)),
+      on(12, trade("SELL", "MSFT", 1, 310)),
+    ];
+    expect([...tickersFrom(txns, start).keys()].sort()).toEqual(["AAPL", "MSFT"]);
+  });
+
+  it("keeps a ticker after an oversell, which replayTimeline skips", () => {
+    const txns = [on(1, trade("BUY", "AAPL", 2, 100)), on(5, trade("SELL", "AAPL", 3, 110))];
+    expect(tickersFrom(txns, start).get("AAPL")).toEqual(new Date(2026, 0, 1));
+  });
+});
+
+describe("timelineBasis deposit rule", () => {
+  it("changes every day when the first deposit is added", () => {
+    const buys = [on(5, trade("BUY", "AAPL", 2, 100))];
+    const withDeposit = [...buys, on(20, cash("CASH_IN", 1000))];
+    expect(firstChangedDay(timelineBasis(buys, "EUR"), timelineBasis(withDeposit, "EUR"))).toBe("");
+  });
+});
+
+describe("thinTimeline", () => {
+  const series = (start: string, count: number): ChartPoint[] =>
+    eachDayOfInterval({
+      start: new Date(`${start}T00:00:00`),
+      end: new Date(new Date(`${start}T00:00:00`).getTime() + (count - 1) * 86_400_000),
+    }).map((d) => ({
+      date: format(d, "yyyy-MM-dd"),
+      investedCapital: 0,
+      stockHoldings: 0,
+      cashBalance: 0,
+      totalDepotValue: 0,
+      dividendAccumulated: 0,
+    }));
+
+  it("keeps every day up to MAX_DAILY_DAYS, so 1Y in a leap year stays daily", () => {
+    const points = series("2024-01-01", MAX_DAILY_DAYS);
+    expect(thinTimeline(points, [])).toBe(points);
+  });
+
+  it("thins from one day more", () => {
+    expect(thinTimeline(series("2024-01-01", MAX_DAILY_DAYS + 1), []).length).toBeLessThan(70);
+  });
+
+  it("keeps one day per week of a longer range, plus first and last day", () => {
+    const points = series("2024-01-01", 731); // Monday 2024-01-01 to Wednesday 2025-12-31
+    const thinned = thinTimeline(points, []);
+    expect(thinned[0].date).toBe("2024-01-01");
+    expect(thinned[1].date).toBe("2024-01-07"); // Sunday
+    expect(thinned.at(-1)?.date).toBe("2025-12-31");
+    expect(thinned.length).toBeLessThan(110);
+  });
+
+  it("keeps the days with transactions", () => {
+    const points = series("2024-01-01", 731);
+    const thinned = thinTimeline(points, [{ date: new Date(2024, 2, 13, 15, 30) }]);
+    expect(thinned.map((p) => p.date)).toContain("2024-03-13");
   });
 });

@@ -24,8 +24,8 @@ export default function LoginPage() {
       } catch {
         return { error: "Could not reach the server. Try again." };
       }
+      // push loads the dynamic page fresh; a refresh after it loaded it a second time
       router.push("/dashboard");
-      router.refresh();
       // Stays disabled while the dashboard loads
       return { done: true };
     },

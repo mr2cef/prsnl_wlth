@@ -1,10 +1,17 @@
-import { toMajorUnit } from "./minor-unit";
+import { subDays } from "date-fns";
+
+import { inListingCurrency } from "./listing-currency";
+import { majorCurrency, toMajorUnit } from "./minor-unit";
 import type { StockFundamentals, StockQuote } from "./provider";
-import { yahoo as yf } from "./yahoo-client";
+import { loadQuoteSummary } from "./quote-summary";
+import { yahoo } from "./yahoo-client";
+
+/** Enough for the latest quarter, also of companies that report twice a year. */
+const BALANCE_SHEET_DAYS = 550;
 
 async function getQuote(ticker: string): Promise<StockQuote | null> {
   try {
-    const result = await yf.quote(ticker);
+    const result = await yahoo.quote(ticker);
     return {
       ticker,
       ...toMajorUnit(result?.regularMarketPrice ?? null, result?.currency ?? null),
@@ -17,25 +24,32 @@ async function getQuote(ticker: string): Promise<StockQuote | null> {
   }
 }
 
-async function getFundamentals(ticker: string): Promise<StockFundamentals | null> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let result: any = null;
-
+/** Shareholders' equity from the latest quarterly balance sheet, in the reporting currency. */
+async function latestEquity(ticker: string): Promise<number | null> {
   try {
-    result = await yf.quoteSummary(ticker, {
-      modules: ["financialData", "defaultKeyStatistics", "summaryDetail", "assetProfile"],
+    const quarters = await yahoo.fundamentalsTimeSeries(ticker, {
+      period1: subDays(new Date(), BALANCE_SHEET_DAYS),
+      module: "balance-sheet",
+      type: "quarterly",
     });
-  } catch (err) {
-    // FailedYahooValidationError has partial data in .result — still usable
-    // We check by name because there's no direct package export for instanceof
-    if (err instanceof Error && err.name === "FailedYahooValidationError" && "result" in err) {
-      result = (err as Error & { result: unknown }).result;
-    } else {
-      // Network error, delisted ticker, or other unrecoverable error
-      return null;
-    }
+    const equities = quarters.map((q) => ("stockholdersEquity" in q ? q.stockholdersEquity : null));
+    return equities.findLast((e) => e != null) ?? null;
+  } catch {
+    return null;
   }
+}
 
+/**
+ * Fundamentals with all amounts in the listing currency. Null if Yahoo has none, or no FX
+ * rate for a company that reports in another currency: unconverted amounts would be wrong.
+ */
+async function getFundamentals(ticker: string): Promise<StockFundamentals | null> {
+  const result = await loadQuoteSummary(ticker, [
+    "financialData",
+    "defaultKeyStatistics",
+    "summaryDetail",
+    "assetProfile",
+  ]);
   if (!result) return null;
 
   const toBigInt = (value: number | null | undefined): bigint | null => {
@@ -43,24 +57,42 @@ async function getFundamentals(ticker: string): Promise<StockFundamentals | null
     return BigInt(Math.round(value));
   };
 
-  return {
+  const fundamentals: StockFundamentals = {
     ticker,
-    peRatio: result?.summaryDetail?.trailingPE ?? null,
-    pbRatio: result?.defaultKeyStatistics?.priceToBook ?? null,
-    evEbitda: result?.defaultKeyStatistics?.enterpriseToEbitda ?? null,
-    debtEquity: result?.financialData?.debtToEquity ?? null,
-    dividendYield: result?.summaryDetail?.dividendYield ?? null,
-    eps: result?.defaultKeyStatistics?.trailingEps ?? null,
-    revenue: toBigInt(result?.financialData?.totalRevenue),
-    freeCashFlow: toBigInt(result?.financialData?.freeCashflow),
-    marketCap: toBigInt(result?.summaryDetail?.marketCap),
-    sharesOutstanding: toBigInt(result?.defaultKeyStatistics?.sharesOutstanding),
-    totalDebt: toBigInt(result?.financialData?.totalDebt),
-    totalCash: toBigInt(result?.financialData?.totalCash),
-    description: result?.assetProfile?.longBusinessSummary ?? null,
-    sector: result?.assetProfile?.sector ?? null,
-    industry: result?.assetProfile?.industry ?? null,
+    peRatio: result.summaryDetail?.trailingPE ?? null,
+    pbRatio: result.defaultKeyStatistics?.priceToBook ?? null,
+    evEbitda: result.defaultKeyStatistics?.enterpriseToEbitda ?? null,
+    debtEquity: result.financialData?.debtToEquity ?? null,
+    dividendYield: result.summaryDetail?.dividendYield ?? null,
+    eps: result.defaultKeyStatistics?.trailingEps ?? null,
+    revenue: toBigInt(result.financialData?.totalRevenue),
+    freeCashFlow: toBigInt(result.financialData?.freeCashflow),
+    marketCap: toBigInt(result.summaryDetail?.marketCap),
+    sharesOutstanding: toBigInt(result.defaultKeyStatistics?.sharesOutstanding),
+    totalDebt: toBigInt(result.financialData?.totalDebt),
+    totalCash: toBigInt(result.financialData?.totalCash),
+    description: result.assetProfile?.longBusinessSummary ?? null,
+    sector: result.assetProfile?.sector ?? null,
+    industry: result.assetProfile?.industry ?? null,
   };
+
+  // Yahoo's ratios are right when price and balance sheet share one currency and unit
+  const quoted = result.summaryDetail?.currency;
+  const reporting = result.financialData?.financialCurrency;
+  if (!quoted || !reporting || quoted === reporting) return fundamentals;
+
+  const [rate, equity] = await Promise.all([
+    currentRate(majorCurrency(reporting), majorCurrency(quoted)),
+    latestEquity(ticker),
+  ]);
+  if (rate == null) return null;
+  const ebitda = result.financialData?.ebitda ?? null;
+  return { ...fundamentals, ...inListingCurrency(fundamentals, { ebitda, equity }, rate) };
+}
+
+async function currentRate(from: string, to: string): Promise<number | null> {
+  if (from === to) return 1;
+  return (await getQuote(`${from}${to}=X`))?.price ?? null;
 }
 
 export const yahooProvider = { getQuote, getFundamentals };

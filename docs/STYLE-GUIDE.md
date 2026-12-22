@@ -34,7 +34,7 @@ A tool for reading numbers, not a landing page. Quiet, dense where it helps, exa
 
 shadcn's own `accent` token is its hover surface, not our brand color. Tokens are `oklch`, so in Recharts write `var(--chart-1)`, never `hsl(var(--chart-1))`.
 
-The app runs in dark mode (`defaultTheme="dark"`, no switch). The light tokens are kept in sync so a switch only needs a toggle.
+The app always runs in dark mode (`className="dark"` in `src/app/layout.tsx`, no switch). The light tokens are kept in sync so a switch only needs a toggle.
 
 ## UI building blocks
 
@@ -47,6 +47,7 @@ Use these instead of repeating Tailwind classes. They carry typography, colors, 
 | Section title with actions                          | `<SectionHeader title actions />`                                                                        | `src/components/page-header.tsx`       |
 | Small uppercase label above a group                 | `<GroupLabel>My depots</GroupLabel>`                                                                     | `src/components/page-header.tsx`       |
 | KPI strip and its loading state                     | `<KpiGrid kpis={[{ label, value, gainLoss? }]} className="grid-cols-…" />`, `<KpiGridSkeleton labels />` | `src/components/kpi-card.tsx`          |
+| Page while loading (`loading.tsx` next to the page) | `<TableSkeleton rows? />`, `<DepotGridSkeleton cardClassName />`, real titles and labels                 | `src/components/page-skeletons.tsx`    |
 | Amount with currency / percentage with sign         | `<Money value currency colored? />`, `<Percent value colored? />`                                        | `src/components/value.tsx`             |
 | Gain/loss color on any element                      | `gainLossClass(value)`                                                                                   | `src/lib/format.ts`                    |
 | Dividend yield (fraction → %)                       | `formatYield(value)`                                                                                     | `src/lib/format-kpi.ts`                |

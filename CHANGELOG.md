@@ -4,6 +4,56 @@ Alle nennenswerten Änderungen pro Version. Format angelehnt an [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
+Sicherer, schneller und mit richtigen Kennzahlen bei Aktien in Fremdwährung (#83, #85, #90, #116).
+
+### Upgrade
+
+Mit Docker (ab v0.5.0): neues Image ziehen und neu starten. `.env` und `docker-compose.yml` bleiben, wie sie sind.
+
+```bash
+docker compose stop
+docker compose cp app:/data/depot.db ./depot-backup.db   # Sicherung
+docker compose pull && docker compose up -d
+```
+
+- Wer mit `DEPOT_VERSION` eine Version festhält, stellt sie in der `.env` auf `0.7.0`
+- Die Datenbank wird beim Start automatisch angepasst. Transaktionen, Depots und Benutzer bleiben unverändert, Anmeldungen bleiben gültig
+- KBV, EV/EBITDA und DCF werden je Aktie beim nächsten Aufruf im Hintergrund neu geladen; bis dahin stehen noch die alten Werte da
+- Eigene DCF-Eingaben behalten den gespeicherten Cashflow. Bei Aktien, die in einer anderen Währung berichten (z. B. Shell in London), prüfen oder „Reset to API data“ klicken; das setzt alle eigenen Eingaben der Aktie zurück
+- Empfohlen hinter einem Reverse Proxy: `TRUSTED_PROXIES` in der `.env` setzen, damit das Login-Limit die echte Client-Adresse nimmt (siehe README, „Configuration“)
+- Die neue Content-Security-Policy blockiert fremde Skripte und das Einbetten in andere Seiten. Betrifft nur, wer die App in einem iframe zeigt oder wessen Proxy Skripte einfügt
+- Ohne Docker: Node.js 24 oder neuer, `npm install`, `npx prisma migrate deploy`, `npm run build`, neu starten
+
+### Hinzugefügt
+
+- Ladeanzeigen für jeden Bereich, Seitenwechsel reagieren sofort (#112)
+- Content-Security-Policy und weitere Sicherheits-Header (#103)
+- Nach 10 fehlgeschlagenen Anmeldungen ist eine E-Mail-Adresse für die IP 15 Minuten gesperrt; `TRUSTED_PROXIES` für den Betrieb hinter einem Reverse Proxy (#100, #105)
+- Automatische Sicherheitsprüfungen: Dependabot, `npm audit` und CodeQL in der CI, Basisimage per Digest festgelegt (#98)
+- Reproduzierbare Lastmessung mit eigener Test-Datenbank (#96)
+
+### Behoben
+
+- KBV, EV/EBITDA und DCF mischten Pence und Pfund oder Berichts- und Börsenwährung (KBV von Vodafone 81 statt 0,69) (#117)
+- Einstand einer Auslandsaktie steht in der bezahlten Währung; kein erfundener Gewinn in Börsenwährung mehr. Werte in Depotwährung waren richtig (#117)
+- Mit einem temporären Passwort ist nur noch der Passwortwechsel möglich, auch über die API (#100)
+- Dividenden lassen sich je Benutzer nur alle 15 Minuten neu laden (#100)
+- Dividendenkalender zeigt Bruchteile von Aktien (#113)
+
+### Geändert
+
+- Der Performance-Verlauf wird je Depot gespeichert und nur fortgeschrieben (#99); Zeiträume über ein Jahr zeigen einen Punkt pro Woche (#101)
+- Weniger Datenbankabfragen für viele Kurse, keine doppelten Requests und kein Vorausladen von Seiten (#102, #104)
+- Next.js 16.5, React 19.3, better-auth 1.7, recharts 3, yahoo-finance2 4 und weitere Abhängigkeiten aktualisiert (#97, #106, #108, #110, #111)
+- Node.js 24 ist Voraussetzung für den Betrieb ohne Docker (#108)
+- Code aufgeräumt, mehr Tests (#107, #113, #114, #115)
+
+### Bekannte Probleme
+
+- DCF: Bei mehreren Aktiengattungen (z. B. Novo Nordisk) ist der Wert je Aktie zu hoch (#118)
+
 ## [0.6.0] - 2026-12-18
 
 Als App installierbar und deutlich schneller beim Performance-Graphen (#77, #87).

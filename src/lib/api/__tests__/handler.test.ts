@@ -35,6 +35,15 @@ describe("apiRoute", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it("returns 403 for a temporary password and does not run the handler", async () => {
+    getSession.mockResolvedValue({ user: { ...user, mustChangePassword: true } });
+    const handler = vi.fn();
+    const res = await call(apiRoute({}, handler));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "Password change required" });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("passes user and parsed params, body and query to the handler", async () => {
     const route = apiRoute(
       {

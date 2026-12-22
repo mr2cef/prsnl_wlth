@@ -1,15 +1,16 @@
 import { Plus } from "lucide-react";
-import Link from "next/link";
 
+import { AppLink } from "@/components/app-link";
 import { DepotCard } from "@/components/depot-card";
 import { EmptyState } from "@/components/empty-state";
 import { GroupLabel, PageHeader } from "@/components/page-header";
 import { PortfolioAllocationChart } from "@/components/portfolio-allocation-chart";
 import { PortfolioKpiCards } from "@/components/portfolio-kpi-cards";
 import { Button } from "@/components/ui/button";
+import { presetRange } from "@/lib/chart-range";
 import { summarizeByCurrency } from "@/lib/depot-summary";
 import { loadDepotValuation } from "@/lib/depot-valuation";
-import { computePerformanceTimeline } from "@/lib/performance";
+import { loadPerformanceTimeline } from "@/lib/performance";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 
@@ -25,17 +26,10 @@ export default async function DashboardPage() {
     },
   });
 
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
   const depots = await Promise.all(
     myDepots.map(async (depot) => {
       const { transactions, valuation } = await loadDepotValuation(depot);
-      const sparklineData = await computePerformanceTimeline(
-        transactions,
-        depot.currency,
-        thirtyDaysAgo,
-      );
+      const sparklineData = await loadPerformanceTimeline(depot, transactions, presetRange("1M"));
       return { depot, valuation, sparklineData };
     }),
   );
@@ -79,10 +73,10 @@ export default async function DashboardPage() {
         <div className="mb-3 flex items-center justify-between">
           <GroupLabel>My depots</GroupLabel>
           <Button asChild size="sm" variant="outline">
-            <Link href="/depots/new">
+            <AppLink href="/depots/new">
               <Plus className="h-3 w-3" />
               New
-            </Link>
+            </AppLink>
           </Button>
         </div>
 
@@ -112,7 +106,7 @@ export default async function DashboardPage() {
             description="A depot holds the transactions of one account or strategy."
             action={
               <Button asChild size="sm">
-                <Link href="/depots/new">Create depot</Link>
+                <AppLink href="/depots/new">Create depot</AppLink>
               </Button>
             }
           />

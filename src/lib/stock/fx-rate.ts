@@ -1,5 +1,5 @@
 /**
- * Current FX rates (FxRateCache), stale-while-revalidate like getCachedQuoteSWR:
+ * Current FX rates (FxRateCache), stale-while-revalidate like getCachedQuotesSWR:
  * the cached rate at once, a refresh from Yahoo after the response when it is a day old.
  * Trade-day rates are in fx-history.ts.
  */

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { FormError, FormSuccess } from "@/components/form-message";
@@ -55,9 +55,13 @@ export function TransactionForm({
   onEdited,
   onBusyChange,
 }: TransactionFormProps) {
-  const [quickAddSuccess, setQuickAddSuccess] = useState(false);
-  const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(flashTimer.current), []);
+  // Counts quick adds; each one restarts the success flash
+  const [addedCount, setAddedCount] = useState(0);
+  useEffect(() => {
+    if (addedCount === 0) return;
+    const timer = setTimeout(() => setAddedCount(0), 1500);
+    return () => clearTimeout(timer);
+  }, [addedCount]);
   const isEdit = transactionId != null;
 
   const form = useForm<TransactionFormValues>({
@@ -105,17 +109,14 @@ export function TransactionForm({
       }),
     );
 
-    // Brief success flash
-    setQuickAddSuccess(true);
-    clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setQuickAddSuccess(false), 1500);
+    setAddedCount((n) => n + 1);
 
     onAdded?.(data.ticker);
   }
 
   return (
     <>
-      <FormSuccess message={quickAddSuccess && "Transaction added! Add another or close."} />
+      <FormSuccess message={addedCount > 0 && "Transaction added! Add another or close."} />
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">

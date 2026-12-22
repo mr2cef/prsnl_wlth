@@ -3,7 +3,6 @@ import { subYears } from "date-fns";
 import { type Prisma } from "@/generated/prisma/client";
 import { valueTransactions } from "@/lib/depot-valuation";
 import { prisma } from "@/lib/prisma";
-import { groupBy } from "@/lib/utils";
 import { toHoldingDto, type HoldingDto } from "@/lib/valuation";
 
 import { fundamentalsStale, readFundamentals } from "./cache";
@@ -62,7 +61,7 @@ export async function loadStockPage(ticker: string, userId: string) {
 
   if (fundamentalsStale(fundamentals?.fetchedAt)) refreshLater([ticker]);
 
-  const tradesByDepot = groupBy(trades, (t) => t.depotId);
+  const tradesByDepot = Map.groupBy(trades, (t) => t.depotId);
   const positions = (
     await Promise.all(
       depots.map(async (depot): Promise<DepotPosition | null> => {

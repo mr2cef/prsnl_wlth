@@ -1,7 +1,7 @@
 import { computeHoldings, type TxnInput } from "@/lib/holdings";
 import { prisma } from "@/lib/prisma";
 import { getCachedFxRate } from "@/lib/stock/fx-rate";
-import { getCachedQuoteSWR } from "@/lib/stock/service";
+import { getCachedQuotesSWR } from "@/lib/stock/service";
 import { valueDepot, type DepotValuation } from "@/lib/valuation";
 
 /**
@@ -27,9 +27,7 @@ export async function valueTransactions(
   depotCurrency: string,
 ): Promise<DepotValuation> {
   const tickers = [...computeHoldings(transactions).keys()];
-  const quotes = new Map(
-    await Promise.all(tickers.map(async (t) => [t, await getCachedQuoteSWR(t)] as const)),
-  );
+  const quotes = await getCachedQuotesSWR(tickers);
 
   // Today's rates for the listing currencies; transactions carry their trade-day rate
   const currencies = new Set(

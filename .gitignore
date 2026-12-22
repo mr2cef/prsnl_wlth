@@ -51,8 +51,11 @@ prisma/*.db-journal
 # local db & editor swap files
 /dev.db
 /dev.db-journal
+/perf.db
+/perf.db-journal
 *.kate-swp
 
 # Claude Code, personal
 CLAUDE.local.md
 .claude/settings.local.json
+.claude/worktrees/

@@ -1,12 +1,31 @@
+import { getIP } from "@better-auth/core/utils/ip";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 
-import { changedPasswordUserId } from "@/lib/auth-hooks";
+import {
+  allowedWithTemporaryPassword,
+  changedPasswordUserId,
+  signInEmail,
+  signInSucceeded,
+} from "@/lib/auth-hooks";
+import { claimLoginAttempt, clearLoginAttempts, loginThrottleKey } from "@/lib/login-throttle";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 import { prisma } from "./prisma";
+
+type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+
+/** Throttle key of a password sign-in from a client; null for anything else. */
+function signInThrottleKey(ctx: HookContext): string | null {
+  const email = signInEmail(ctx.path, ctx.body);
+  const source = ctx.request ?? ctx.headers;
+  // Server-side calls (no request) are not throttled
+  if (!email || !source) return null;
+  // Same resolution as the rate limiter, including TRUSTED_PROXIES
+  return loginThrottleKey(email, getIP(source, ctx.context.options));
+}
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
@@ -36,10 +55,41 @@ export const auth = betterAuth({
       defaultRole: "user",
     }),
   ],
+  advanced: {
+    // Behind a reverse proxy: its addresses, so the per-IP rate limit takes the client from
+    // X-Forwarded-For instead of trusting a header any client can set (see README)
+    ipAddress: {
+      trustedProxies: process.env.TRUSTED_PROXIES?.split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    },
+  },
   hooks: {
-    // A successful password change lifts the must-change flag. Done here, not by the
-    // client, so the flag cannot be cleared without actually changing the password.
+    before: createAuthMiddleware(async (ctx) => {
+      const key = signInThrottleKey(ctx);
+      if (key && claimLoginAttempt(key) > 0) {
+        throw new APIError("TOO_MANY_REQUESTS", {
+          message: "Too many failed sign-ins. Try again in 15 minutes.",
+        });
+      }
+
+      // A temporary password only allows changing it: also no admin plugin endpoints
+      if (!allowedWithTemporaryPassword(ctx.path)) {
+        const session = await getSessionFromCtx(ctx);
+        if (session?.user.mustChangePassword) {
+          throw new APIError("FORBIDDEN", { message: "Password change required" });
+        }
+      }
+    }),
     after: createAuthMiddleware(async (ctx) => {
+      const key = signInThrottleKey(ctx);
+      if (key) {
+        if (signInSucceeded(ctx.context.returned)) clearLoginAttempts(key);
+        return;
+      }
+
+      // A successful password change lifts the must-change flag. Done here, not by the
+      // client, so the flag cannot be cleared without actually changing the password.
       const userId = changedPasswordUserId(ctx.path, ctx.context.returned);
       if (!userId) return;
       try {

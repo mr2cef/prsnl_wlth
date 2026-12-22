@@ -121,7 +121,7 @@ export function HoldingsTable({
               </TableCell>
               <TableCell className={NUM}>{formatQuantity(row.quantity)}</TableCell>
               <TableCell className={NUM}>
-                <Money value={row.avgCost} currency={row.currency} />
+                <Money value={row.avgCost} currency={row.costCurrency} />
               </TableCell>
               <TableCell className={NUM}>
                 {isLoading && row.currentPrice === null ? (

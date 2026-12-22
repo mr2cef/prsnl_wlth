@@ -174,7 +174,7 @@ export const api = {
   },
 
   dividends: {
-    refresh: () => request<unknown>("/dividends/refresh", { method: "POST" }),
+    refresh: () => request<{ retryAfterMs: number }>("/dividends/refresh", { method: "POST" }),
   },
 };
 

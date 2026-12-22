@@ -11,6 +11,14 @@ const eslintConfig = defineConfig([
       eqeqeq: ["error", "smart"],
       "no-console": ["error", { allow: ["info", "warn", "error"] }],
       "prefer-const": "error",
+      // AppLink turns off prefetch, which only loads the shell of the dynamic pages
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "next/link", message: "Use AppLink from @/components/app-link." }],
+          patterns: [{ group: ["next/dist/client/**/link"], message: "Use AppLink." }],
+        },
+      ],
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],
       "@typescript-eslint/no-unused-vars": [
@@ -39,6 +47,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Other checkouts of this repo, with their own build output
+    ".claude/worktrees/**",
     "src/generated/**",
     // shadcn/ui: managed by the shadcn CLI, kept as generated
     "src/components/ui/**",

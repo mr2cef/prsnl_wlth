@@ -7,6 +7,7 @@ export interface StockQuote {
   marketState: string | null; // "REGULAR" | "PRE" | "POST" | "CLOSED"
 }
 
+/** Amounts in the listing currency (major unit), also if the company reports in another. */
 export interface StockFundamentals {
   ticker: string;
   peRatio: number | null;

@@ -39,7 +39,7 @@ export function startStockRefreshJob() {
         try {
           await getCachedQuote(ticker); // cache.ts handles staleness — may skip if fresh
           await getCachedFundamentals(ticker); // same
-          await fetchAndUpsertCalendarEvents(ticker); // Phase 8: dividend calendar events
+          await fetchAndUpsertCalendarEvents(ticker);
         } catch (err) {
           console.error(`[stock-refresh] Error refreshing ${ticker}:`, err);
         }

@@ -141,6 +141,59 @@ describe("valueDepot", () => {
     expect(v.pnl?.toString()).toBe("0");
   });
 
+  // Bought in Frankfurt for euros, listed in Oslo in kroner
+  it("shows the cost of a foreign share in the currency paid, without a gain in the other", () => {
+    const v = valueDepot(
+      [inCurrency(trade("BUY", "NEL.OL", 353, 1.412), "EUR", 1)],
+      quotes({ "NEL.OL": { price: 1.77, currency: "NOK" } }),
+      rates({ NOK: 0.0938 }),
+      "EUR",
+    );
+    expect(toHoldingDto(v.holdings[0])).toMatchObject({
+      avgCost: "1.4120",
+      costCurrency: "EUR",
+      currency: "NOK",
+      nativeMarketValue: "624.81",
+      convertedMarketValue: "58.61",
+      unrealizedPnl: null,
+      convertedPnl: "-439.83",
+      unrealizedPnlPct: "-88.24",
+    });
+  });
+
+  it("averages purchases in several currencies in the depot currency", () => {
+    const v = valueDepot(
+      [
+        inCurrency(trade("BUY", "AAPL", 1, 100), "USD", 0.8),
+        inCurrency(trade("BUY", "AAPL", 1, 100), "EUR", 1),
+      ],
+      quotes({ AAPL: { price: 110, currency: "USD" } }),
+      rates({ USD: 0.9 }),
+      "EUR",
+    );
+    expect(toHoldingDto(v.holdings[0])).toMatchObject({
+      avgCost: "90.0000",
+      totalCost: "180.00",
+      costCurrency: "EUR",
+      unrealizedPnl: null,
+      convertedPnl: "18.00",
+    });
+  });
+
+  it("has no gain in the listing currency when a dividend came in another", () => {
+    const v = valueDepot(
+      [
+        inCurrency(trade("BUY", "AAPL", 1, 100), "USD", 0.8),
+        inCurrency(cash("DIVIDEND", 5, "AAPL"), "EUR", 1),
+      ],
+      quotes({ AAPL: { price: 110, currency: "USD" } }),
+      rates({ USD: 0.9 }),
+      "EUR",
+    );
+    expect(v.holdings[0].pnl).toBeNull();
+    expect(v.holdings[0].convertedPnl?.toNumber()).toBeCloseTo(24);
+  });
+
   it("shows a currency gain when the price is unchanged but the rate rose", () => {
     const v = valueDepot(
       [inCurrency(trade("BUY", "AAPL", 10, 100), "USD", 0.8)],
@@ -191,6 +244,7 @@ describe("toHoldingDto", () => {
       quantity: "3.000000",
       avgCost: "100.0000",
       totalCost: "300.00",
+      costCurrency: "USD",
       currentPrice: "110.0000",
       unrealizedPnl: "30.00",
       unrealizedPnlPct: "23.75", // 57 / 240, same basis as convertedPnl
