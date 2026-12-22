@@ -34,7 +34,7 @@ A tool for reading numbers, not a landing page. Quiet, dense where it helps, exa
 
 shadcn's own `accent` token is its hover surface, not our brand color. Tokens are `oklch`, so in Recharts write `var(--chart-1)`, never `hsl(var(--chart-1))`.
 
-The app runs in dark mode (`defaultTheme="dark"`, no switch). The light tokens are kept in sync so a switch only needs a toggle.
+The app always runs in dark mode (`className="dark"` in `src/app/layout.tsx`, no switch). The light tokens are kept in sync so a switch only needs a toggle.
 
 ## UI building blocks
 
