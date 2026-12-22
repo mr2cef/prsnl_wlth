@@ -1,6 +1,6 @@
 import { Globe, Lock, Users } from "lucide-react";
-import Link from "next/link";
 
+import { AppLink } from "@/components/app-link";
 import { Sparkline } from "@/components/sparkline";
 import { Tag } from "@/components/tag";
 import { Money, Percent } from "@/components/value";
@@ -60,7 +60,7 @@ export function DepotCard({
   const excludedNote = formatUnvalued(excluded, "excluded");
   const showValue = marketValue !== undefined || pnlPct !== undefined;
   return (
-    <Link
+    <AppLink
       href={`/depots/${id}`}
       className="flex h-full flex-col gap-2 rounded-lg border bg-card px-4 py-3.5 transition-colors outline-none hover:border-border-strong focus-visible:border-ring"
     >
@@ -88,6 +88,6 @@ export function DepotCard({
       {sparklineData && sparklineData.length > 0 && (
         <Sparkline values={sparklineData.map((p) => p.totalDepotValue)} height={36} />
       )}
-    </Link>
+    </AppLink>
   );
 }
