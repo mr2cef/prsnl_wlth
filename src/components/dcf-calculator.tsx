@@ -139,6 +139,9 @@ export function DcfCalculator({
             <DcfField
               key={field.name}
               {...field}
+              label={
+                field.name === "baseFcf" && currency ? `${field.label} (${currency})` : field.label
+              }
               value={draft[field.name]}
               onChange={(value) => handleChange(field.name, value)}
             />
