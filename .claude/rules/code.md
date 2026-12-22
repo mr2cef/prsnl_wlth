@@ -36,7 +36,7 @@ paths:
 
 - Optionale Felder bei Update/Upsert bedingt spreaden (`...(x != null && { x })`), weil Prisma `undefined`-Keys mitschreibt.
 - Zusammengehörige Writes in `prisma.$transaction`.
-- Schemaänderungen nur über `npx prisma migrate dev --name <beschreibung>`.
+- Schemaänderungen nur über `npx prisma migrate dev --name <beschreibung>`, danach `npx prisma generate`.
 
 ## Benennung und Kommentare
 

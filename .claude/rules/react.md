@@ -11,6 +11,7 @@ Wie die App aussieht, zeigt `docs/design/reference.html`. Tokens und Bausteine: 
 
 - Server Components sind Standard. `"use client"` nur für State, Effekte oder Browser-APIs, so weit unten im Baum wie möglich.
 - Hooks nie bedingt aufrufen. Kein synchrones `setState` in `useEffect`. Abgeleitete Werte berechnen statt in State spiegeln.
+- Jede Seite mit Datenabfragen hat ein `loading.tsx` daneben, mit den echten Titeln und Skeletons aus `src/components/page-skeletons.tsx`. Es gilt auch für alle Seiten darunter; hat die Liste andere Skeletons als ihre Unterseiten, kommt sie in eine Route-Group (`depots/(list)`). Was `loading.tsx` importiert, darf nicht aus einer `"use client"`-Datei kommen, außer Komponenten: Konstanten sind dort nur eine Referenz.
 - React Hook Form: `useWatch` statt `form.watch()`.
 - Async-Bestätigung im AlertDialog über einen normalen `Button`, nicht `AlertDialogAction` (Radix schließt den Dialog vor Ende des Handlers).
 - Komponenten über ~250 Zeilen aufteilen: Logik nach `src/lib/`, Teile in eigene Komponenten.
@@ -18,7 +19,7 @@ Wie die App aussieht, zeigt `docs/design/reference.html`. Tokens und Bausteine: 
 
 ## Zahlen anzeigen
 
-- Bausteine aus `docs/STYLE-GUIDE.md` → „UI building blocks“ benutzen: `PageHeader`, `SectionHeader`, `KpiGrid`, `Money`, `Percent`, `FormError`/`FormSuccess`/`FormWarning`, `Tag`, `SegmentedControl`, `Sparkline`, `gainLossClass()`, für Charts `chart-theme.ts`. Keine kopierten Klassenlisten für diese Fälle.
+- Bausteine aus `docs/STYLE-GUIDE.md` → „UI building blocks“ benutzen: `PageHeader`, `SectionHeader`, `KpiGrid`, `Money`, `Percent`, `FormError`/`FormSuccess`/`FormWarning`, `Tag`, `SegmentedControl`, `Sparkline`, `gainLossClass()`, für Charts `chart-theme.tsx`. Keine kopierten Klassenlisten für diese Fälle.
 
 - Jede Finanzzahl (Betrag, Prozent, Kennzahl, Stückzahl) bekommt die Klasse `tabular-nums`. `font-[tabular-nums]` wirkt nicht.
 - Formatieren nur mit `formatCurrency()`, `formatNumber()`, `formatPercent()` aus `src/lib/format.ts` sowie `formatKpi()` und `formatYield()` aus `src/lib/format-kpi.ts`.

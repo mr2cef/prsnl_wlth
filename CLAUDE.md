@@ -10,7 +10,7 @@ npm run dev                       # http://localhost:3000
 npm run check                     # typecheck + lint + format:check + knip + test
 npx vitest run src/lib/__tests__/holdings.test.ts   # einzelne Testdatei
 npm run lint:fix && npm run format
-npx prisma migrate dev --name <beschreibung>        # Schemaänderung
+npx prisma migrate dev --name <beschreibung> && npx prisma generate   # Schemaänderung
 npx tsx scripts/seed-admin.ts     # Admin admin@depot.local / admin1234 (muss beim ersten Login geändert werden)
 docker compose up -d --build      # Produktions-Image lokal (Dockerfile, docker/entrypoint.sh)
 npx tsx scripts/perf-seed.ts      # Lasttest-DB perf.db (am Tag der Messung neu anlegen)
@@ -25,7 +25,7 @@ Coding-Regeln stehen in `.claude/rules/` und werden passend zum bearbeiteten Pfa
 
 Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier eintragen:
 
-- API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler `notFound()`, `badRequest()`, `conflict()`, `unavailable()` (`src/lib/api/errors.ts`)
+- API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler `notFound()`, `badRequest()`, `conflict()`, `tooManyRequests()`, `unavailable()` (`src/lib/api/errors.ts`)
 - Request-Schemas für Params, Query und Body, geteilt von Route und Client (`src/lib/api/schemas.ts`)
 - Depot-Zugriff: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`)
 - Erster Admin: `ensureAdmin()` (`src/lib/initial-admin.ts`), genutzt vom Seed-Skript und beim Serverstart in Produktion (`prepareProduction()`, `src/lib/startup.ts`)
@@ -66,7 +66,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 
 ## Stolperfallen
 
-- Der Prisma-Client wird nach `src/generated/prisma/` generiert (gitignored). Fehlt er, `npx prisma generate`.
+- Der Prisma-Client wird nach `src/generated/prisma/` generiert (gitignored). Fehlt er oder hat sich das Schema geändert (auch nach einem Pull), `npx prisma generate`: Prisma 7 macht das bei `migrate dev` nicht mehr.
 - npm 12 führt Install-Skripte nur für Pakete in `allowScripts` (`package.json`) aus. Neue Pakete mit nativem Build dort eintragen. Nach einem Node-Update `npm rebuild better-sqlite3`.
 - Prisma-`Decimal` wird in JSON zum String, `BigInt` braucht einen Replacer (erledigt `apiRoute`).
 - Die CSP (`contentSecurityPolicy()` in `src/lib/csp.ts`, gesetzt in `src/proxy.ts`) erlaubt Skripte nur mit Nonce und alles andere nur vom eigenen Origin. Inline-Handler (`onclick="…"`), fremde Skripte, Bilder oder Fonts scheitern still im Browser: Quelle in der CSP freigeben oder lokal ausliefern. Eigene Inline-Skripte vermeiden; die Nonce nie als Prop an Client-Komponenten geben (landet lesbar im RSC-Payload).
