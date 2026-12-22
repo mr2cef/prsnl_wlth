@@ -7,47 +7,47 @@ paths:
 
 # Code
 
-## Schichten
+## Layers
 
-- `src/app/`: Seiten und API-Routen. Sie holen Session und Daten über Funktionen aus `src/lib/`, rufen eine Berechnung auf und rendern oder antworten. Geschäftslogik gehört nach `src/lib/`.
-- Berechnungen in `src/lib/` sind reine Funktionen ohne Prisma- oder Netzwerkaufrufe und haben Tests (Vorbild: `holdings.ts`, `valuation.ts`, `dcf.ts`).
-- Prisma-Abfragen liegen in `src/lib/`, nicht in Komponenten.
-- `src/components/ui/` ist shadcn: nur über die shadcn-CLI ändern. Ungenutzte Komponenten von Hand löschen (die CLI kann nicht entfernen). `src/generated/` ist generiert: nie bearbeiten.
+- `src/app/`: pages and API routes. They get session and data through functions from `src/lib/`, call a calculation and render or respond. Business logic belongs in `src/lib/`.
+- Calculations in `src/lib/` are pure functions without Prisma or network calls and have tests (models: `holdings.ts`, `valuation.ts`, `dcf.ts`).
+- Prisma queries live in `src/lib/`, not in components.
+- `src/components/ui/` is shadcn: change it only through the shadcn CLI. Delete unused components by hand (the CLI cannot remove them). `src/generated/` is generated: never edit it.
 
-## Kein doppelter Code
+## No duplicated code
 
-- Vor neuem Code in `src/lib/` und `src/components/` nach einem passenden Baustein suchen und ihn erweitern, statt daneben neu zu schreiben. Die Liste der Bausteine steht in `CLAUDE.md`.
-- Taucht ein Muster zum zweiten Mal auf, beide Stellen zu einem Helper, Wrapper, Schema oder einer Komponente zusammenführen und in die Bausteinliste in `CLAUDE.md` eintragen.
-- Nur zusammenführen, was dasselbe bedeutet. Zufällig ähnlicher Code bleibt getrennt. Die Abstraktion muss den Code einfacher machen, nicht nur kürzer.
+- Before writing new code in `src/lib/` and `src/components/`, look for a fitting building block and extend it instead of writing a new one next to it. The list of building blocks is in `CLAUDE.md`.
+- When a pattern shows up a second time, merge both places into a helper, wrapper, schema or component and add it to the list in `CLAUDE.md`.
+- Only merge what means the same thing. Code that is similar by chance stays separate. The abstraction must make the code simpler, not just shorter.
 
-## Geld und Zahlen
+## Money and numbers
 
-- Geldbeträge mit `Prisma.Decimal` rechnen, von der Datenbank bis zum Ergebnis. Kein `parseFloat`/`Number()` mitten in einer Geldrechnung.
-- Reine Anzeigepfade (Charts, Sparklines) lesen Kurse ebenfalls als Decimal und wandeln erst am Rand in `number`. Ein eigener Lesepfad ohne Decimal (Raw-SQL mit REAL) lohnt sich erst, wenn ein Request mehr als ~10.000 Kurszeilen liest. Seit dem Cache des Performance-Verlaufs tut das keiner mehr; eine Tabelle mit 40 Sparklines kostet ~5 ms (Messung #93).
-- Decimal an genau einer Stelle serialisieren (Helper oder DTO-Mapper an der RSC- bzw. JSON-Grenze). Prisma-Decimal wird in JSON zum String.
-- Fremdwährung: aktueller Wert zum aktuellen Kurs, Einstand zum historischen `Transaction.fxRate`. Fehlt ein Kurs, den Betrag nicht unkonvertiert mitaddieren.
+- Calculate amounts of money with `Prisma.Decimal`, from the database to the result. No `parseFloat`/`Number()` in the middle of a money calculation.
+- Pure display paths (charts, sparklines) read prices as Decimal too and convert to `number` only at the edge. A separate read path without Decimal (raw SQL with REAL) only pays off when a request reads more than ~10,000 price rows. Since the performance timeline is cached, none does; a table with 40 sparklines costs ~5 ms (measured in #93).
+- Serialize Decimal in exactly one place (helper or DTO mapper at the RSC or JSON boundary). Prisma Decimal becomes a string in JSON.
+- Foreign currency: current value at the current rate, cost at the historical `Transaction.fxRate`. If a rate is missing, do not add the amount unconverted.
 
 ## TypeScript
 
-- Kein `any`: `unknown` verwenden und eingrenzen. Keine Non-Null-Assertion (`!`), wenn sich der Fall prüfen lässt.
-- Typen ableiten statt wiederholen: `z.infer`, Prisma-Typen, `ReturnType<…>`.
+- No `any`: use `unknown` and narrow it. No non-null assertion (`!`) where the case can be checked.
+- Derive types instead of repeating them: `z.infer`, Prisma types, `ReturnType<…>`.
 
 ## Prisma
 
-- Optionale Felder bei Update/Upsert bedingt spreaden (`...(x != null && { x })`), weil Prisma `undefined`-Keys mitschreibt.
-- Zusammengehörige Writes in `prisma.$transaction`.
-- Schemaänderungen nur über `npx prisma migrate dev --name <beschreibung>`, danach `npx prisma generate`.
+- Spread optional fields conditionally on update/upsert (`...(x != null && { x })`), because Prisma writes `undefined` keys too.
+- Writes that belong together go into `prisma.$transaction`.
+- Schema changes only through `npx prisma migrate dev --name <description>`, followed by `npx prisma generate`.
 
-## Benennung und Kommentare
+## Naming and comments
 
-- Dateien kebab-case, Komponenten PascalCase, Hooks `use…`, Funktionen camelCase mit Verb, `UPPER_SNAKE_CASE` nur für echte Konstanten.
-- Code, Bezeichner, Kommentare und UI-Texte auf Englisch. Fachbegriff „Depot“, nie „Portfolio“.
-- Kommentare erklären das Warum. Keine Verweise auf Planungsartefakte („Phase 3“, „Decision [03-03]“).
-- `TODO` nur mit Issue-Nummer: `// TODO(#6): …`.
-- `eslint-disable` nur mit Begründung im selben Kommentar.
+- Files kebab-case, components PascalCase, hooks `use…`, functions camelCase with a verb, `UPPER_SNAKE_CASE` only for real constants.
+- Code, identifiers, comments and UI texts in English. The term is “Depot”, never “Portfolio”.
+- Comments explain the why. No references to planning artifacts (“Phase 3”, “Decision [03-03]”).
+- `TODO` only with an issue number: `// TODO(#6): …`.
+- `eslint-disable` only with a reason in the same comment.
 
 ## Tests
 
-- Vitest, Dateien unter `__tests__/<datei>.test.ts` neben dem Code.
-- Jede reine Berechnung in `src/lib/` hat Tests, besonders alles mit Geld. Tests prüfen Eingabe → Ausgabe, nicht Implementierungsdetails.
-- Ein Bugfix bringt einen Test mit, der den Bug reproduziert.
+- Vitest, files under `__tests__/<file>.test.ts` next to the code.
+- Every pure calculation in `src/lib/` has tests, especially everything with money. Tests check input → output, not implementation details.
+- A bug fix brings a test that reproduces the bug.

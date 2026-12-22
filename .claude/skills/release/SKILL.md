@@ -1,22 +1,22 @@
 ---
 name: release
-description: Eine fertige Version releasen. Merged den Sammel-Branch nach main, setzt Tag und GitHub-Release.
-argument-hint: <version, z. B. 0.2.0>
+description: Release a finished version. Merges the collecting branch into main, sets the tag and the GitHub release.
+argument-hint: <version, e.g. 0.2.0>
 disable-model-invocation: true
 ---
 
 Version: $ARGUMENTS
 
-1. Voraussetzungen prüfen, sonst abbrechen und berichten:
-   - aktueller Branch ist `feat/v<version>`, Arbeitsverzeichnis sauber
-   - `gh issue list --milestone v<version> --state open` ist leer
-   - `npm run check` ist grün
-2. Auf dem Sammel-Branch:
+1. Check the preconditions, otherwise stop and report:
+   - the current branch is `feat/v<version>`, the working tree is clean
+   - `gh issue list --milestone v<version> --state open` is empty
+   - `npm run check` is green
+2. On the collecting branch:
    - `npm version <version> --no-git-tag-version`
-   - In `CHANGELOG.md` den Abschnitt `[Unreleased]` zu `[<version>] - <heute>` machen und einen neuen leeren `[Unreleased]` darüber anlegen. Pro gemergtem PR seit dem letzten Tag eine Zeile, gruppiert nach Art der Änderung.
-   - Commit `chore(release): v<version>`, pushen.
-3. PR `feat/v<version>` → `main` öffnen. Warten, bis die Checks registriert sind (`gh pr checks <pr>` zeigt `Check` und `Image`, notfalls kurz wiederholen), dann `gh pr checks <pr> --watch --fail-fast`. Nur bei grünen Checks mit Merge-Commit mergen, sonst abbrechen und berichten.
-4. Auf `main` (nach `git pull`): Tag `v<version>` setzen und pushen. Der Tag startet den Workflow `Image`: Run-ID holen (`gh run list --workflow Image --branch v<version> --limit 1 --json databaseId --jq '.[0].databaseId'`, wiederholen, bis es einen gibt), dann `gh run watch <id> --exit-status`. Der letzte Schritt des Workflows prüft das Multi-Arch-Image. Schlägt der Run fehl: abbrechen und berichten, kein Release anlegen.
-5. `gh release create v<version> --title "v<version>" --notes <CHANGELOG-Abschnitt dieser Version + Zeile „Docker: `ghcr.io/mr2cef/prsnl_wlth:<version>`“>`. Beim ersten Release mit Image Martin daran erinnern, das GHCR-Paket auf „public“ zu stellen (Package settings), sonst kann der Server nicht ohne Token ziehen.
-6. Milestone schließen (`gh api -X PATCH repos/{owner}/{repo}/milestones/<nr> -f state=closed`).
-7. Ergebnis berichten: Release-URL, Tag, Image, Anzahl der Issues.
+   - In `CHANGELOG.md`, turn the section `[Unreleased]` into `[<version>] - <today>` and add a new empty `[Unreleased]` above it. One line per PR merged since the last tag, grouped by kind of change.
+   - Commit `chore(release): v<version>`, push.
+3. Open the PR `feat/v<version>` → `main`. Wait until the checks are registered (`gh pr checks <pr>` shows `Check` and `Image`, repeat briefly if needed), then `gh pr checks <pr> --watch --fail-fast`. Merge with a merge commit only if the checks are green, otherwise stop and report.
+4. On `main` (after `git pull`): set the tag `v<version>` and push it. The tag starts the workflow `Image`: get the run ID (`gh run list --workflow Image --branch v<version> --limit 1 --json databaseId --jq '.[0].databaseId'`, repeat until there is one), then `gh run watch <id> --exit-status`. The last step of the workflow checks the multi-arch image. If the run fails: stop and report, do not create a release.
+5. `gh release create v<version> --title "v<version>" --notes <CHANGELOG section of this version + the line “Docker: `ghcr.io/mr2cef/prsnl_wlth:<version>`”>`. On the first release with an image, remind Martin to set the GHCR package to “public” (package settings), otherwise the server cannot pull without a token.
+6. Close the milestone (`gh api -X PATCH repos/{owner}/{repo}/milestones/<nr> -f state=closed`).
+7. Report the result: release URL, tag, image, number of issues.

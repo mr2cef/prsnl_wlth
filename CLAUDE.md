@@ -1,88 +1,90 @@
 # Depot Manager (prsnl_wlth)
 
-Selbst gehosteter Portfolio-Tracker für eine kleine Gruppe von Value-Investoren: Depotwert relativ zum Einstand, dazu KPIs (KGV, KBV, DCF). „Depot“ ist der Fachbegriff für Portfolio, überall.
+Self-hosted portfolio tracker for a small group of value investors: depot value relative to its cost, plus KPIs (P/E, P/B, DCF). “Depot” is the term for a portfolio, everywhere.
 
-## Befehle
+## Commands
 
 ```bash
-npm install                       # postinstall generiert den Prisma-Client
+npm install                       # postinstall generates the Prisma client
 npm run dev                       # http://localhost:3000
 npm run check                     # typecheck + lint + format:check + knip + test
-npx vitest run src/lib/__tests__/holdings.test.ts   # einzelne Testdatei
+npx vitest run src/lib/__tests__/holdings.test.ts   # a single test file
 npm run lint:fix && npm run format
-npx prisma migrate dev --name <beschreibung> && npx prisma generate   # Schemaänderung
-npx tsx scripts/seed-admin.ts     # Admin admin@depot.local / admin1234 (muss beim ersten Login geändert werden)
-docker compose up -d --build      # Produktions-Image lokal (Dockerfile, docker/entrypoint.sh)
-npx tsx scripts/perf-seed.ts      # Lasttest-DB perf.db (am Tag der Messung neu anlegen)
-NODE_OPTIONS="--max-old-space-size=512 --expose-gc" npx tsx scripts/perf-bench.ts   # Zeit, Heap, Event-Loop-Blockade je Pfad
+npx prisma migrate dev --name <description> && npx prisma generate   # schema change
+npx tsx scripts/seed-admin.ts     # admin admin@depot.local / admin1234 (must be changed at first login)
+docker compose up -d --build      # production image locally (Dockerfile, docker/entrypoint.sh)
+npx tsx scripts/perf-seed.ts      # load test DB perf.db (recreate it on the day of the measurement)
+NODE_OPTIONS="--max-old-space-size=512 --expose-gc" npx tsx scripts/perf-bench.ts   # time, heap, event loop blocking per path
 ```
 
-Ein Stop-Hook führt `npm run check` aus, wenn Code geändert wurde. Ein PostToolUse-Hook formatiert jede bearbeitete Datei mit Prettier.
+A Stop hook runs `npm run check` when code has changed. A PostToolUse hook formats every edited file with Prettier.
 
-## Regeln
+## Rules
 
-Coding-Regeln stehen in `.claude/rules/` und werden passend zum bearbeiteten Pfad geladen: `code.md` (alles in `src/`), `server.md` (Seiten, Routen, Actions), `react.md` (Komponenten und UI). Design: `docs/design/reference.html` (Referenz), `docs/STYLE-GUIDE.md` (Tokens, Bausteine).
+Everything in the repository and on GitHub is written in English: code, comments, UI texts, docs, commits, issues, pull requests and release notes.
 
-Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier eintragen:
+Coding rules live in `.claude/rules/` and are loaded for the path being edited: `code.md` (everything in `src/`), `server.md` (pages, routes, actions), `react.md` (components and UI). Design: `docs/design/reference.html` (reference), `docs/STYLE-GUIDE.md` (tokens, building blocks).
 
-- API-Route: `apiRoute()` (`src/lib/api/handler.ts`), Fehler `notFound()`, `badRequest()`, `conflict()`, `tooManyRequests()`, `unavailable()` (`src/lib/api/errors.ts`)
-- Request-Schemas für Params, Query und Body, geteilt von Route und Client (`src/lib/api/schemas.ts`)
-- Depot-Zugriff: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`)
-- Erster Admin: `ensureAdmin()` (`src/lib/initial-admin.ts`), genutzt vom Seed-Skript und beim Serverstart in Produktion (`prepareProduction()`, `src/lib/startup.ts`)
-- Session: `requireUser()`/`requireAdmin()` in Seiten, `assertUser()`/`assertAdmin()` in Server-Actions (`src/lib/session.ts`)
-- Transaktionen: `TransactionInputSchema`, `toTransactionsCreateData()` (mit Kurs des Handelstags), `tradeDayFxRates()`, nach jedem Schreiben `reconcileFxRates()` (Depotwährung kann sich währenddessen ändern), Währungswechsel `setDepotCurrency()`, `ensureStocks()` (`src/lib/transactions.ts`)
-- Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz; Teile der Zusammenfassung (Fundamentaldaten, Termine) über `loadQuoteSummary()` (`src/lib/stock/quote-summary.ts`)
-- Offene Positionen über alle eigenen Depots: `loadOwnedHoldings()` (`src/lib/owned-holdings.ts`); Dividendenkalender: `loadDividendRows()` (`src/lib/dividends.ts`)
-- Kurse und Fundamentaldaten: `getCachedQuotesSWR(tickers)` in Seiten (blockiert nie, eine Abfrage für alle Ticker), `getCachedQuote()`/`getCachedFundamentals()` wo auf frische Daten gewartet wird (`src/lib/stock/service.ts`); Cache lesen: `readCachedQuote()`/`readCachedQuotes()`, `readCachedFundamentals()` (`src/lib/stock/cache.ts`)
-- Aktueller FX-Kurs: `getCachedFxRate()`, `getOldestFxTimestamp()`, `refreshFxRate()` (`src/lib/stock/fx-rate.ts`)
-- Kursdaten nachladen: `refreshLater()` nach der Antwort (eine Warteschlange, je Ticker höchstens alle 6 h), `refreshTickersNow()` sofort (`src/lib/stock/service.ts`); Depot sofort aktualisieren: `refreshDepotNow()` (`src/lib/depot-refresh.ts`), begrenzt pro User mit `claimRefresh()`/`releaseRefresh()` (`src/lib/refresh-limit.ts`)
-- Kurshistorie: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`); FX-Historie: `getFxSeries()`, `rateOnOrBefore()`, `loadTradeDayRates()` (`src/lib/stock/fx-history.ts`)
-- Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueTransactions()` bewertet vorhandene Transaktionen (auch nur die eines Tickers), `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
-- Kennzahlen eines Zeitraums (Rendite, CAGR): `depotKpis()` (`src/lib/depot-kpis.ts`)
-- Summen je Währung fürs Dashboard: `summarizeByCurrency()` (`src/lib/depot-summary.ts`)
-- Aktien in Tabellen (Kennzahlen + Sparkline): `loadStockRows()` (`src/lib/stock/stock-rows.ts`); Aktienseite: `loadStockPage()` (`src/lib/stock/stock-page.ts`)
-- Gruppieren: `Map.groupBy()` (nur auf dem Server, ältere Browser kennen es nicht); Element in Set an/aus: `toggled()` (`src/lib/utils.ts`)
-- Performance-Verlauf: `loadPerformanceTimeline()` (`src/lib/performance.ts`) mit Cache in `DepotSnapshot` (`src/lib/depot-snapshot.ts`, gültig bis `firstChangedDay()` der `timelineBasis()`), `convertPrices()` und `replayTimeline()` (`src/lib/performance-timeline.ts`) rechnen rein. Wer Kurse oder FX-Kurse vergangener Tage schreibt, ruft `discardSnapshots()` auf
-- Yahoo-Beträge in Berichtswährung (USD bei Shell in London): `inListingCurrency()` (`src/lib/stock/listing-currency.ts`), angewendet in `yahoo-provider.ts`. Alles in `FundamentalsCache` steht in der Börsenwährung
-- Yahoo-Kurse in Pence u. ä.: `toMajorUnit()`, `majorCurrency()` (`src/lib/stock/minor-unit.ts`) an jeder Stelle, an der Yahoo-Daten hereinkommen
-- Zeiträume für Charts: `RANGE_PRESETS`, `presetRange()`, `filterByRange()` (`src/lib/chart-range.ts`)
-- API aus Client-Komponenten: `api.<bereich>.<aktion>()`, `ApiError`, `errorMessage()`, `toastError()` für Fehler ohne eigene Anzeige, `pollUntil()` (`src/lib/api-client.ts`); Daten im Client nachladen: `useLoad()` mit `SEARCH_DEBOUNCE_MS` für Suchen (`src/lib/use-load.ts`); Änderung per Button mit Fehler und Busy-Zustand: `useAction()` (`src/lib/use-action.ts`), manueller Refresh mit Serverlimit (429 mit Wartezeit): `useLimitedRefresh()` (`src/lib/use-limited-refresh.ts`), Formulare mit Ergebnis über `useActionState`; Dialog offen halten, solange der Inhalt arbeitet: `useBusyGuard()` (`src/lib/use-busy-guard.ts`)
-- Transaktionsformular: `TransactionFormSchema`, `transactionFields()`, `emptyTransactionForm()`, `toTransactionPayload()`, `withThousandSeparators()` (`src/lib/transaction-form.ts`), Typ-Auswahl `TransactionTypeSelect`
-- CSV-Import und -Export: `previewCsvRows()`, `importablePayloads()`, `transactionsToCsv()` (`src/lib/csv-import.ts`)
+Use the existing building blocks, do not rebuild them. Add new shared building blocks here:
+
+- API route: `apiRoute()` (`src/lib/api/handler.ts`), errors `notFound()`, `badRequest()`, `conflict()`, `tooManyRequests()`, `unavailable()` (`src/lib/api/errors.ts`)
+- Request schemas for params, query and body, shared by route and client (`src/lib/api/schemas.ts`)
+- Depot access: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`)
+- First admin: `ensureAdmin()` (`src/lib/initial-admin.ts`), used by the seed script and on server start in production (`prepareProduction()`, `src/lib/startup.ts`)
+- Session: `requireUser()`/`requireAdmin()` in pages, `assertUser()`/`assertAdmin()` in server actions (`src/lib/session.ts`)
+- Transactions: `TransactionInputSchema`, `toTransactionsCreateData()` (with the trade-day rate), `tradeDayFxRates()`, `reconcileFxRates()` after every write (the depot currency may change meanwhile), currency change `setDepotCurrency()`, `ensureStocks()` (`src/lib/transactions.ts`)
+- Yahoo: `yahoo` from `src/lib/stock/yahoo-client.ts`, no new `YahooFinance` instance; parts of the summary (fundamentals, events) through `loadQuoteSummary()` (`src/lib/stock/quote-summary.ts`)
+- Open positions across all own depots: `loadOwnedHoldings()` (`src/lib/owned-holdings.ts`); dividend calendar: `loadDividendRows()` (`src/lib/dividends.ts`)
+- Quotes and fundamentals: `getCachedQuotesSWR(tickers)` in pages (never blocks, one query for all tickers), `getCachedQuote()`/`getCachedFundamentals()` where fresh data is awaited (`src/lib/stock/service.ts`); reading the cache: `readCachedQuote()`/`readCachedQuotes()`, `readCachedFundamentals()` (`src/lib/stock/cache.ts`)
+- Current FX rate: `getCachedFxRate()`, `getOldestFxTimestamp()`, `refreshFxRate()` (`src/lib/stock/fx-rate.ts`)
+- Reloading market data: `refreshLater()` after the response (one queue, at most every 6 h per ticker), `refreshTickersNow()` at once (`src/lib/stock/service.ts`); refreshing a depot at once: `refreshDepotNow()` (`src/lib/depot-refresh.ts`), limited per user with `claimRefresh()`/`releaseRefresh()` (`src/lib/refresh-limit.ts`)
+- Price history: `getPriceHistory()`, `backfillPrices()` (`src/lib/stock/price-history.ts`); FX history: `getFxSeries()`, `rateOnOrBefore()`, `loadTradeDayRates()` (`src/lib/stock/fx-history.ts`)
+- Depot valuation: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) loads and values, `valueTransactions()` values existing transactions (also those of a single ticker), `valueDepot()` and `toHoldingDto()` (`src/lib/valuation.ts`), cash/cost through `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
+- KPIs of a period (return, CAGR): `depotKpis()` (`src/lib/depot-kpis.ts`)
+- Totals per currency for the dashboard: `summarizeByCurrency()` (`src/lib/depot-summary.ts`)
+- Stocks in tables (KPIs + sparkline): `loadStockRows()` (`src/lib/stock/stock-rows.ts`); stock page: `loadStockPage()` (`src/lib/stock/stock-page.ts`)
+- Grouping: `Map.groupBy()` (server only, older browsers lack it); toggling an element in a set: `toggled()` (`src/lib/utils.ts`)
+- Performance timeline: `loadPerformanceTimeline()` (`src/lib/performance.ts`) with a cache in `DepotSnapshot` (`src/lib/depot-snapshot.ts`, valid until `firstChangedDay()` of the `timelineBasis()`), `convertPrices()` and `replayTimeline()` (`src/lib/performance-timeline.ts`) are pure calculations. Whoever writes prices or FX rates of past days calls `discardSnapshots()`
+- Yahoo amounts in the reporting currency (USD for Shell in London): `inListingCurrency()` (`src/lib/stock/listing-currency.ts`), applied in `yahoo-provider.ts`. Everything in `FundamentalsCache` is in the listing currency
+- Yahoo prices in pence and the like: `toMajorUnit()`, `majorCurrency()` (`src/lib/stock/minor-unit.ts`) wherever Yahoo data comes in
+- Chart ranges: `RANGE_PRESETS`, `presetRange()`, `filterByRange()` (`src/lib/chart-range.ts`)
+- API from client components: `api.<area>.<action>()`, `ApiError`, `errorMessage()`, `toastError()` for errors without a place of their own, `pollUntil()` (`src/lib/api-client.ts`); loading data in the client: `useLoad()` with `SEARCH_DEBOUNCE_MS` for searches (`src/lib/use-load.ts`); a change by button with error and busy state: `useAction()` (`src/lib/use-action.ts`), manual refresh with a server limit (429 with waiting time): `useLimitedRefresh()` (`src/lib/use-limited-refresh.ts`), forms with a result through `useActionState`; keeping a dialog open while its content is working: `useBusyGuard()` (`src/lib/use-busy-guard.ts`)
+- Transaction form: `TransactionFormSchema`, `transactionFields()`, `emptyTransactionForm()`, `toTransactionPayload()`, `withThousandSeparators()` (`src/lib/transaction-form.ts`), type selection `TransactionTypeSelect`
+- CSV import and export: `previewCsvRows()`, `importablePayloads()`, `transactionsToCsv()` (`src/lib/csv-import.ts`)
 - DCF: `buildDcfDraft()`, `toDcfInputs()`, `valueWithDcf()`, `computeSensitivity()` (`src/lib/dcf.ts`)
-- UI: `SidebarShell`, `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`/`KpiGridSkeleton`, Ladeanzeigen in `loading.tsx` je Seite aus `TableSkeleton`/`DepotGridSkeleton` (`src/components/page-skeletons.tsx`), `Money`, `Percent`, `Tag`, `DepotVisibility`, `SegmentedControl`, `SearchDropdown` (Ergebnisse unter einem Suchfeld), `AppLink` (jeder interne Link, ohne Prefetch; `next/link` sperrt ESLint), `TickerLink` (Ticker in Tabellen), `Sparkline`, `EmptyState`, Watchlist-Tags `TagBadge`/`TagEditor`/`TagFilter`, `TempPasswordField`, `DualCurrencyValue` (Depot- und Börsenwährung), Depot-Formularfelder `DepotFields`/`depotFieldValues()`, `FormError`/`FormSuccess`/`FormWarning`, Charts über `chart-theme.tsx` (`AXIS_PROPS`, `GRID_PROPS`, `TOOLTIP_STYLE`, `CHART_COLORS`, `ChartPanel`, `ChartLegend`). Übersicht und Aussehen: `docs/STYLE-GUIDE.md`, `docs/design/reference.html`
-- App-Name und Farbe für Titel, Manifest und Browserleiste: `APP_NAME`, `APP_SHORT_NAME`, `APP_THEME_COLOR` (`src/lib/app-meta.ts`)
-- Als App installieren (PWA): `useInstallApp()` (`src/lib/use-install-app.ts`), Eintrag „Install app“ in `AppShell`, iPhone-Anleitung `IosInstallDialog`. Manifest `src/app/manifest.ts`, Service Worker `public/sw.js` (cacht nur `offline.html`, nie Depotdaten), Icons aus `scripts/generate-icons.sh`
-- Zahlen anzeigen: `formatNumber()`, `formatCompact()`, `formatCurrency(v, cur, { compact, signed })`, `formatAmount()`, `formatPercent()`, `formatQuantity()`, `formatDate()`, `formatUnvalued()` (Teilsumme kennzeichnen: „excl. AAPL“ / „AAPL at cost“), `gainLossClass()`, `priceChange()` (`src/lib/format.ts`), `formatKpi()`, `formatYield()` (`src/lib/format-kpi.ts`)
+- UI: `SidebarShell`, `PageHeader`, `SectionHeader`, `GroupLabel`, `KpiGrid`/`KpiGridSkeleton`, loading states in a `loading.tsx` per page from `TableSkeleton`/`DepotGridSkeleton` (`src/components/page-skeletons.tsx`), `Money`, `Percent`, `Tag`, `DepotVisibility`, `SegmentedControl`, `SearchDropdown` (results below a search field), `AppLink` (every internal link, without prefetch; ESLint blocks `next/link`), `TickerLink` (tickers in tables), `Sparkline`, `EmptyState`, watchlist tags `TagBadge`/`TagEditor`/`TagFilter`, `TempPasswordField`, `DualCurrencyValue` (depot and listing currency), depot form fields `DepotFields`/`depotFieldValues()`, `FormError`/`FormSuccess`/`FormWarning`, charts through `chart-theme.tsx` (`AXIS_PROPS`, `GRID_PROPS`, `TOOLTIP_STYLE`, `CHART_COLORS`, `ChartPanel`, `ChartLegend`). Overview and looks: `docs/STYLE-GUIDE.md`, `docs/design/reference.html`
+- App name and color for title, manifest and browser bar: `APP_NAME`, `APP_SHORT_NAME`, `APP_THEME_COLOR` (`src/lib/app-meta.ts`)
+- Installing as an app (PWA): `useInstallApp()` (`src/lib/use-install-app.ts`), entry “Install app” in `AppShell`, iPhone instructions `IosInstallDialog`. Manifest `src/app/manifest.ts`, service worker `public/sw.js` (caches only `offline.html`, never depot data), icons from `scripts/generate-icons.sh`
+- Displaying numbers: `formatNumber()`, `formatCompact()`, `formatCurrency(v, cur, { compact, signed })`, `formatAmount()`, `formatPercent()`, `formatQuantity()`, `formatDate()`, `formatUnvalued()` (marks a partial sum: “excl. AAPL” / “AAPL at cost”), `gainLossClass()`, `priceChange()` (`src/lib/format.ts`), `formatKpi()`, `formatYield()` (`src/lib/format-kpi.ts`)
 
-## Architekturentscheidungen
+## Architecture decisions
 
-- Das Transaktionslog ist die einzige Quelle der Wahrheit. Holdings, WACB, P&L und Cash werden daraus berechnet. Kein Cash-Konto. `DepotSnapshot` ist nur ein Cache des Performance-Verlaufs: Ein Tag gilt, solange der Fingerabdruck aus Depotwährung und Transaktionen bis zu diesem Tag passt, und darf jederzeit gelöscht werden.
-- `Transaction.ticker`/`quantity` sind nullable (CASH_IN, CASH_OUT, DIVIDEND).
-- FX: aktueller Wert zum aktuellen Kurs (`FxRateCache`), Einstand, Cash und Dividenden zum `Transaction.fxRate` des Handelstags (Tageskurse in `FxRateHistory`). Jeder Schreibpfad setzt `fxRate`; ohne Kurs wird nicht gespeichert (503). Ein Wechsel der Depotwährung rechnet alle `fxRate` neu. Keine interaktiven `$transaction(async tx => …)`: Der SQLite-Adapter sperrt nur `BEGIN`, Abfragen anderer Requests landen sonst in der offenen Transaktion. Bestandsdaten: `npx tsx scripts/backfill-fx-rates.ts`.
-- Einstand je Position (`avgCost`) steht in der bezahlten Währung (`costCurrency`), nicht in der Börsenwährung. P&L in Börsenwährung gibt es nur, wenn auch in ihr gekauft wurde.
-- Kurse nach SWR (`getCachedQuotesSWR`): Renders blockieren nie, Skeleton und danach Polling.
-- Sichtbarkeit pro Depot: public/private plus Freigabe read/write an einzelne User. Jeder User hat genau eine Watchlist.
-- Bulk-/CSV-Import atomar in `prisma.$transaction`, Duplikate vorher über Datum+Typ+Ticker+Preis+Menge erkennen.
-- Admins setzen keine Passwörter, sondern ein temporäres Passwort plus `mustChangePassword`.
+- The transaction log is the only source of truth. Holdings, WACB, P&L and cash are calculated from it. No cash account. `DepotSnapshot` is only a cache of the performance timeline: a day is valid as long as the fingerprint of depot currency and transactions up to that day matches, and it may be deleted at any time.
+- `Transaction.ticker`/`quantity` are nullable (CASH_IN, CASH_OUT, DIVIDEND).
+- FX: current value at the current rate (`FxRateCache`); cost, cash and dividends at the trade day's `Transaction.fxRate` (daily rates in `FxRateHistory`). Every write path sets `fxRate`; without a rate nothing is saved (503). Changing the depot currency recalculates every `fxRate`. No interactive `$transaction(async tx => …)`: the SQLite adapter only locks `BEGIN`, so queries of other requests would end up in the open transaction. Existing data: `npx tsx scripts/backfill-fx-rates.ts`.
+- The cost of a position (`avgCost`) is in the currency paid (`costCurrency`), not in the listing currency. P&L in the listing currency only exists if the purchases were made in it.
+- Quotes follow SWR (`getCachedQuotesSWR`): renders never block, a skeleton first and polling afterwards.
+- Visibility per depot: public/private plus read/write shares for single users. Every user has exactly one watchlist.
+- Bulk/CSV import is atomic in `prisma.$transaction`; duplicates are detected beforehand by date+type+ticker+price+quantity.
+- Admins do not set passwords, only a temporary password plus `mustChangePassword`.
 
-## Stolperfallen
+## Pitfalls
 
-- Der Prisma-Client wird nach `src/generated/prisma/` generiert (gitignored). Fehlt er oder hat sich das Schema geändert (auch nach einem Pull), `npx prisma generate`: Prisma 7 macht das bei `migrate dev` nicht mehr.
-- npm 12 führt Install-Skripte nur für Pakete in `allowScripts` (`package.json`) aus. Neue Pakete mit nativem Build dort eintragen. Nach einem Node-Update `npm rebuild better-sqlite3`.
-- Prisma-`Decimal` wird in JSON zum String, `BigInt` braucht einen Replacer (erledigt `apiRoute`).
-- Die CSP (`contentSecurityPolicy()` in `src/lib/csp.ts`, gesetzt in `src/proxy.ts`) erlaubt Skripte nur mit Nonce und alles andere nur vom eigenen Origin. Inline-Handler (`onclick="…"`), fremde Skripte, Bilder oder Fonts scheitern still im Browser: Quelle in der CSP freigeben oder lokal ausliefern. Eigene Inline-Skripte vermeiden; die Nonce nie als Prop an Client-Komponenten geben (landet lesbar im RSC-Payload).
+- The Prisma client is generated into `src/generated/prisma/` (gitignored). If it is missing or the schema has changed (also after a pull), run `npx prisma generate`: Prisma 7 no longer does this in `migrate dev`.
+- npm 12 runs install scripts only for packages in `allowScripts` (`package.json`). Add new packages with a native build there. After a Node update, `npm rebuild better-sqlite3`.
+- Prisma `Decimal` becomes a string in JSON, `BigInt` needs a replacer (`apiRoute` takes care of it).
+- The CSP (`contentSecurityPolicy()` in `src/lib/csp.ts`, set in `src/proxy.ts`) allows scripts only with a nonce and everything else only from the app's own origin. Inline handlers (`onclick="…"`), foreign scripts, images or fonts fail silently in the browser: allow the source in the CSP or serve it locally. Avoid inline scripts of your own; never pass the nonce as a prop to client components (it ends up readable in the RSC payload).
 
-## Rahmenbedingungen
+## Constraints
 
-- Nur kostenlose Datenquellen. Börsen weltweit, nicht nur US.
-- Läuft auf einem kleinen VPS, deshalb ein leichtgewichtiger Stack.
-- Bewusst nicht geplant: Echtzeit-Streaming, native App, Broker-Anbindung, Social Features, Benchmark-/TWR-Vergleich, historische KPI-Charts.
+- Free data sources only. Exchanges worldwide, not just the US.
+- Runs on a small VPS, hence a lightweight stack.
+- Deliberately not planned: real-time streaming, native app, broker connections, social features, benchmark/TWR comparison, historical KPI charts.
 
-## Arbeitsweise
+## Workflow
 
-- Backlog sind GitHub Issues, jede Version ist ein Milestone (`gh issue list --milestone v0.2.0`). Labels: `bug`, `enhancement`, `tech-debt`, `fx`, `deployment`.
-- `main` enthält nur released Versionen. Pro Milestone ein Sammel-Branch `feat/v<version>`, pro Issue ein Branch davon. Issue-PRs gehen in den Sammel-Branch. Ablauf: Skill `/issue <nr>`.
-- Jeder Merge nach `main` ist ein Release: nur über `/release <version>` und nur auf Anweisung.
-- Sicherheit: Dependabot (`.github/dependabot.yml`) öffnet wöchentlich gruppierte PRs gegen `main`. Vor dem Merge auf den aktuellen Sammel-Branch umstellen (`gh pr edit <nr> --base feat/v<version>`). Dazu laufen Dependabot-Alerts, Secret Scanning und Push Protection (Repo-Einstellungen).
-- CI (`.github/workflows/`): `Check` führt `npm audit --omit=dev --audit-level=high` und `npm run check` für jeden PR aus, `CodeQL` analysiert TypeScript und Workflows (PRs, `main`, `feat/v*`, wöchentlich), `Image` baut das Docker-Image für amd64 und arm64 bei jedem PR und auf `main` (Cache) und pusht es beim Release-Tag nach `ghcr.io/mr2cef/prsnl_wlth`. Die CI deployt nicht: Der Server zieht neue Images selbst, Serverdetails gehören nicht ins Repo.
+- The backlog is GitHub Issues, every version is a milestone (`gh issue list --milestone v0.2.0`). Labels: `bug`, `enhancement`, `tech-debt`, `fx`, `deployment`.
+- `main` only contains released versions. One collecting branch `feat/v<version>` per milestone, one branch off it per issue. Issue PRs go into the collecting branch. Procedure: skill `/issue <nr>`.
+- Every merge to `main` is a release: only through `/release <version>` and only when told to.
+- Security: Dependabot (`.github/dependabot.yml`) opens grouped PRs against `main` every week. Before merging, retarget them to the current collecting branch (`gh pr edit <nr> --base feat/v<version>`). Dependabot alerts, secret scanning and push protection are on as well (repository settings).
+- CI (`.github/workflows/`): `Check` runs `npm audit --omit=dev --audit-level=high` and `npm run check` for every PR, `CodeQL` analyzes TypeScript and workflows (PRs, `main`, `feat/v*`, weekly), `Image` builds the Docker image for amd64 and arm64 on every PR and on `main` (cache) and pushes it to `ghcr.io/mr2cef/prsnl_wlth` on a release tag. CI does not deploy: the server pulls new images itself, server details do not belong in the repository.
