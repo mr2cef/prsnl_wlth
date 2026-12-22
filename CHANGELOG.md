@@ -4,6 +4,8 @@ Alle nennenswerten Änderungen pro Version. Format angelehnt an [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
 Sicherer, schneller und mit richtigen Kennzahlen bei Aktien in Fremdwährung (#83, #85, #90, #116).
 
 ### Upgrade
