@@ -16,8 +16,8 @@ paths:
 
 ## No duplicated code
 
-- Before writing new code in `src/lib/` and `src/components/`, look for a fitting building block and extend it instead of writing a new one next to it. The list of building blocks is in `CLAUDE.md`.
-- When a pattern shows up a second time, merge both places into a helper, wrapper, schema or component and add it to the list in `CLAUDE.md`.
+- Before writing new code in `src/lib/` and `src/components/`, look for a fitting building block and extend it instead of writing a new one next to it. The list is in `.claude/rules/building-blocks.md`.
+- When a pattern shows up a second time, merge both places into a helper, wrapper, schema or component and add it to the list in `.claude/rules/building-blocks.md`.
 - Only merge what means the same thing. Code that is similar by chance stays separate. The abstraction must make the code simpler, not just shorter.
 
 ## Money and numbers
