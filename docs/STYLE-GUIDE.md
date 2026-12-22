@@ -47,6 +47,7 @@ Use these instead of repeating Tailwind classes. They carry typography, colors, 
 | Section title with actions                          | `<SectionHeader title actions />`                                                                        | `src/components/page-header.tsx`       |
 | Small uppercase label above a group                 | `<GroupLabel>My depots</GroupLabel>`                                                                     | `src/components/page-header.tsx`       |
 | KPI strip and its loading state                     | `<KpiGrid kpis={[{ label, value, gainLoss? }]} className="grid-cols-…" />`, `<KpiGridSkeleton labels />` | `src/components/kpi-card.tsx`          |
+| Page while loading (`loading.tsx` next to the page) | `<TableSkeleton rows? />`, `<DepotGridSkeleton cardClassName />`, real titles and labels                 | `src/components/page-skeletons.tsx`    |
 | Amount with currency / percentage with sign         | `<Money value currency colored? />`, `<Percent value colored? />`                                        | `src/components/value.tsx`             |
 | Gain/loss color on any element                      | `gainLossClass(value)`                                                                                   | `src/lib/format.ts`                    |
 | Dividend yield (fraction → %)                       | `formatYield(value)`                                                                                     | `src/lib/format-kpi.ts`                |

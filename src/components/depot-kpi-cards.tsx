@@ -1,5 +1,3 @@
-"use client";
-
 import { KpiGrid } from "@/components/kpi-card";
 import { formatCurrency, formatPercent, formatUnvalued } from "@/lib/format";
 import type { ChartPoint } from "@/lib/performance-timeline";
