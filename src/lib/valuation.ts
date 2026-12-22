@@ -11,16 +11,17 @@ export interface QuoteInput {
 export interface HoldingValuation {
   ticker: string;
   quantity: Prisma.Decimal;
-  /** Cost basis in the listing currency. */
+  /** Cost basis in `costCurrency`. */
   avgCost: Prisma.Decimal;
   totalCost: Prisma.Decimal;
+  /** The currency paid, or the depot currency if purchases mix several; null when unknown. */
+  costCurrency: string | null;
   /** Cost in the depot currency at the trade-day rates. */
   depotCost: Prisma.Decimal;
   /** Listing currency, null when no quote is known. */
   currency: string | null;
   price: Prisma.Decimal | null;
-  dividends: Prisma.Decimal;
-  /** Unrealized gain plus dividends, in the listing currency. */
+  /** Unrealized gain plus dividends, in the listing currency; null if any was booked in another. */
   pnl: Prisma.Decimal | null;
   /** convertedPnl to depotCost when the rate is known, else pnl to totalCost. */
   pnlPct: Prisma.Decimal | null;
@@ -57,6 +58,14 @@ export interface DepotValuation {
   excludedTickers: string[];
 }
 
+/** Dividends of one ticker as booked and in the depot currency. */
+interface DividendSum {
+  native: Prisma.Decimal;
+  depot: Prisma.Decimal;
+  currencies: (string | undefined)[];
+}
+const NO_DIVIDENDS: DividendSum = { native: ZERO, depot: ZERO, currencies: [] };
+
 const percentOf = (part: Prisma.Decimal, whole: Prisma.Decimal) =>
   whole.isZero() ? null : part.dividedBy(whole).times(100);
 
@@ -83,13 +92,14 @@ export function valueDepot(
     currency === depotCurrency ? 1 : (fxRates.get(currency) ?? null);
   const flows = computeCashFlows(transactions);
 
-  const dividendsByTicker = new Map<string, { native: Prisma.Decimal; depot: Prisma.Decimal }>();
+  const dividendsByTicker = new Map<string, DividendSum>();
   for (const t of transactions) {
     if (t.type === "DIVIDEND" && t.ticker != null) {
-      const sum = dividendsByTicker.get(t.ticker) ?? { native: ZERO, depot: ZERO };
+      const sum = dividendsByTicker.get(t.ticker) ?? NO_DIVIDENDS;
       dividendsByTicker.set(t.ticker, {
         native: sum.native.plus(t.price),
         depot: sum.depot.plus(t.price.times(t.fxRate ?? 1)),
+        currencies: [...sum.currencies, t.currency],
       });
     }
   }
@@ -98,17 +108,28 @@ export function valueDepot(
     const quote = quotes.get(h.ticker) ?? null;
     const currency = quote?.currency ?? null;
     const price = quote?.price != null ? new Prisma.Decimal(quote.price) : null;
-    const dividends = dividendsByTicker.get(h.ticker) ?? { native: ZERO, depot: ZERO };
-    const pnl = price ? price.minus(h.avgCost).times(h.quantity).plus(dividends.native) : null;
+    const dividends = dividendsByTicker.get(h.ticker) ?? NO_DIVIDENDS;
+    // A share listed in NOK but paid in EUR has no cost in NOK to compare the price with
+    const allNative = [h.costCurrency, ...dividends.currencies].every(
+      (c) => c === undefined || c === currency,
+    );
+    const pnl =
+      price && allNative ? price.minus(h.avgCost).times(h.quantity).plus(dividends.native) : null;
     const rate = currency != null ? rateTo(currency) : null;
     const fxRate = rate != null ? new Prisma.Decimal(rate) : null;
     const marketValue = price && fxRate ? price.times(h.quantity).times(fxRate) : null;
     const convertedPnl = marketValue ? marketValue.minus(h.depotCost).plus(dividends.depot) : null;
     return {
       ...h,
+      ...(h.costCurrency === null
+        ? {
+            avgCost: h.depotCost.dividedBy(h.quantity),
+            totalCost: h.depotCost,
+            costCurrency: depotCurrency,
+          }
+        : { costCurrency: h.costCurrency ?? currency }),
       currency,
       price,
-      dividends: dividends.native,
       pnl,
       // Same basis as the P&L shown next to it: converted when the rate is known
       pnlPct: convertedPnl
@@ -158,8 +179,10 @@ export interface HoldingDto {
   quantity: string;
   avgCost: string;
   totalCost: string;
+  /** Currency of avgCost and totalCost: the one paid. */
+  costCurrency: string | null;
   currentPrice: string | null;
-  /** Unrealized gain plus dividends, listing currency. */
+  /** Unrealized gain plus dividends, listing currency; null if bought in another. */
   unrealizedPnl: string | null;
   unrealizedPnlPct: string | null;
   /** Listing currency, null when unknown (no quote). */
@@ -177,6 +200,7 @@ export function toHoldingDto(h: HoldingValuation): HoldingDto {
     quantity: h.quantity.toFixed(6),
     avgCost: h.avgCost.toFixed(4),
     totalCost: h.totalCost.toFixed(2),
+    costCurrency: h.costCurrency,
     currentPrice: h.price?.toFixed(4) ?? null,
     unrealizedPnl: h.pnl?.toFixed(2) ?? null,
     unrealizedPnlPct: h.pnlPct?.toFixed(2) ?? null,

@@ -2,7 +2,8 @@ import { Money } from "@/components/value";
 
 /**
  * An amount in the depot currency with the listing-currency amount below it for
- * foreign holdings. Falls back to the listing currency when no FX rate is known.
+ * foreign holdings. Shows the one that is known if the other is not (no FX rate, or no
+ * cost in the listing currency).
  */
 export function DualCurrencyValue({
   native,
@@ -21,7 +22,9 @@ export function DualCurrencyValue({
   /** Gain/loss color and sign, for P&L. */
   colored?: boolean;
 }) {
-  if (native === null) return <span className="text-muted-foreground">N/A</span>;
+  if (converted === null && native === null) {
+    return <span className="text-muted-foreground">N/A</span>;
+  }
   if (converted === null) return <Money value={native} currency={currency} colored={colored} />;
 
   const foreign = currency !== depotCurrency;
@@ -36,7 +39,7 @@ export function DualCurrencyValue({
       >
         <Money value={converted} currency={depotCurrency} colored={colored} />
       </span>
-      {foreign && (
+      {foreign && native !== null && (
         <div className="text-xs text-muted-foreground">
           <Money value={native} currency={currency} signed={colored} />
         </div>
