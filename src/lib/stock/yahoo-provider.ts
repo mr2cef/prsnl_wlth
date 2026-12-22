@@ -1,10 +1,11 @@
 import { toMajorUnit } from "./minor-unit";
 import type { StockFundamentals, StockQuote } from "./provider";
-import { yahoo as yf } from "./yahoo-client";
+import { loadQuoteSummary } from "./quote-summary";
+import { yahoo } from "./yahoo-client";
 
 async function getQuote(ticker: string): Promise<StockQuote | null> {
   try {
-    const result = await yf.quote(ticker);
+    const result = await yahoo.quote(ticker);
     return {
       ticker,
       ...toMajorUnit(result?.regularMarketPrice ?? null, result?.currency ?? null),
@@ -18,24 +19,12 @@ async function getQuote(ticker: string): Promise<StockQuote | null> {
 }
 
 async function getFundamentals(ticker: string): Promise<StockFundamentals | null> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let result: any = null;
-
-  try {
-    result = await yf.quoteSummary(ticker, {
-      modules: ["financialData", "defaultKeyStatistics", "summaryDetail", "assetProfile"],
-    });
-  } catch (err) {
-    // FailedYahooValidationError has partial data in .result — still usable
-    // We check by name because there's no direct package export for instanceof
-    if (err instanceof Error && err.name === "FailedYahooValidationError" && "result" in err) {
-      result = (err as Error & { result: unknown }).result;
-    } else {
-      // Network error, delisted ticker, or other unrecoverable error
-      return null;
-    }
-  }
-
+  const result = await loadQuoteSummary(ticker, [
+    "financialData",
+    "defaultKeyStatistics",
+    "summaryDetail",
+    "assetProfile",
+  ]);
   if (!result) return null;
 
   const toBigInt = (value: number | null | undefined): bigint | null => {
@@ -45,21 +34,21 @@ async function getFundamentals(ticker: string): Promise<StockFundamentals | null
 
   return {
     ticker,
-    peRatio: result?.summaryDetail?.trailingPE ?? null,
-    pbRatio: result?.defaultKeyStatistics?.priceToBook ?? null,
-    evEbitda: result?.defaultKeyStatistics?.enterpriseToEbitda ?? null,
-    debtEquity: result?.financialData?.debtToEquity ?? null,
-    dividendYield: result?.summaryDetail?.dividendYield ?? null,
-    eps: result?.defaultKeyStatistics?.trailingEps ?? null,
-    revenue: toBigInt(result?.financialData?.totalRevenue),
-    freeCashFlow: toBigInt(result?.financialData?.freeCashflow),
-    marketCap: toBigInt(result?.summaryDetail?.marketCap),
-    sharesOutstanding: toBigInt(result?.defaultKeyStatistics?.sharesOutstanding),
-    totalDebt: toBigInt(result?.financialData?.totalDebt),
-    totalCash: toBigInt(result?.financialData?.totalCash),
-    description: result?.assetProfile?.longBusinessSummary ?? null,
-    sector: result?.assetProfile?.sector ?? null,
-    industry: result?.assetProfile?.industry ?? null,
+    peRatio: result.summaryDetail?.trailingPE ?? null,
+    pbRatio: result.defaultKeyStatistics?.priceToBook ?? null,
+    evEbitda: result.defaultKeyStatistics?.enterpriseToEbitda ?? null,
+    debtEquity: result.financialData?.debtToEquity ?? null,
+    dividendYield: result.summaryDetail?.dividendYield ?? null,
+    eps: result.defaultKeyStatistics?.trailingEps ?? null,
+    revenue: toBigInt(result.financialData?.totalRevenue),
+    freeCashFlow: toBigInt(result.financialData?.freeCashflow),
+    marketCap: toBigInt(result.summaryDetail?.marketCap),
+    sharesOutstanding: toBigInt(result.defaultKeyStatistics?.sharesOutstanding),
+    totalDebt: toBigInt(result.financialData?.totalDebt),
+    totalCash: toBigInt(result.financialData?.totalCash),
+    description: result.assetProfile?.longBusinessSummary ?? null,
+    sector: result.assetProfile?.sector ?? null,
+    industry: result.assetProfile?.industry ?? null,
   };
 }
 

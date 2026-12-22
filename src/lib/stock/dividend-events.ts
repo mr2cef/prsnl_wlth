@@ -2,43 +2,26 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 import { majorCurrency } from "./minor-unit";
-import { yahoo as yf } from "./yahoo-client";
+import { loadQuoteSummary } from "./quote-summary";
 
 /**
  * Fetches calendarEvents + summaryDetail for a ticker and upserts
  * an "announced" Dividend row if an upcoming ex-dividend date exists.
  *
  * Tickers with missing exDividendDate, dividendRate, or currency
- * are silently skipped (DIVS-02).
+ * are silently skipped.
  */
 export async function fetchAndUpsertCalendarEvents(ticker: string): Promise<void> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let result: any = null;
-
-  try {
-    result = await yf.quoteSummary(ticker, {
-      modules: ["calendarEvents", "summaryDetail"],
-    });
-  } catch (err) {
-    // FailedYahooValidationError has partial data in .result — still usable
-    if (err instanceof Error && err.name === "FailedYahooValidationError" && "result" in err) {
-      result = (err as Error & { result: unknown }).result;
-    } else {
-      // Network error, delisted ticker, or other unrecoverable error — skip silently
-      return;
-    }
-  }
-
+  const result = await loadQuoteSummary(ticker, ["calendarEvents", "summaryDetail"]);
   if (!result) return;
 
-  const exDate: Date | undefined = result?.calendarEvents?.exDividendDate;
-  const dividendRate: number | undefined = result?.summaryDetail?.dividendRate;
+  const exDate = result.calendarEvents?.exDividendDate;
+  const dividendRate = result.summaryDetail?.dividendRate;
   // Yahoo labels London dividends GBp but gives the rate in pounds: fix only the label
-  const rawCurrency: string | undefined = result?.summaryDetail?.currency;
+  const rawCurrency = result.summaryDetail?.currency;
   const currency = rawCurrency && majorCurrency(rawCurrency);
-  const payDate: Date | undefined = result?.calendarEvents?.dividendDate;
+  const payDate = result.calendarEvents?.dividendDate;
 
-  // DIVS-02: tickers with no calendar data silently omitted
   if (!exDate || !dividendRate || !currency) return;
 
   // Ensure Stock FK exists

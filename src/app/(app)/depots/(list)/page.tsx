@@ -21,9 +21,11 @@ export default async function DepotsPage() {
     },
   });
 
-  const myDepots = depots.filter((d) => d.ownerId === user.id);
-  const publicDepots = depots.filter((d) => d.ownerId !== user.id && d.isPublic);
-  const sharedDepots = depots.filter((d) => d.ownerId !== user.id && !d.isPublic);
+  const groups = [
+    { label: "My depots", depots: depots.filter((d) => d.ownerId === user.id) },
+    { label: "Shared with me", depots: depots.filter((d) => d.ownerId !== user.id && !d.isPublic) },
+    { label: "Public depots", depots: depots.filter((d) => d.ownerId !== user.id && d.isPublic) },
+  ].filter((g) => g.depots.length > 0);
 
   return (
     <div className="space-y-4 p-4 md:space-y-6 md:p-6">
@@ -40,11 +42,11 @@ export default async function DepotsPage() {
         }
       />
 
-      {myDepots.length > 0 && (
-        <section>
-          <GroupLabel className="mb-3">My depots</GroupLabel>
+      {groups.map((group) => (
+        <section key={group.label}>
+          <GroupLabel className="mb-3">{group.label}</GroupLabel>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {myDepots.map((depot) => (
+            {group.depots.map((depot) => (
               <DepotCard
                 key={depot.id}
                 id={depot.id}
@@ -53,58 +55,16 @@ export default async function DepotsPage() {
                 isPublic={depot.isPublic}
                 currency={depot.currency}
                 ownerName={depot.owner.name}
-                isOwner={true}
+                isOwner={depot.ownerId === user.id}
+                isShared={depot.ownerId !== user.id && !depot.isPublic}
                 transactionCount={depot._count.transactions}
               />
             ))}
           </div>
         </section>
-      )}
+      ))}
 
-      {sharedDepots.length > 0 && (
-        <section>
-          <GroupLabel className="mb-3">Shared with me</GroupLabel>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {sharedDepots.map((depot) => (
-              <DepotCard
-                key={depot.id}
-                id={depot.id}
-                name={depot.name}
-                description={depot.description}
-                isPublic={depot.isPublic}
-                currency={depot.currency}
-                ownerName={depot.owner.name}
-                isOwner={false}
-                isShared={true}
-                transactionCount={depot._count.transactions}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {publicDepots.length > 0 && (
-        <section>
-          <GroupLabel className="mb-3">Public depots</GroupLabel>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {publicDepots.map((depot) => (
-              <DepotCard
-                key={depot.id}
-                id={depot.id}
-                name={depot.name}
-                description={depot.description}
-                isPublic={depot.isPublic}
-                currency={depot.currency}
-                ownerName={depot.owner.name}
-                isOwner={false}
-                transactionCount={depot._count.transactions}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {myDepots.length === 0 && publicDepots.length === 0 && sharedDepots.length === 0 && (
+      {groups.length === 0 && (
         <EmptyState
           title="No depots yet"
           description="A depot holds the transactions of one account or strategy."
