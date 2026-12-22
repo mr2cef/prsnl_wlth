@@ -16,20 +16,10 @@ import {
 } from "@/components/ui/table";
 import { Money } from "@/components/value";
 import { api } from "@/lib/api-client";
+import type { DividendRow } from "@/lib/dividends";
 import { formatDate } from "@/lib/format";
 import { useLimitedRefresh } from "@/lib/use-limited-refresh";
 import { cn } from "@/lib/utils";
-
-export interface DividendRow {
-  ticker: string;
-  name: string | null;
-  exDate: string; // ISO string
-  estPayout: string; // Decimal.toFixed(2)
-  sharesHeld: string; // e.g. "142"
-  amountPerShare: string; // e.g. "1.20"
-  currency: string;
-  isPast: boolean;
-}
 
 export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
   const { refresh, pending, nextAt } = useLimitedRefresh(api.dividends.refresh, {
