@@ -10,7 +10,9 @@ const validationError = (result: unknown) =>
   Object.assign(new Error("invalid"), { name: "FailedYahooValidationError", result });
 
 describe("loadQuoteSummary", () => {
-  beforeEach(() => quoteSummary.mockReset());
+  beforeEach(() => {
+    quoteSummary.mockReset();
+  });
 
   it("returns data that only failed Yahoo's validation", async () => {
     const partial = { summaryDetail: { trailingPE: 12 } };
