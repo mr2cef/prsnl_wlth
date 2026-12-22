@@ -1,17 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { groupBy, reusePromise, toggled } from "../utils";
-
-describe("groupBy", () => {
-  it("groups items by key in first-seen order", () => {
-    const groups = groupBy(["apple", "avocado", "banana", "cherry", "blueberry"], (s) => s[0]);
-    expect([...groups]).toEqual([
-      ["a", ["apple", "avocado"]],
-      ["b", ["banana", "blueberry"]],
-      ["c", ["cherry"]],
-    ]);
-  });
-});
+import { reusePromise, toggled } from "../utils";
 
 describe("toggled", () => {
   it("adds a missing item and removes a present one, without changing the input", () => {

@@ -31,7 +31,8 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Erster Admin: `ensureAdmin()` (`src/lib/initial-admin.ts`), genutzt vom Seed-Skript und beim Serverstart in Produktion (`prepareProduction()`, `src/lib/startup.ts`)
 - Session: `requireUser()`/`requireAdmin()` in Seiten, `assertUser()`/`assertAdmin()` in Server-Actions (`src/lib/session.ts`)
 - Transaktionen: `TransactionInputSchema`, `toTransactionsCreateData()` (mit Kurs des Handelstags), `tradeDayFxRates()`, nach jedem Schreiben `reconcileFxRates()` (Depotwährung kann sich währenddessen ändern), Währungswechsel `setDepotCurrency()`, `ensureStocks()` (`src/lib/transactions.ts`)
-- Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz
+- Yahoo: `yahoo` aus `src/lib/stock/yahoo-client.ts`, keine neue `YahooFinance`-Instanz; Teile der Zusammenfassung (Fundamentaldaten, Termine) über `loadQuoteSummary()` (`src/lib/stock/quote-summary.ts`)
+- Offene Positionen über alle eigenen Depots: `loadOwnedHoldings()` (`src/lib/owned-holdings.ts`); Dividendenkalender: `loadDividendRows()` (`src/lib/dividends.ts`)
 - Kurse und Fundamentaldaten: `getCachedQuotesSWR(tickers)` in Seiten (blockiert nie, eine Abfrage für alle Ticker), `getCachedQuote()`/`getCachedFundamentals()` wo auf frische Daten gewartet wird (`src/lib/stock/service.ts`); Cache lesen: `readCachedQuote()`/`readCachedQuotes()`, `readCachedFundamentals()` (`src/lib/stock/cache.ts`)
 - Aktueller FX-Kurs: `getCachedFxRate()`, `getOldestFxTimestamp()`, `refreshFxRate()` (`src/lib/stock/fx-rate.ts`)
 - Kursdaten nachladen: `refreshLater()` nach der Antwort (eine Warteschlange, je Ticker höchstens alle 6 h), `refreshTickersNow()` sofort (`src/lib/stock/service.ts`); Depot sofort aktualisieren: `refreshDepotNow()` (`src/lib/depot-refresh.ts`), begrenzt pro User mit `claimRefresh()`/`releaseRefresh()` (`src/lib/refresh-limit.ts`)
@@ -39,7 +40,7 @@ Vorhandene Bausteine benutzen, nicht nachbauen. Neue gemeinsame Bausteine hier e
 - Depot-Bewertung: `loadDepotValuation()` (`src/lib/depot-valuation.ts`) lädt und bewertet, `valueTransactions()` bewertet vorhandene Transaktionen (auch nur die eines Tickers), `valueDepot()` und `toHoldingDto()` (`src/lib/valuation.ts`), Cash/Einstand über `applyCashFlow()`/`computeCashFlows()` (`src/lib/holdings.ts`)
 - Summen je Währung fürs Dashboard: `summarizeByCurrency()` (`src/lib/depot-summary.ts`)
 - Aktien in Tabellen (Kennzahlen + Sparkline): `loadStockRows()` (`src/lib/stock/stock-rows.ts`); Aktienseite: `loadStockPage()` (`src/lib/stock/stock-page.ts`)
-- Gruppieren: `groupBy()` (`src/lib/utils.ts`), nicht `Map.groupBy` (erst ab Node 21); Element in Set an/aus: `toggled()` (`src/lib/utils.ts`)
+- Gruppieren: `Map.groupBy()` (nur auf dem Server, ältere Browser kennen es nicht); Element in Set an/aus: `toggled()` (`src/lib/utils.ts`)
 - Performance-Verlauf: `loadPerformanceTimeline()` (`src/lib/performance.ts`) mit Cache in `DepotSnapshot` (`src/lib/depot-snapshot.ts`, gültig bis `firstChangedDay()` der `timelineBasis()`), `convertPrices()` und `replayTimeline()` (`src/lib/performance-timeline.ts`) rechnen rein. Wer Kurse oder FX-Kurse vergangener Tage schreibt, ruft `discardSnapshots()` auf
 - Yahoo-Kurse in Pence u. ä.: `toMajorUnit()`, `majorCurrency()` (`src/lib/stock/minor-unit.ts`) an jeder Stelle, an der Yahoo-Daten hereinkommen
 - Zeiträume für Charts: `RANGE_PRESETS`, `presetRange()`, `filterByRange()` (`src/lib/chart-range.ts`)
