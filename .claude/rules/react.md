@@ -3,39 +3,39 @@ paths:
   - "src/**/*.tsx"
 ---
 
-# React, Next.js und UI
+# React, Next.js and UI
 
-Wie die App aussieht, zeigt `docs/design/reference.html`. Tokens und Bausteine: `docs/STYLE-GUIDE.md`, Werte nur in `src/app/globals.css`.
+`docs/design/reference.html` shows what the app looks like. Tokens and building blocks: `docs/STYLE-GUIDE.md`, values only in `src/app/globals.css`.
 
 ## React / Next.js
 
-- Server Components sind Standard. `"use client"` nur für State, Effekte oder Browser-APIs, so weit unten im Baum wie möglich.
-- Hooks nie bedingt aufrufen. Kein synchrones `setState` in `useEffect`. Abgeleitete Werte berechnen statt in State spiegeln.
-- Jede Seite mit Datenabfragen hat ein `loading.tsx` daneben, mit den echten Titeln und Skeletons aus `src/components/page-skeletons.tsx`. Es gilt auch für alle Seiten darunter; hat die Liste andere Skeletons als ihre Unterseiten, kommt sie in eine Route-Group (`depots/(list)`). Was `loading.tsx` importiert, darf nicht aus einer `"use client"`-Datei kommen, außer Komponenten: Konstanten sind dort nur eine Referenz.
-- React Hook Form: `useWatch` statt `form.watch()`.
-- Async-Bestätigung im AlertDialog über einen normalen `Button`, nicht `AlertDialogAction` (Radix schließt den Dialog vor Ende des Handlers).
-- Komponenten über ~250 Zeilen aufteilen: Logik nach `src/lib/`, Teile in eigene Komponenten.
-- Datenzugriff aus Client-Komponenten nur über `api` aus `src/lib/api-client.ts`, kein `fetch`. Fehler kommen als `ApiError` (Meldung mit `errorMessage()`; Aktionen ohne Fehlerfeld melden per `toastError()`, nie stumm schlucken), Polling über `pollUntil()`. Laden beim Rendern über `useLoad()`, kein eigenes `useEffect` mit `api`; was der Server schon kennt, lädt die Seite und gibt es als Prop. Ein neuer Endpoint bekommt dort eine Funktion.
+- Server components are the default. `"use client"` only for state, effects or browser APIs, as far down the tree as possible.
+- Never call hooks conditionally. No synchronous `setState` in `useEffect`. Calculate derived values instead of mirroring them in state.
+- Every page with data queries has a `loading.tsx` next to it, with the real titles and skeletons from `src/components/page-skeletons.tsx`. It also applies to all pages below; if the list has other skeletons than its subpages, it goes into a route group (`depots/(list)`). What `loading.tsx` imports must not come from a `"use client"` file, except components: constants are only a reference there.
+- React Hook Form: `useWatch` instead of `form.watch()`.
+- Async confirmation in an AlertDialog through a normal `Button`, not `AlertDialogAction` (Radix closes the dialog before the handler ends).
+- Split components over ~250 lines: logic to `src/lib/`, parts into their own components.
+- Data access from client components only through `api` from `src/lib/api-client.ts`, no `fetch`. Errors arrive as `ApiError` (message with `errorMessage()`; actions without an error field report through `toastError()`, never swallow them silently), polling through `pollUntil()`. Loading on render through `useLoad()`, no `useEffect` of your own with `api`; what the server already knows is loaded by the page and passed as a prop. A new endpoint gets a function there.
 
-## Zahlen anzeigen
+## Displaying numbers
 
-- Bausteine aus `docs/STYLE-GUIDE.md` → „UI building blocks“ benutzen: `PageHeader`, `SectionHeader`, `KpiGrid`, `Money`, `Percent`, `FormError`/`FormSuccess`/`FormWarning`, `Tag`, `SegmentedControl`, `Sparkline`, `gainLossClass()`, für Charts `chart-theme.tsx`. Keine kopierten Klassenlisten für diese Fälle.
+- Use the building blocks from `docs/STYLE-GUIDE.md` → “UI building blocks”: `PageHeader`, `SectionHeader`, `KpiGrid`, `Money`, `Percent`, `FormError`/`FormSuccess`/`FormWarning`, `Tag`, `SegmentedControl`, `Sparkline`, `gainLossClass()`, for charts `chart-theme.tsx`. No copied class lists for these cases.
 
-- Jede Finanzzahl (Betrag, Prozent, Kennzahl, Stückzahl) bekommt die Klasse `tabular-nums`. `font-[tabular-nums]` wirkt nicht.
-- Formatieren nur mit `formatCurrency()`, `formatNumber()`, `formatPercent()` aus `src/lib/format.ts` sowie `formatKpi()` und `formatYield()` aus `src/lib/format-kpi.ts`.
-- Fehlende Werte als „N/A“, nie als 0 oder leer.
-- Gewinn `text-gain`, Verlust `text-loss`, neutral/unbekannt `text-muted-foreground`. Grün und Rot nur für P&L (immer mit Vorzeichen) und für Erfolgs-/Fehlermeldungen (`FormSuccess`, `FormError`, `destructive`). Transaktionstypen, Rollen und Status-Tags bleiben neutral.
+- Every financial number (amount, percentage, ratio, quantity) gets the class `tabular-nums`. `font-[tabular-nums]` has no effect.
+- Format only with `formatCurrency()`, `formatNumber()`, `formatPercent()` from `src/lib/format.ts` and `formatKpi()` and `formatYield()` from `src/lib/format-kpi.ts`.
+- Missing values as “N/A”, never as 0 or empty.
+- Gain `text-gain`, loss `text-loss`, neutral/unknown `text-muted-foreground`. Green and red only for P&L (always with a sign) and for success/error messages (`FormSuccess`, `FormError`, `destructive`). Transaction types, roles and status tags stay neutral.
 
-## Farben
+## Colors
 
-- Nur Tokens (`text-brand`, `text-warn`, `bg-secondary`, …), keine Tailwind-Palettenfarben (`green-500`, `slate-…`) und keine `rgb()`-Werte. Ausnahme: die Punktfarben der Watchlist-Tags (`src/lib/tag-colors.ts`).
-- Der Akzent `brand` markiert nur aktive Navigation, Fokus und die Hauptlinie im Chart. Der Primärbutton ist `default` (Vordergrundfarbe), nicht der Akzent.
-- Keine Verläufe, keine farbigen Schatten. Charts: `var(--chart-1)`, nie `hsl(var(--…))` (Tokens sind oklch).
+- Only tokens (`text-brand`, `text-warn`, `bg-secondary`, …), no Tailwind palette colors (`green-500`, `slate-…`) and no `rgb()` values. Exception: the dot colors of the watchlist tags (`src/lib/tag-colors.ts`).
+- The accent `brand` only marks active navigation, focus and the main line in a chart. The primary button is `default` (foreground color), not the accent.
+- No gradients, no colored shadows. Charts: `var(--chart-1)`, never `hsl(var(--…))` (the tokens are oklch).
 
-## Größen und Abstände
+## Sizes and spacing
 
-- Text: Seitentitel und Abschnittstitel über `PageHeader`/`SectionHeader`, KPI-Werte über `KpiGrid`, Tabellen und Fließtext `text-sm`, Labels `text-xs text-muted-foreground`. Gewichte nur `font-normal`, `font-medium`, `font-semibold`; kein `font-bold`. Ticker `font-mono`.
-- Icons: `h-3 w-3` inline/Badges, `h-4 w-4` Buttons/Navigation, `h-8 w-8` Dialoge/Empty States.
-- Rundung: Flächen `rounded-lg` (6 px), Inputs/Buttons `rounded-md` (4 px), Tags `rounded-sm`. Kein `rounded-full` außer für Punkte. Karten nur für Depots; KPIs und Tabellen nicht in Karten.
-- Mobile first ab 375px: `sm:` Tablet (z. B. `hidden sm:table-cell`), `md:` Desktop (Seitenpadding `p-4 md:p-6`), `lg:` breite Raster.
-- Abstände bevorzugt aus `gap-2/3/4`, `space-y-1.5/2/4`, `px-3/4`, `py-2/3`.
+- Text: page and section titles through `PageHeader`/`SectionHeader`, KPI values through `KpiGrid`, tables and body text `text-sm`, labels `text-xs text-muted-foreground`. Weights only `font-normal`, `font-medium`, `font-semibold`; no `font-bold`. Tickers `font-mono`.
+- Icons: `h-3 w-3` inline/badges, `h-4 w-4` buttons/navigation, `h-8 w-8` dialogs/empty states.
+- Rounding: surfaces `rounded-lg` (6 px), inputs/buttons `rounded-md` (4 px), tags `rounded-sm`. No `rounded-full` except for dots. Cards only for depots; KPIs and tables do not go into cards.
+- Mobile first from 375px: `sm:` tablet (e.g. `hidden sm:table-cell`), `md:` desktop (page padding `p-4 md:p-6`), `lg:` wide grids.
+- Prefer spacing from `gap-2/3/4`, `space-y-1.5/2/4`, `px-3/4`, `py-2/3`.
