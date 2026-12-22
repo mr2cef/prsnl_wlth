@@ -102,4 +102,4 @@ npm 12 and newer only run install scripts of packages listed in `allowScripts` i
 
 - [CHANGELOG.md](CHANGELOG.md): changes per version, including upgrade steps
 - [docs/STYLE-GUIDE.md](docs/STYLE-GUIDE.md) and [docs/design/reference.html](docs/design/reference.html): design tokens and UI building blocks
-- [CLAUDE.md](CLAUDE.md): architecture decisions, shared building blocks and the workflow for changes
+- [CLAUDE.md](CLAUDE.md): architecture decisions and the workflow for changes; [.claude/rules/building-blocks.md](.claude/rules/building-blocks.md): shared building blocks
