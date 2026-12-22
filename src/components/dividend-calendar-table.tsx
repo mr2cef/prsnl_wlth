@@ -17,7 +17,7 @@ import {
 import { Money } from "@/components/value";
 import { api } from "@/lib/api-client";
 import type { DividendRow } from "@/lib/dividends";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatQuantity } from "@/lib/format";
 import { useLimitedRefresh } from "@/lib/use-limited-refresh";
 import { cn } from "@/lib/utils";
 
@@ -76,7 +76,7 @@ export function DividendCalendarTable({ rows }: { rows: DividendRow[] }) {
                   <TableCell className="text-right tabular-nums">
                     <Money value={row.estPayout} currency={row.currency} />
                     <div className="text-xs text-muted-foreground">
-                      {row.sharesHeld} shares ×{" "}
+                      {formatQuantity(row.sharesHeld)} shares ×{" "}
                       <Money value={row.amountPerShare} currency={row.currency} />
                     </div>
                   </TableCell>

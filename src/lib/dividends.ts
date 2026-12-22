@@ -40,7 +40,7 @@ export async function loadDividendRows(userId: string): Promise<DividendRow[]> {
       name: d.stock.name,
       exDate: d.exDate.toISOString(),
       estPayout: shares.times(d.amount).toFixed(2),
-      sharesHeld: shares.toFixed(0),
+      sharesHeld: shares.toString(),
       amountPerShare: d.amount.toFixed(2),
       currency: d.currency,
       isPast: d.exDate < now,
