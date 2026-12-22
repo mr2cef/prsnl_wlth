@@ -6,22 +6,27 @@ interface PortfolioKpiCardsProps {
   group: CurrencyGroupSummary;
 }
 
+/** Shared with the loading skeleton so both show the same labels. */
+export const PORTFOLIO_KPI_LABELS = ["Market value", "Gain / loss", "Return"];
+const [MARKET_VALUE, GAIN_LOSS, RETURN] = PORTFOLIO_KPI_LABELS;
+export const PORTFOLIO_KPI_COLUMNS = "sm:grid-cols-3";
+
 export function PortfolioKpiCards({ group }: PortfolioKpiCardsProps) {
   return (
     <KpiGrid
-      className="sm:grid-cols-3"
+      className={PORTFOLIO_KPI_COLUMNS}
       kpis={[
         {
-          label: "Market value",
+          label: MARKET_VALUE,
           value: formatCurrency(group.totalMarketValue, group.currency),
           note: formatUnvalued(group.excluded, "excluded"),
         },
         {
-          label: "Gain / loss",
+          label: GAIN_LOSS,
           value: formatCurrency(group.pnl, group.currency, { signed: true }),
           gainLoss: group.pnl,
         },
-        { label: "Return", value: formatPercent(group.pnlPct), gainLoss: group.pnlPct },
+        { label: RETURN, value: formatPercent(group.pnlPct), gainLoss: group.pnlPct },
       ]}
     />
   );
