@@ -3,8 +3,11 @@ import { Prisma } from "@/generated/prisma/client";
 export interface Holding {
   ticker: string;
   quantity: Prisma.Decimal;
+  /** avgCost and totalCost are in the currency paid (`costCurrency`). */
   avgCost: Prisma.Decimal;
   totalCost: Prisma.Decimal;
+  /** Currency of the purchases; null if they mix several, so avgCost and totalCost mean nothing. */
+  costCurrency?: string | null;
   /** Cost of the open quantity in the depot currency, at the trade-day rates. */
   depotCost: Prisma.Decimal;
 }
@@ -24,7 +27,7 @@ export interface TxnInput {
   quantity: Prisma.Decimal | null;
   price: Prisma.Decimal;
   fees: Prisma.Decimal;
-  /** Currency of price and fees. */
+  /** Currency of price and fees; absent means the listing currency. */
   currency?: string;
   /** Rate to the depot currency on the trade date. */
   fxRate?: Prisma.Decimal;
@@ -72,6 +75,7 @@ export function computeHoldings(transactions: TxnInput[]): Map<string, Holding> 
           quantity: buyQty,
           avgCost: effectiveCostPerShare,
           totalCost: buyQty.times(effectiveCostPerShare),
+          costCurrency: txn.currency,
           depotCost: buyDepotCost,
         });
       } else {
@@ -83,6 +87,7 @@ export function computeHoldings(transactions: TxnInput[]): Map<string, Holding> 
           quantity: newQty,
           avgCost: newAvgCost,
           totalCost: newTotalCost,
+          costCurrency: current.costCurrency === txn.currency ? txn.currency : null,
           depotCost: current.depotCost.plus(buyDepotCost),
         });
       }
