@@ -47,6 +47,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Other checkouts of this repo, with their own build output
+    ".claude/worktrees/**",
     "src/generated/**",
     // shadcn/ui: managed by the shadcn CLI, kept as generated
     "src/components/ui/**",

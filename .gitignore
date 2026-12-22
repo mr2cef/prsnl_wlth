@@ -58,3 +58,4 @@ prisma/*.db-journal
 # Claude Code, personal
 CLAUDE.local.md
 .claude/settings.local.json
+.claude/worktrees/
