@@ -49,6 +49,18 @@ describe("getFundamentals", () => {
     });
   });
 
+  it("counts the shares of all classes, or the listed one if Yahoo only knows that", async () => {
+    // Alphabet: class A is less than half of the company
+    const defaultKeyStatistics = { sharesOutstanding: 5_888, impliedSharesOutstanding: 12_294 };
+    quoteSummary.mockResolvedValue({ defaultKeyStatistics });
+    const alphabet = await yahooProvider.getFundamentals("GOOGL");
+    expect(alphabet?.sharesOutstanding).toBe(BigInt(12_294));
+
+    quoteSummary.mockResolvedValue({ defaultKeyStatistics: { sharesOutstanding: 5_888 } });
+    const listedOnly = await yahooProvider.getFundamentals("GOOGL");
+    expect(listedOnly?.sharesOutstanding).toBe(BigInt(5_888));
+  });
+
   it("is null for an unknown ticker", async () => {
     quoteSummary.mockRejectedValue(new Error("Quote not found"));
     expect(await yahooProvider.getFundamentals("NOPE")).toBeNull();
