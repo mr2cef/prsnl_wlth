@@ -9,11 +9,11 @@ paths:
 
 Use the existing building blocks, do not rebuild them. Add new shared building blocks here:
 
-- API route: `apiRoute()` (`src/lib/api/handler.ts`, `admin: true` for admins only), errors `notFound()`, `badRequest()`, `conflict()`, `tooManyRequests()`, `unavailable()` (`src/lib/api/errors.ts`)
+- API route: `apiRoute()` (`src/lib/api/handler.ts`, `admin: true` for admins only, `confirmed: true` if the password must have been entered again; the client then calls `useConfirmPassword()` first, `src/components/password-confirm.tsx`), errors `notFound()`, `badRequest()`, `conflict()`, `tooManyRequests()`, `unavailable()` (`src/lib/api/errors.ts`)
 - Request schemas for params, query and body, shared by route and client (`src/lib/api/schemas.ts`)
 - Depot access: `findDepotForUser()`, `depotAccessWhere()` (`src/lib/depot-access.ts`)
 - First admin: `ensureAdmin()` (`src/lib/initial-admin.ts`), used by the seed script and on server start in production (`prepareProduction()`, `src/lib/startup.ts`)
-- Session: `requireUser()`/`requireAdmin()` in pages, `assertUser()`/`assertAdmin()` in server actions (`src/lib/session.ts`)
+- Session: `requireUser()`/`requireAdmin()` in pages, `assertUser()`/`assertAdmin()`/`assertPasswordConfirmed()` in server actions (`src/lib/session.ts`)
 - Transactions: `TransactionInputSchema`, `toTransactionsCreateData()` (with the trade-day rate), `tradeDayFxRates()`, `reconcileFxRates()` after every write (the depot currency may change meanwhile), currency change `setDepotCurrency()`, `ensureStocks()` (`src/lib/transactions.ts`)
 - Yahoo: `yahoo` from `src/lib/stock/yahoo-client.ts`, no new `YahooFinance` instance; parts of the summary (fundamentals, events) through `loadQuoteSummary()` (`src/lib/stock/quote-summary.ts`)
 - Open positions across all own depots: `loadOwnedHoldings()` (`src/lib/owned-holdings.ts`); dividend calendar: `loadDividendRows()` (`src/lib/dividends.ts`)

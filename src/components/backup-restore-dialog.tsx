@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { FormError, FormWarning } from "@/components/form-message";
+import { useConfirmPassword } from "@/components/password-confirm";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -29,6 +30,8 @@ const RESTART_WAIT_MS = 4000;
 interface BackupRestoreDialogProps {
   source: RestoreSource | null;
   canRestore: boolean;
+  /** Backups are encrypted now, so one that is not deserves a second look. */
+  encrypts: boolean;
   timeZone: string;
   onClose: () => void;
 }
@@ -47,6 +50,7 @@ export function BackupRestoreDialog({ source, onClose, ...props }: BackupRestore
 function Restore({
   source,
   canRestore,
+  encrypts,
   timeZone,
 }: Omit<BackupRestoreDialogProps, "source" | "onClose"> & { source: RestoreSource }) {
   const [file, setFile] = useState<File | null>(null);
@@ -54,7 +58,10 @@ function Restore({
   const [confirm, setConfirm] = useState("");
   const backup = "backup" in source ? source.backup : null;
 
+  const confirmPassword = useConfirmPassword();
+
   const restore = useAction(async () => {
+    await confirmPassword();
     if (backup) {
       await api.backups.restore({ name: backup.name, ...(password && { password }) });
     } else if (file) {
@@ -92,6 +99,9 @@ function Restore({
             </span>
             {!canRestore && (
               <FormWarning message="Restoring in the app needs the Docker image. The README describes how to do it by hand." />
+            )}
+            {encrypts && backup && !backup.encrypted && (
+              <FormWarning message="This backup is not encrypted, although encryption is on. Restore it only if it is from before you turned that on." />
             )}
             {!backup && (
               <div className="flex flex-col gap-2">

@@ -10,6 +10,7 @@ import type { DepotShare, Prisma, Transaction } from "@/generated/prisma/client"
 import type {
   AddShareSchema,
   BackupSettingsSchema,
+  ConfirmPasswordSchema,
   CreateDepotSchema,
   CreateTagSchema,
   DcfOverrideSchema,
@@ -180,6 +181,12 @@ export const api = {
 
   dividends: {
     refresh: () => request<{ retryAfterMs: number }>("/dividends/refresh", { method: "POST" }),
+  },
+
+  admin: {
+    confirmation: () => request<{ confirmed: boolean }>("/admin/confirm"),
+    confirm: (body: z.input<typeof ConfirmPasswordSchema>) =>
+      request<void>("/admin/confirm", { method: "POST", body }),
   },
 
   backups: {

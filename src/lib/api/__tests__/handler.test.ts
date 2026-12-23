@@ -2,12 +2,15 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import { confirmSession } from "@/lib/password-confirmation";
+
 import { conflict } from "../errors";
 import { apiRoute } from "../handler";
 
 const getSession = vi.fn();
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: () => getSession() } } }));
 
+const session = { id: "s1" };
 const user = { id: "u1", name: "Test" };
 
 function call(
@@ -16,14 +19,15 @@ function call(
     body,
     params = {},
     url = "http://test/api/x",
-  }: { body?: string; params?: object; url?: string } = {},
+    headers,
+  }: { body?: string; params?: object; url?: string; headers?: Record<string, string> } = {},
 ) {
-  const request = new NextRequest(url, { method: body ? "POST" : "GET", body });
+  const request = new NextRequest(url, { method: body ? "POST" : "GET", body, headers });
   return route(request, { params: Promise.resolve(params as Record<string, string>) });
 }
 
 beforeEach(() => {
-  getSession.mockResolvedValue({ user });
+  getSession.mockResolvedValue({ user, session });
 });
 
 describe("apiRoute", () => {
@@ -42,6 +46,41 @@ describe("apiRoute", () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: "Password change required" });
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("refuses changes from another origin, also from a sibling subdomain", async () => {
+    const handler = vi.fn(async () => undefined);
+    const status = async (origin?: string) =>
+      (
+        await call(apiRoute({}, handler), {
+          body: "{}",
+          headers: { host: "app.test", ...(origin && { origin }) },
+        })
+      ).status;
+    expect(await status("https://evil.test")).toBe(403);
+    expect(await status("https://other.app.test")).toBe(403);
+    expect(await status("null")).toBe(403);
+    expect(handler).not.toHaveBeenCalled();
+    expect(await status("https://app.test")).toBe(204);
+    expect(await status()).toBe(204);
+  });
+
+  it("accepts the public address when a proxy changes the host", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://depot.test");
+    const headers = { host: "app:3000", origin: "https://depot.test" };
+    const res = await call(
+      apiRoute({}, async () => undefined),
+      { body: "{}", headers },
+    );
+    vi.unstubAllEnvs();
+    expect(res.status).toBe(204);
+  });
+
+  it("asks for the password again where a route needs it", async () => {
+    const route = apiRoute({ confirmed: true }, async () => undefined);
+    expect((await call(route)).status).toBe(403);
+    confirmSession(session.id);
+    expect((await call(route)).status).toBe(204);
   });
 
   it("passes user and parsed params, body and query to the handler", async () => {

@@ -5,7 +5,10 @@ import { useState } from "react";
 
 import { AdminCreateUserDialog } from "@/components/admin-create-user-dialog";
 import { AdminDeleteUserDialog } from "@/components/admin-delete-user-dialog";
-import { AdminResetPasswordDialog } from "@/components/admin-reset-password-dialog";
+import {
+  AdminResetPasswordDialog,
+  type ResetTarget,
+} from "@/components/admin-reset-password-dialog";
 import { PageHeader } from "@/components/page-header";
 import { Tag } from "@/components/tag";
 import { Button } from "@/components/ui/button";
@@ -44,7 +47,7 @@ interface AdminUserTableProps {
 export function AdminUserTable({ users, currentUserId }: AdminUserTableProps) {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
-  const [resetTarget, setResetTarget] = useState<{ id: string; name: string } | null>(null);
+  const [resetTarget, setResetTarget] = useState<ResetTarget | null>(null);
 
   return (
     <>
@@ -97,9 +100,7 @@ export function AdminUserTable({ users, currentUserId }: AdminUserTableProps) {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      onClick={() => setResetTarget({ id: user.id, name: user.name })}
-                    >
+                    <DropdownMenuItem onClick={() => setResetTarget(user)}>
                       Reset password
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />

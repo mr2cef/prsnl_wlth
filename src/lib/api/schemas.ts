@@ -76,6 +76,8 @@ export const CreateTagSchema = z.object({
   color: z.string().nullish(),
 });
 
+export const ConfirmPasswordSchema = z.object({ password: z.string().min(1).max(200) });
+
 /** S3 connection, schedule and encryption of the backups. Secrets left empty keep the saved ones. */
 export const BackupSettingsSchema = z.object({
   endpoint: z
@@ -100,7 +102,7 @@ export const BackupSettingsSchema = z.object({
   /** 0 keeps every backup */
   keep: z.number().int().min(0).max(999),
   encrypt: z.boolean(),
-  password: z.string().refine((v) => v === "" || v.length >= 8, "Password needs 8 characters"),
+  password: z.string().refine((v) => v === "" || v.length >= 12, "Password needs 12 characters"),
 });
 
 /** `depot-2026-12-24T02-30-05Z.db.gz`, with `.enc` if encrypted. Sorts by time. */
