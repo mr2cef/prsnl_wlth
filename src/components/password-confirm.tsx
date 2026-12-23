@@ -14,8 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ApiError, api } from "@/lib/api-client";
-import { useAction } from "@/lib/use-action";
+import { ApiError, api, errorMessage } from "@/lib/api-client";
 
 /** Resolves once the password was entered, at once if that was recent; throws on cancel. */
 type ConfirmPassword = () => Promise<void>;
@@ -69,16 +68,28 @@ export function PasswordConfirmProvider({ children }: { children: React.ReactNod
 
 function ConfirmForm({ onConfirmed }: { onConfirmed: () => void }) {
   const [password, setPassword] = useState("");
-  const submit = useAction(async () => {
-    await api.admin.confirm({ password });
-    onConfirmed();
-  }, "Could not check the password");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+
+  // Not useAction(): React shows the outcome of async actions together, and the action that
+  // asked for the password waits for this one, so neither would ever finish
+  async function submit() {
+    setPending(true);
+    setError(undefined);
+    try {
+      await api.admin.confirm({ password });
+      onConfirmed();
+    } catch (err) {
+      setError(errorMessage(err, "Could not check the password"));
+      setPending(false);
+    }
+  }
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        submit.run();
+        void submit();
       }}
       className="space-y-4"
     >
@@ -99,10 +110,10 @@ function ConfirmForm({ onConfirmed }: { onConfirmed: () => void }) {
           onChange={(e) => setPassword(e.target.value)}
         />
       </div>
-      <FormError message={submit.error} />
+      <FormError message={error} />
       <DialogFooter>
-        <Button type="submit" disabled={submit.pending || !password}>
-          {submit.pending ? "Checking..." : "Confirm"}
+        <Button type="submit" disabled={pending || !password}>
+          {pending ? "Checking..." : "Confirm"}
         </Button>
       </DialogFooter>
     </form>
