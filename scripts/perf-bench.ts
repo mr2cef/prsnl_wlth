@@ -12,8 +12,9 @@ import { getHeapStatistics } from "node:v8";
 import { subYears } from "date-fns";
 
 import { PERF_USER_ID } from "./perf-db";
-import { dailyRangeStart, presetRange, type DateRange } from "../src/lib/chart-range";
+import { filterByRange, presetRange, type DateRange } from "../src/lib/chart-range";
 import { findDepotForUser } from "../src/lib/depot-access";
+import { depotKpis } from "../src/lib/depot-kpis";
 import { pricesWritten } from "../src/lib/depot-snapshot";
 import { loadDepotValuation } from "../src/lib/depot-valuation";
 import { computeHoldings } from "../src/lib/holdings";
@@ -42,14 +43,18 @@ globalThis.fetch = () => {
 
 const loadDepot = () => prisma.depot.findFirstOrThrow({ where: { ownerId: PERF_USER_ID } });
 
-/** The performance route: depot, its transactions, the cached and thinned timeline. */
+/** The performance route: depot, its transactions, KPIs and thinned points of the range. */
 async function performanceRoute(range: DateRange = {}) {
   const depot = await loadDepot();
   const transactions = await prisma.transaction.findMany({
     where: { depotId: depot.id },
     orderBy: { date: "asc" },
   });
-  return thinTimeline(await loadPerformanceTimeline(depot, transactions, range), transactions);
+  const timeline = await loadPerformanceTimeline(depot, transactions);
+  return {
+    points: thinTimeline(filterByRange(timeline, range), transactions),
+    kpis: depotKpis(timeline, range),
+  };
 }
 
 /** The data each page or route loads, through the same functions. */
@@ -67,7 +72,7 @@ const PATHS: Record<string, () => Promise<unknown>> = {
   },
   // Within the reuse window
   "performance all": () => performanceRoute(),
-  "performance daily": () => performanceRoute({ from: dailyRangeStart() }),
+  "performance daily": () => performanceRoute(presetRange("1Y")),
   dashboard: async () => {
     const depot = await loadDepot();
     const { transactions, valuation } = await loadDepotValuation(depot);

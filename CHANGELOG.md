@@ -1,221 +1,256 @@
 # Changelog
 
-Alle nennenswerten Änderungen pro Version. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
+All notable changes per version. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-23
+## [0.8.0] - 2026-12-23
 
-Sicherer, schneller und mit richtigen Kennzahlen bei Aktien in Fremdwährung (#83, #85, #90, #116).
+Returns for the selected time range, not only since the start (#129).
 
 ### Upgrade
 
-Mit Docker (ab v0.5.0): neues Image ziehen und neu starten. `.env` und `docker-compose.yml` bleiben, wie sie sind.
+With Docker: pull the new image and restart. `.env`, `docker-compose.yml` and the database stay as they are.
 
 ```bash
 docker compose stop
-docker compose cp app:/data/depot.db ./depot-backup.db   # Sicherung
+docker compose cp app:/data/depot.db ./depot-backup.db   # backup
 docker compose pull && docker compose up -d
 ```
 
-- Wer mit `DEPOT_VERSION` eine Version festhält, stellt sie in der `.env` auf `0.7.0`
-- Die Datenbank wird beim Start automatisch angepasst. Transaktionen, Depots und Benutzer bleiben unverändert, Anmeldungen bleiben gültig
-- KBV, EV/EBITDA und DCF werden je Aktie beim nächsten Aufruf im Hintergrund neu geladen; bis dahin stehen noch die alten Werte da
-- Eigene DCF-Eingaben behalten den gespeicherten Cashflow. Bei Aktien, die in einer anderen Währung berichten (z. B. Shell in London), prüfen oder „Reset to API data“ klicken; das setzt alle eigenen Eingaben der Aktie zurück
-- Empfohlen hinter einem Reverse Proxy: `TRUSTED_PROXIES` in der `.env` setzen, damit das Login-Limit die echte Client-Adresse nimmt (siehe README, „Configuration“)
-- Die neue Content-Security-Policy blockiert fremde Skripte und das Einbetten in andere Seiten. Betrifft nur, wer die App in einem iframe zeigt oder wessen Proxy Skripte einfügt
-- Ohne Docker: Node.js 24 oder neuer, `npm install`, `npx prisma migrate deploy`, `npm run build`, neu starten
+- If you pin a version with `DEPOT_VERSION`, set it to `0.8.0` in `.env`
+- If returns show N/A with a hint about negative cash, deposits are missing in the transactions. Add them as `CASH IN` to see the returns for that time
+- `GET /api/depots/:id/performance` returns `{ points, kpis }` instead of a list of points. This only matters if you call the API yourself
 
-### Hinzugefügt
+### Added
 
-- Ladeanzeigen für jeden Bereich, Seitenwechsel reagieren sofort (#112)
-- Content-Security-Policy und weitere Sicherheits-Header (#103)
-- Nach 10 fehlgeschlagenen Anmeldungen ist eine E-Mail-Adresse für die IP 15 Minuten gesperrt; `TRUSTED_PROXIES` für den Betrieb hinter einem Reverse Proxy (#100, #105)
-- Automatische Sicherheitsprüfungen: Dependabot, `npm audit` und CodeQL in der CI, Basisimage per Digest festgelegt (#98)
-- Reproduzierbare Lastmessung mit eigener Test-Datenbank (#96)
+- KPIs of the selected range: start value, net deposits, gain, money-weighted return (IRR), time-weighted return (TWR), largest drawdown and dividends, with the annual rate for more than a year (#130)
+- Ranges 7D and YTD (#130)
+- A hint when deposits are missing; returns over that time are N/A instead of wrong (#130)
 
-### Behoben
+### Fixed
 
-- KBV, EV/EBITDA und DCF mischten Pence und Pfund oder Berichts- und Börsenwährung (KBV von Vodafone 81 statt 0,69) (#117)
-- Einstand einer Auslandsaktie steht in der bezahlten Währung; kein erfundener Gewinn in Börsenwährung mehr. Werte in Depotwährung waren richtig (#117)
-- Mit einem temporären Passwort ist nur noch der Passwortwechsel möglich, auch über die API (#100)
-- Dividenden lassen sich je Benutzer nur alle 15 Minuten neu laden (#100)
-- Dividendenkalender zeigt Bruchteile von Aktien (#113)
+- CAGR divided the gain since the start by the length of the selected range and was far too high for short ranges. It is now “Return per year”, money-weighted since the start (#130)
+- A holding without a price no longer hides gain and return of the whole depot; it is counted at cost and marked (#130)
 
-### Geändert
+### Changed
 
-- Der Performance-Verlauf wird je Depot gespeichert und nur fortgeschrieben (#99); Zeiträume über ein Jahr zeigen einen Punkt pro Woche (#101)
-- Weniger Datenbankabfragen für viele Kurse, keine doppelten Requests und kein Vorausladen von Seiten (#102, #104)
-- Next.js 16.5, React 19.3, better-auth 1.7, recharts 3, yahoo-finance2 4 und weitere Abhängigkeiten aktualisiert (#97, #106, #108, #110, #111)
-- Node.js 24 ist Voraussetzung für den Betrieb ohne Docker (#108)
-- Code aufgeräumt, mehr Tests (#107, #113, #114, #115)
+- 7D, 3M, 1Y, 5Y and All are one click away, all other ranges and custom dates are behind “⋯”, also on the stock page (#130)
+- The depot page opens with the last year instead of the whole history (#130)
+- Changelog and project documentation in English (#127, #128)
 
-### Bekannte Probleme
+## [0.7.0] - 2026-12-23
 
-- DCF: Bei mehreren Aktiengattungen (z. B. Novo Nordisk) ist der Wert je Aktie zu hoch (#118)
+Safer, faster, and with correct ratios for stocks in foreign currencies (#83, #85, #90, #116).
+
+### Upgrade
+
+With Docker (v0.5.0 or later): pull the new image and restart. `.env` and `docker-compose.yml` stay as they are.
+
+```bash
+docker compose stop
+docker compose cp app:/data/depot.db ./depot-backup.db   # backup
+docker compose pull && docker compose up -d
+```
+
+- If you pin a version with `DEPOT_VERSION`, set it to `0.7.0` in `.env`
+- The database is migrated on start. Transactions, depots and users stay unchanged, sessions stay valid
+- P/B, EV/EBITDA and DCF are fetched again in the background the next time a stock is opened; until then the old values are shown
+- Your own DCF inputs keep the saved cash flow. For stocks that report in another currency (e.g. Shell in London), check it or click “Reset to API data”; that resets all your inputs for the stock
+- Recommended behind a reverse proxy: set `TRUSTED_PROXIES` in `.env`, so the login limit uses the real client address (see README, “Configuration”)
+- The new Content-Security-Policy blocks foreign scripts and embedding in other pages. This only matters if you show the app in an iframe or your proxy injects scripts
+- Without Docker: Node.js 24 or newer, `npm install`, `npx prisma migrate deploy`, `npm run build`, restart
+
+### Added
+
+- Loading skeletons for every area, page changes respond at once (#112)
+- Content-Security-Policy and other security headers (#103)
+- After 10 failed sign-ins an email address is locked for that IP for 15 minutes; `TRUSTED_PROXIES` for running behind a reverse proxy (#100, #105)
+- Automated security checks: Dependabot, `npm audit` and CodeQL in CI, base image pinned by digest (#98)
+- Reproducible load measurement with its own test database (#96)
+
+### Fixed
+
+- P/B, EV/EBITDA and DCF mixed pence and pounds, or reporting and listing currency (Vodafone's P/B was 81 instead of 0.69) (#117)
+- The cost of a foreign stock is shown in the currency paid; no more invented gain in the listing currency. Values in the depot currency were right (#117)
+- A temporary password only allows changing the password, also through the API (#100)
+- Dividends can be reloaded only every 15 minutes per user (#100)
+- The dividend calendar shows fractions of a share (#113)
+
+### Changed
+
+- The performance timeline is stored per depot and only extended (#99); ranges over a year show one point per week (#101)
+- Fewer database queries for many quotes, no duplicate requests and no prefetching of pages (#102, #104)
+- Next.js 16.5, React 19.3, better-auth 1.7, recharts 3, yahoo-finance2 4 and other dependencies updated (#97, #106, #108, #110, #111)
+- Node.js 24 is required to run without Docker (#108)
+- Code cleaned up, more tests (#107, #113, #114, #115)
+
+### Known issues
+
+- DCF: with several share classes (e.g. Novo Nordisk) the value per share is too high (#118)
 
 ## [0.6.0] - 2026-12-18
 
-Als App installierbar und deutlich schneller beim Performance-Graphen (#77, #87).
+Installable as an app, and a much faster performance chart (#77, #87).
 
-### Hinzugefügt
+### Added
 
-- Die App lässt sich als App installieren (PWA): Manifest, eigenes Icon (Kurslinie), Offline-Seite und „Install app“ in der Seitenleiste; Chrome/Android öffnen den Installationsdialog, iPhone/iPad zeigen eine Anleitung. Der Service Worker cacht nur die Offline-Seite, nie Depotdaten (#86)
+- The app can be installed (PWA): manifest, its own icon (price line), offline page and “Install app” in the sidebar; Chrome/Android open the install dialog, iPhone/iPad show instructions. The service worker only caches the offline page, never depot data (#86)
 
-### Behoben
+### Fixed
 
-- Der Performance-Graph blockierte auf kleinen Servern den Event-Loop minutenlang und brachte den Prozess ans Heap-Limit: Kurse werden ohne quadratische Schleife und einmal pro Währung und Tag umgerechnet (2,5 s → 0,55 s bei 63.000 Tageskursen) (#88)
-- Ticker mit kürzerer Historie als das Depot werden nicht mehr bei jedem Aufruf neu von Yahoo geladen (#88)
-- Aktienseiten werden aus Positions- und Watchlist-Tabelle nicht mehr im Voraus geladen (#88)
+- The performance chart blocked the event loop for minutes on small servers and drove the process to its heap limit: prices are now converted without a quadratic loop, once per currency and day (2.5 s → 0.55 s for 63,000 daily prices) (#88)
+- Tickers with a shorter history than the depot are no longer reloaded from Yahoo on every visit (#88)
+- Stock pages are no longer prefetched from the holdings and watchlist tables (#88)
 
-### Geändert
+### Changed
 
-- Docker-Image: `tini` als Init, Healthcheck per `curl` statt eines Node-Prozesses je Check (#88)
+- Docker image: `tini` as init, healthcheck with `curl` instead of one Node process per check (#88)
 
 ## [0.5.0] - 2026-12-18
 
-Deployment per Docker: ein Image für amd64 und arm64, gebaut und geprüft in GitHub Actions (#15, #68).
+Deployment with Docker: one image for amd64 and arm64, built and checked in GitHub Actions (#15, #68).
 
-### Hinzugefügt
+### Added
 
-- Docker-Image `ghcr.io/mr2cef/prsnl_wlth` für `linux/amd64` und `linux/arm64` und `docker-compose.yml`: Migrationen beim Start, Datenbank im Volume, Healthcheck, läuft ohne Root (#71)
-- Beim ersten Start auf leerer Datenbank wird ein Admin mit Zufallspasswort angelegt (einmal im Log, muss beim ersten Login geändert werden) (#71)
-- `GET /api/health` prüft die Datenbank (#71)
-- CI: `npm run check` für jeden PR; Image-Build mit Rauchtest auf beiden Architekturen; Release-Tags veröffentlichen das Image (#72, #75)
+- Docker image `ghcr.io/mr2cef/prsnl_wlth` for `linux/amd64` and `linux/arm64`, and `docker-compose.yml`: migrations on start, database in the volume, healthcheck, runs without root (#71)
+- The first start on an empty database creates an admin with a random password (logged once, must be changed at the first login) (#71)
+- `GET /api/health` checks the database (#71)
+- CI: `npm run check` for every PR; image build with a smoke test on both architectures; release tags publish the image (#72, #75)
 
-### Geändert
+### Changed
 
-- Ohne `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET` oder `DATABASE_URL` startet der Server in Produktion nicht (#71)
-- `NEXT_PUBLIC_APP_URL` entfällt; Logins werden nur von `BETTER_AUTH_URL` angenommen (#71)
-- Seed-Skript nutzt das Passwort-Hashing von better-auth; der Admin muss das Passwort beim ersten Login ändern, `--reset` beendet seine Sessions (#71)
-- README neu gegliedert, Docker als Hauptweg (#74)
+- Without `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET` or `DATABASE_URL` the server does not start in production (#71)
+- `NEXT_PUBLIC_APP_URL` is gone; logins are only accepted from `BETTER_AUTH_URL` (#71)
+- The seed script uses better-auth's password hashing; the admin must change the password at the first login, `--reset` ends their sessions (#71)
+- README restructured, Docker as the main path (#74)
 
 ### Upgrade
 
-- `NEXT_PUBLIC_APP_URL` kann aus der `.env` entfernt werden; `BETTER_AUTH_URL` muss die Adresse sein, die im Browser geöffnet wird
+- `NEXT_PUBLIC_APP_URL` can be removed from `.env`; `BETTER_AUTH_URL` must be the address opened in the browser
 
 ## [0.4.0] - 2026-12-18
 
-Fremdwährungen richtig rechnen (#1, #3–#6) und Aufräumen des Codes (#43).
+Correct calculation with foreign currencies (#1, #3–#6) and a code cleanup (#43).
 
-### Hinzugefügt
+### Added
 
-- Tageskurse für Währungen (`FxRateHistory`): jede Transaktion speichert den Kurs ihres Handelstags; ohne Kurs wird nicht gespeichert (#39)
-- Knopf „Refresh“ auf der Depotseite lädt Kurse, Kennzahlen und FX-Kurse sofort, höchstens alle 15 Minuten pro Depot (#60)
-- Summen ohne aktuellen Kurs sagen es an der Zahl: „excl. AAPL“ bzw. „AAPL at cost“ (#61)
-- CSV-Export der Transaktionen, geschützt gegen Formel-Injection in Tabellenprogrammen (#66)
+- Daily exchange rates (`FxRateHistory`): every transaction stores the rate of its trade day; without a rate nothing is saved (#39)
+- “Refresh” button on the depot page fetches prices, ratios and FX rates at once, at most every 15 minutes per depot (#60)
+- Totals without a current rate say so next to the number: “excl. AAPL” or “AAPL at cost” (#61)
+- CSV export of transactions, protected against formula injection in spreadsheet programs (#66)
 
-### Geändert
+### Changed
 
-- Aktienseite bewertet Positionen wie die Depotseite, mit Dividenden und umgerechnetem P&L (#61)
-- Wechsel der Depotwährung ohne interaktive Datenbank-Transaktion, Kurse werden danach abgeglichen (#61)
-- Finnhub-Fallback und `FINNHUB_API_KEY` entfernt, Kursdaten nur über Yahoo (#54, #55, #56)
-- Gemeinsame Bausteine statt doppeltem Code: Seiten rechnen in `src/lib`, `useLoad()`, `useAction()`, `useBusyGuard()`, `SearchDropdown`, ein Passwort-Dialog, gemeinsame Depot-Felder, aufgeteilte Dialoge für Transaktionen, CSV und Watchlist (#48, #50–#52, #57, #58, #62–#66)
+- The stock page values positions like the depot page, with dividends and converted P&L (#61)
+- Changing the depot currency no longer uses an interactive database transaction; rates are reconciled afterwards (#61)
+- Finnhub fallback and `FINNHUB_API_KEY` removed, market data only from Yahoo (#54, #55, #56)
+- Shared building blocks instead of duplicated code: pages calculate in `src/lib`, `useLoad()`, `useAction()`, `useBusyGuard()`, `SearchDropdown`, one password dialog, shared depot fields, split dialogs for transactions, CSV and watchlist (#48, #50–#52, #57, #58, #62–#66)
 
-### Behoben
+### Fixed
 
-- Cash, Einstand und Dividenden in Fremdwährung wurden mit Kurs 1 bzw. dem heutigen Kurs gerechnet (#1, #3, #4)
-- Fehlender FX-Kurs wurde still als Depotwährung addiert (#5)
-- Performance-Graph rechnete den Marktwert nicht in die Depotwährung um; London-Kurse in Pence wurden als Pfund gezählt (#6, #47)
-- Performance-Graph verwarf Tage ohne Kurs (#40, #44) und fiel bei der Zeitraumwahl still auf „All“ zurück (#41, #45)
-- Kennzahlen fehlten nach einem CSV-Import (#59, #60)
-- Die Pflicht zum Passwortwechsel ließ sich ohne Wechsel aufheben, und der Pflichtdialog kam nach dem Wechsel zurück (#49, #53)
-- Dialoge ließen sich während des Speicherns schließen, was Fehler verschluckte und Doppelbuchungen erlaubte (#63–#66)
-- Suchergebnisse ließen sich nicht per Tastatur wählen, Suchfehler wurden nicht angezeigt (#62)
+- Cash, cost and dividends in foreign currencies were calculated with a rate of 1 or today's rate (#1, #3, #4)
+- An amount without an FX rate was silently added as if it were in the depot currency (#5)
+- The performance chart did not convert the market value into the depot currency; London prices in pence were counted as pounds (#6, #47)
+- The performance chart dropped days without a price (#40, #44) and silently fell back to “All” when choosing a range (#41, #45)
+- Ratios were missing after a CSV import (#59, #60)
+- The required password change could be lifted without changing it, and the dialog came back after the change (#49, #53)
+- Dialogs could be closed while saving, which swallowed errors and allowed double bookings (#63–#66)
+- Search results could not be selected with the keyboard, search errors were not shown (#62)
 
 ### Upgrade
 
-- `npx prisma migrate deploy` (Tabelle `FxRateHistory`, Pence-Kurse im Cache korrigiert)
-- `npx tsx scripts/backfill-fx-rates.ts` setzt den Kurs des Handelstags für bestehende Transaktionen
-- `FINNHUB_API_KEY` kann aus der `.env` entfernt werden
+- `npx prisma migrate deploy` (table `FxRateHistory`, corrects cached prices in pence)
+- `npx tsx scripts/backfill-fx-rates.ts` sets the trade-day rate for existing transactions
+- `FINNHUB_API_KEY` can be removed from `.env`
 
-### Bekannte Probleme
+### Known issues
 
-- Zertifikate ohne Yahoo-Kurs werden im Performance-Graph zum Kaufpreis geführt, auf der Depotseite weggelassen (#42)
+- Certificates without a Yahoo price are carried at their purchase price in the performance chart and left out on the depot page (#42)
 
 ## [0.3.0] - 2026-12-04
 
-Einheitliches Frontend nach einer Design-Referenz (#34, #35).
+A consistent frontend based on a design reference (#34, #35).
 
-### Hinzugefügt
+### Added
 
-- `docs/design/reference.html`: alle UI-Bausteine in den echten Tokens, dunkel und hell
-- Gemeinsame Bausteine `SidebarShell`, `Tag`, `SegmentedControl`, `Sparkline`, `EmptyState`, `KpiGridSkeleton`, Chart-Theme mit `ChartPanel` und `ChartLegend`, `formatDate()`, `formatQuantity()`, `formatCompact()`
+- `docs/design/reference.html`: all UI building blocks in the real tokens, dark and light
+- Shared building blocks `SidebarShell`, `Tag`, `SegmentedControl`, `Sparkline`, `EmptyState`, `KpiGridSkeleton`, chart theme with `ChartPanel` and `ChartLegend`, `formatDate()`, `formatQuantity()`, `formatCompact()`
 
-### Geändert
+### Changed
 
-- Neue Tokens: warme neutrale Grautöne, ein Ocker-Akzent nur für aktive Navigation, Fokus und Chart-Linie; Grün/Rot nur für Gewinn und Verlust
-- Schrift IBM Plex Sans und Mono statt Inter, Radien 6/4 px, Haarlinien statt Schatten
-- KPIs als eine Leiste, Tabellen ohne Karte, Zahlen rechtsbündig, Summenzeile in den Holdings
-- Beträge in Tabellen und KPIs mit voller Genauigkeit statt gekürzt; Gewinne mit „+“; Transaktionspreise mit gespeicherten Nachkommastellen; Datum überall „04 Dec 2026“
-- Beschriftungen in Satzschreibung
+- New tokens: warm neutral grays, an ochre accent only for active navigation, focus and the chart line; green/red only for gains and losses
+- IBM Plex Sans and Mono instead of Inter, radii 6/4 px, hairlines instead of shadows
+- KPIs as one strip, tables without a card, numbers right-aligned, a total row in the holdings
+- Amounts in tables and KPIs in full precision instead of shortened; gains with “+”; transaction prices with their stored decimals; dates everywhere as “04 Dec 2026”
+- Labels in sentence case
 
-### Behoben
+### Fixed
 
-- Chart-Farben waren ungültig (`hsl()` um oklch-Tokens)
-- Cash stand in der Holdings-Tabelle in der Kurs-Spalte; die Depotsumme war unformatiert
-- CAGR wurde aus Zeiträumen unter einem Jahr hochgerechnet
-- Watchlist- und Dividendenbeträge umgingen die Formatierung
-- „Watching“ war per Tastatur nicht erreichbar
-- Gerundete Nullwerte zeigten „-0.00“
+- Chart colors were invalid (`hsl()` around oklch tokens)
+- Cash was in the price column of the holdings table; the depot total was unformatted
+- CAGR was extrapolated from periods under a year
+- Watchlist and dividend amounts bypassed the formatting
+- “Watching” could not be reached with the keyboard
+- Rounded zero values showed “-0.00”
 
-### Bekannte Probleme
+### Known issues
 
-- Der Performance-Verlauf rechnet Fremdwährungen nicht um, daher weichen Depotseite und Dashboard voneinander ab (#1, #3–#6)
+- The performance timeline does not convert foreign currencies, so the depot page and the dashboard differ (#1, #3–#6)
 
 ## [0.2.0] - 2026-12-04
 
-Refactoring und Coding-Standards: gemeinsame Bausteine statt doppelter Code, keine neuen Features. `src/` ohne Tests 11.186 → 10.737 Zeilen, Tests 165 → 212.
+Refactoring and coding standards: shared building blocks instead of duplicated code, no new features. `src/` without tests 11,186 → 10,737 lines, tests 165 → 212.
 
-### Geändert
+### Changed
 
-- API-Routen laufen über `apiRoute()` mit Zod-Schemas, gemeinsamen Fehlern und Depot-Zugriffsprüfung (#26)
-- Eine Depot-Bewertung für Depotseite und Dashboard (`valueDepot`, `loadDepotValuation`); beide zeigen jetzt denselben Wert (#28)
-- Client-Komponenten nutzen einen typisierten API-Client statt `fetch`; ein gemeinsames Transaktionsformular für Dialog, Bulk-Erfassung und CSV-Import (#29)
-- UI-Bausteine `PageHeader`, `KpiGrid`, `Money`, `Percent`, `FormError` u. a.; ein Grünton für Gewinne (#30)
-- Große Komponenten aufgeteilt, Logik mit Tests nach `src/lib/` (DCF, CSV-Import, Transaktionsfelder) (#31)
-- Toter Code und ungenutzte Abhängigkeiten entfernt, `knip` läuft in `npm run check` (#32)
-- Claude-Code-Setup: Regeln, Hooks, Skills (#27)
+- API routes go through `apiRoute()` with Zod schemas, shared errors and a depot access check (#26)
+- One depot valuation for the depot page and the dashboard (`valueDepot`, `loadDepotValuation`); both now show the same value (#28)
+- Client components use a typed API client instead of `fetch`; one shared transaction form for the dialog, bulk entry and CSV import (#29)
+- UI building blocks `PageHeader`, `KpiGrid`, `Money`, `Percent`, `FormError` and others; one shade of green for gains (#30)
+- Large components split, logic moved to `src/lib/` with tests (DCF, CSV import, transaction fields) (#31)
+- Dead code and unused dependencies removed, `knip` runs in `npm run check` (#32)
+- Claude Code setup: rules, hooks, skills (#27)
 
-### Behoben
+### Fixed
 
-- Cash-Saldo bei Depots ohne Einzahlungen war negativ; Dividenden gingen in der Bewertung verloren (#28)
-- Watchlist stürzte beim Hinzufügen einer Aktie ab (Kennzahlen als Text) (#29)
-- „12,50“ wurde im CSV-Import und im Bulk-Formular als 1250 gelesen (#29, #31)
-- DCF-Sensitivitätstabelle bei Zinssätzen unter 2 % und negativem Wachstum (#31)
-- Fehlender FX-Kurs: Beträge werden nicht mehr unkonvertiert addiert, P&L und Cash zeigen dann N/A statt falscher Werte (#33)
-- Depotwährung wird in Großbuchstaben gespeichert; Leser sehen kein Bearbeiten/Löschen mehr (#33)
+- The cash balance of depots without deposits was negative; dividends got lost in the valuation (#28)
+- The watchlist crashed when adding a stock (ratios as text) (#29)
+- “12,50” was read as 1250 in the CSV import and the bulk form (#29, #31)
+- DCF sensitivity table for rates below 2% and negative growth (#31)
+- Missing FX rate: amounts are no longer added unconverted, P&L and cash then show N/A instead of wrong values (#33)
+- The depot currency is stored in upper case; readers no longer see edit/delete (#33)
 
-### Hinzugefügt
+### Added
 
-- Toast-Meldungen für fehlgeschlagene Aktionen, die bisher still scheiterten (#33)
+- Toast messages for failed actions that used to fail silently (#33)
 
-### Bekannte Probleme
+### Known issues
 
-- Fremdwährungen werden zum aktuellen statt zum historischen Kurs umgerechnet, der Performance-Graph rechnet nicht um (#1, #3–#6)
+- Foreign currencies are converted at the current instead of the historical rate, the performance chart does not convert (#1, #3–#6)
 
 ## [0.1.0] - 2026-12-04
 
-Ausgangsstand: erste getaggte Version des bestehenden Depot Managers.
+Baseline: first tagged version of the existing Depot Manager.
 
-### Enthalten
+### Included
 
-- Auth mit Einladung durch Admin, Admin-Seite mit erzwungenem Passwortwechsel
-- Mehrere Depots pro User, öffentlich, privat oder geteilt (lesen/schreiben)
-- Transaktionen (Kauf, Verkauf, Ein- und Auszahlung, Dividende), Holdings mit WACB und P&L, Bulk-Erfassung, CSV-Import und -Export
-- Kurse und Fundamentaldaten von Yahoo Finance mit Cache und nächtlichem Refresh
-- KPIs (KGV, KBV, Dividendenrendite, D/E, EV/EBITDA), DCF-Rechner mit Sensitivitätstabelle, Aktienseite
-- Performance-Graph, Dividendenkalender, Watchlist mit Tags, Dashboard mit Allokation
+- Auth with invitation by an admin, admin page with enforced password change
+- Several depots per user, public, private or shared (read/write)
+- Transactions (buy, sell, deposit, withdrawal, dividend), holdings with WACB and P&L, bulk entry, CSV import and export
+- Prices and fundamentals from Yahoo Finance with a cache and a nightly refresh
+- KPIs (P/E, P/B, dividend yield, D/E, EV/EBITDA), DCF calculator with sensitivity table, stock page
+- Performance chart, dividend calendar, watchlist with tags, dashboard with allocation
 
-### Geändert
+### Changed
 
-- GSD-Tooling und `.planning/` entfernt. Konventionen und Style-Guide liegen jetzt in `docs/`, dazu kommt eine `CLAUDE.md`
-- `postinstall` generiert den Prisma-Client
-- `dev.db` und Editor-Swap-Dateien sind nicht mehr versioniert
+- GSD tooling and `.planning/` removed. Conventions and style guide now live in `docs/`, along with a `CLAUDE.md`
+- `postinstall` generates the Prisma client
+- `dev.db` and editor swap files are no longer versioned
 
-### Bekannte Probleme
+### Known issues
 
-- Die Rechnung mit Fremdwährungen ist fehlerhaft (`fxRate` ist immer 1, siehe #1–#6)
+- Calculations with foreign currencies are wrong (`fxRate` is always 1, see #1–#6)
 
 [Unreleased]: https://github.com/mr2cef/prsnl_wlth/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/mr2cef/prsnl_wlth/releases/tag/v0.1.0
