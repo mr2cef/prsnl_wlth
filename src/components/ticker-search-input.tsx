@@ -11,7 +11,15 @@ export interface StockSearchResult {
   symbol: string;
   name: string;
   exchDisp: string;
-  exchange: string;
+  /** Known for held stocks: the currency they were bought in. */
+  currency?: string | null;
+}
+
+export interface HeldStock {
+  symbol: string;
+  quantity: string;
+  /** Null after purchases in several currencies. */
+  currency: string | null;
 }
 
 interface TickerSearchInputProps {
@@ -19,7 +27,7 @@ interface TickerSearchInputProps {
   onChange: (value: string) => void;
   onSelect: (result: StockSearchResult) => void;
   mode: "BUY" | "SELL" | "DIVIDEND";
-  sellOptions?: Array<{ symbol: string; quantity: string }>;
+  sellOptions?: HeldStock[];
   disabled?: boolean;
   placeholder?: string;
 }
@@ -52,7 +60,7 @@ export function TickerSearchInput({
           symbol: o.symbol,
           name: `${o.quantity} shares`,
           exchDisp: "",
-          exchange: "",
+          currency: o.currency,
         })),
     [sellOptions, query],
   );

@@ -8,6 +8,7 @@ import { AddTransactionDialog } from "@/components/add-transaction-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { FormError } from "@/components/form-message";
 import { Tag } from "@/components/tag";
+import type { HeldStock } from "@/components/ticker-search-input";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -53,7 +54,7 @@ export interface TransactionRow {
 interface TransactionHistoryProps {
   transactions: TransactionRow[];
   depotId: string;
-  sellOptions: Array<{ symbol: string; quantity: string }>;
+  sellOptions: HeldStock[];
   /** Without write access the edit and delete actions are hidden. */
   canWrite: boolean;
   onMutation?: () => void;

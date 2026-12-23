@@ -53,6 +53,7 @@ export default async function DepotPage({ params }: { params: Promise<{ id: stri
   const sellOptions = valuation.holdings.map((h) => ({
     symbol: h.ticker,
     quantity: h.quantity.toFixed(6),
+    currency: h.costCurrency,
   }));
 
   // Most recent first

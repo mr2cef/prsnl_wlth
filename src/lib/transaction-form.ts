@@ -76,7 +76,7 @@ export const TransactionFormSchema = z
     // Cash amount for deposits, withdrawals and dividends
     amount: z.string().optional(),
     fees: z.string(),
-    currency: z.string().length(3, "Must be 3 letters"),
+    currency: z.string().length(3, "Enter a 3-letter currency"),
     notes: z.string().max(500).optional(),
   })
   .superRefine((data, ctx) => {
