@@ -27,7 +27,7 @@
     "@prisma/client": "^7.10.1",
     "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.31",
-    "better-sqlite3": "^12.11.1",
+    "better-sqlite3": "^13.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "croner": "^11.2.0",
