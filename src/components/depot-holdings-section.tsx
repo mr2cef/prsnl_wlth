@@ -6,6 +6,7 @@ import { useState } from "react";
 import { AddTransactionDialog } from "@/components/add-transaction-dialog";
 import { HoldingsTable, type HoldingRow } from "@/components/holdings-table";
 import { SectionHeader } from "@/components/page-header";
+import type { HeldStock } from "@/components/ticker-search-input";
 import { api, pollUntil } from "@/lib/api-client";
 
 interface DepotHoldingsSectionProps {
@@ -13,7 +14,7 @@ interface DepotHoldingsSectionProps {
   cashBalance: string | null;
   depotCurrency: string;
   depotId: string;
-  sellOptions: Array<{ symbol: string; quantity: string }>;
+  sellOptions: HeldStock[];
   canWrite: boolean;
   totalMarketValue: string | null;
   hasPriceData: boolean;
