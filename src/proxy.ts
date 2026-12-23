@@ -71,7 +71,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Match all paths except static files and Next.js internals
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    // Match all paths except static files and Next.js internals. The upload of a backup is
+    // left out because Next.js cuts bodies over 10 MB here; its route checks the session
+    "/((?!api/admin/backups/upload|_next/static|_next/image|favicon.ico).*)",
   ],
 };

@@ -9,11 +9,14 @@ import type { z } from "zod";
 import type { DepotShare, Prisma, Transaction } from "@/generated/prisma/client";
 import type {
   AddShareSchema,
+  BackupSettingsSchema,
   CreateDepotSchema,
   CreateTagSchema,
   DcfOverrideSchema,
+  RestoreBackupSchema,
   UpdateDepotSchema,
 } from "@/lib/api/schemas";
+import type { BackupOverview, listBackups } from "@/lib/backup/service";
 import type { DepotPerformance } from "@/lib/depot-kpis";
 import type { PriceHistory } from "@/lib/stock/price-history";
 import type { StockFundamentals, StockQuote } from "@/lib/stock/provider";
@@ -52,6 +55,7 @@ export type WatchlistEntryDto = {
   name: string | null;
   currency: string | null;
 };
+export type BackupDto = Awaited<ReturnType<typeof listBackups>>[number];
 export type StockDto = {
   quote: StockQuote | null;
   fundamentals: Serialized<StockFundamentals> | null;
@@ -70,8 +74,9 @@ async function request<T>(path: string, { method = "GET", body, signal }: Reques
       method,
       signal,
       ...(body !== undefined && {
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        // The browser sets the type of form data itself, with its boundary
+        ...(!(body instanceof FormData) && { headers: { "Content-Type": "application/json" } }),
+        body: body instanceof FormData ? body : JSON.stringify(body),
       }),
     });
   } catch (error) {
@@ -176,6 +181,24 @@ export const api = {
   dividends: {
     refresh: () => request<{ retryAfterMs: number }>("/dividends/refresh", { method: "POST" }),
   },
+
+  backups: {
+    save: (body: z.input<typeof BackupSettingsSchema>) =>
+      request<BackupOverview>("/admin/backups/settings", { method: "PUT", body }),
+    test: (body: z.input<typeof BackupSettingsSchema>) =>
+      request<void>("/admin/backups/test", { method: "POST", body }),
+    list: () => request<BackupDto[]>("/admin/backups/files"),
+    create: () => request<void>("/admin/backups/files", { method: "POST" }),
+    remove: (name: string) =>
+      request<void>(`/admin/backups/files/${enc(name)}`, { method: "DELETE" }),
+    downloadUrl: (name: string) => `/api/admin/backups/files/${enc(name)}`,
+    restore: (body: z.input<typeof RestoreBackupSchema>) =>
+      request<void>("/admin/backups/restore", { method: "POST", body }),
+    restoreFile: (body: FormData) =>
+      request<void>("/admin/backups/upload", { method: "POST", body }),
+  },
+
+  health: () => request<{ status: string }>("/health"),
 };
 
 /** Message for an error caught from an `api` call: the server's message, else the fallback. */

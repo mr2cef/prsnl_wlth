@@ -6,7 +6,7 @@
 node_modules
 src/generated
 *.db
-*.db-journal
+*.db-*
 .env*
 !.env.example
 coverage
