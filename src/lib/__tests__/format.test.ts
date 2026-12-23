@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatBytes,
   formatCompact,
   formatDate,
+  formatDateTime,
   formatUnvalued,
   formatQuantity,
   formatNumber,
@@ -206,6 +208,19 @@ describe("formatDate", () => {
   });
   it("reads a date-only string as local date, not UTC", () => {
     expect(formatDate("2026-03-01")).toBe("01 Mar 2026");
+  });
+});
+
+describe("formatDateTime", () => {
+  it("shows the time in the given zone", () => {
+    expect(formatDateTime("2026-12-24T23:30:00Z", "Europe/Berlin")).toBe("25 Dec 2026, 00:30");
+  });
+});
+
+describe("formatBytes", () => {
+  it("uses KB below a megabyte", () => {
+    expect(formatBytes(1200)).toBe("2 KB");
+    expect(formatBytes(12_400_000)).toBe("12.4 MB");
   });
 });
 

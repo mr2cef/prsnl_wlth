@@ -1,10 +1,9 @@
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 
 import { PrismaClient } from "@/generated/prisma/client";
+import { DATABASE_PATH } from "@/lib/database-path";
 
-const adapter = new PrismaBetterSqlite3({
-  url: process.env.DATABASE_URL?.replace("file:", "") ?? "./dev.db",
-});
+const adapter = new PrismaBetterSqlite3({ url: DATABASE_PATH });
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;

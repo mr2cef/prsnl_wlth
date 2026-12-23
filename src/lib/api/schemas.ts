@@ -75,3 +75,36 @@ export const CreateTagSchema = z.object({
   name: z.string().trim().min(1).max(50),
   color: z.string().nullish(),
 });
+
+/** S3 connection, schedule and encryption of the backups. Secrets left empty keep the saved ones. */
+export const BackupSettingsSchema = z.object({
+  endpoint: z
+    .url({ protocol: /^https?$/, error: "Endpoint must start with https:// or http://" })
+    .transform((url) => url.replace(/\/+$/, "")),
+  region: z.string().trim().min(1, "Region is missing"),
+  bucket: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, "Not a valid bucket name"),
+  folder: z
+    .string()
+    .trim()
+    .regex(/^[\w-]+(\/[\w-]+)*$/, "Folder may only contain letters, digits, - and _"),
+  accessKeyId: z.string().trim().min(1, "Access key is missing"),
+  secretAccessKey: z.string().trim(),
+  /** endpoint/bucket/key instead of bucket.endpoint/key */
+  pathStyle: z.boolean(),
+  enabled: z.boolean(),
+  intervalDays: z.number().int().min(1).max(7),
+  hour: z.number().int().min(0).max(23),
+  /** 0 keeps every backup */
+  keep: z.number().int().min(0).max(999),
+  encrypt: z.boolean(),
+  password: z.string().refine((v) => v === "" || v.length >= 8, "Password needs 8 characters"),
+});
+
+/** `depot-2026-12-24T02-30-05Z.db.gz`, with `.enc` if encrypted. Sorts by time. */
+export const BACKUP_NAME = /^depot-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)Z\.db\.gz(\.enc)?$/;
+export const BackupParams = z.object({ name: z.string().regex(BACKUP_NAME) });
+/** Without a password the saved one is used. */
+export const RestoreBackupSchema = BackupParams.extend({ password: z.string().optional() });

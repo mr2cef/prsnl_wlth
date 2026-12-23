@@ -43,6 +43,18 @@ docker compose run --rm --no-deps --user root --entrypoint chown app node:node /
 docker compose up -d
 ```
 
+## Backups
+
+Admins set up backups under **Admin → Backups**: a bucket at any S3-compatible provider, an interval of 1 to 7 days, the time and how many to keep. A backup holds the whole database. It does not hold `.env` or the S3 access; keep those elsewhere, for example in a password manager.
+
+For [Scaleway Object Storage](https://www.scaleway.com/en/docs/object-storage/): create a private bucket and an API key that can only reach it. The endpoint is `https://s3.<region>.scw.cloud`, the region for example `fr-par`.
+
+Encryption with a password is optional. Without the password an encrypted backup is lost, so keep it outside the app as well.
+
+**Restore** a backup from the list or from a file on the same page. It replaces the whole database, and the app restarts; this relies on the `restart` policy in `docker-compose.yml`. The replaced database stays in the volume as `depot.db-before-restore` until the next restore. On a new server, start the app, sign in as the first admin, enter the S3 access and restore.
+
+Without Docker, restore by hand: download the backup without encryption, stop the app, `gunzip` the file over the database and run `npx prisma migrate deploy`.
+
 ## Configuration
 
 Copy `.env.example` to `.env`. All three variables are required; in production the server refuses to start without them.
