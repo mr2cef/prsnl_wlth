@@ -13,6 +13,16 @@ describe("encryptBackup", () => {
     expect(await decryptBackup(encrypted, "wrong horse")).toBeNull();
   });
 
+  it("still reads backups of v0.9.0", async () => {
+    // encryptBackup() of v0.9.0 with the text above
+    const old = Buffer.from(
+      "REVQT1RCSzH+2c1UPoG/nYjO35Y3d3nVrh/1QjLu2BnZkhJ4sw8EljrOyZ5q9Ufq7wvO+LFjfk+SyshybEJBAPQVLysLPg==",
+      "base64",
+    );
+    expect(isEncrypted(old)).toBe(true);
+    expect(await decryptBackup(old, "correct horse")).toEqual(data);
+  });
+
   it("notices a changed or cut file", async () => {
     const encrypted = await encryptBackup(data, "correct horse");
     const changed = Buffer.from(encrypted);

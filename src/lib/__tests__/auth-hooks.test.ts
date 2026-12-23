@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   allowedWithTemporaryPassword,
   changedPasswordUserId,
+  isAdminEndpoint,
   signInEmail,
   signInSucceeded,
 } from "../auth-hooks";
@@ -14,6 +15,13 @@ describe("allowedWithTemporaryPassword", () => {
     expect(allowedWithTemporaryPassword("/admin/impersonate-user")).toBe(false);
     expect(allowedWithTemporaryPassword("/admin/set-user-password")).toBe(false);
     expect(allowedWithTemporaryPassword("/update-user")).toBe(false);
+  });
+});
+
+describe("isAdminEndpoint", () => {
+  it("covers the admin plugin only", () => {
+    expect(isAdminEndpoint("/admin/set-user-password")).toBe(true);
+    expect(isAdminEndpoint("/change-password")).toBe(false);
   });
 });
 

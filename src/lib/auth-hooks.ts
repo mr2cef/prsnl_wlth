@@ -33,6 +33,12 @@ export function allowedWithTemporaryPassword(path: string): boolean {
   return TEMPORARY_PASSWORD_PATHS.has(path);
 }
 
+/**
+ * Endpoints of better-auth's admin plugin. The app calls them on the server only: over HTTP
+ * they could set an admin's password or create an admin without asking for the password.
+ */
+export const isAdminEndpoint = (path: string): boolean => path.startsWith("/admin/");
+
 /** Whether a sign-in request succeeded. */
 export function signInSucceeded(returned: unknown): boolean {
   return returnedUserId(returned) !== null;

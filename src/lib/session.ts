@@ -2,10 +2,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/lib/auth";
+import { isSessionConfirmed } from "@/lib/password-confirmation";
+
+const currentSession = async () => auth.api.getSession({ headers: await headers() });
 
 async function currentUser() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  return session?.user ?? null;
+  return (await currentSession())?.user ?? null;
 }
 
 // ─── Server components: redirect ──────────────────────────────────────────────
@@ -48,4 +50,12 @@ export async function assertAdmin() {
   const user = await assertUser();
   if (user.role !== "admin") throw new Error("Admin access required");
   return user;
+}
+
+/** Throws unless the password was entered again recently (`useConfirmPassword()`). */
+export async function assertPasswordConfirmed(): Promise<void> {
+  const session = await currentSession();
+  if (!session || !isSessionConfirmed(session.session.id)) {
+    throw new Error("Enter your password again to confirm");
+  }
 }

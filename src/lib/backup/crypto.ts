@@ -52,11 +52,16 @@ export const openSecret = (sealed: string, appSecret: string): string | null =>
 // ─── Backups with a password ──────────────────────────────────────────────────
 
 /** Marks an encrypted backup; the digit is the version of the format. */
-const MAGIC = Buffer.from("DEPOTBK1");
-const SCRYPT: ScryptOptions = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+const MAGIC = Buffer.from("DEPOTBK2");
+/** Written by v0.9.0, with a weaker key derivation. */
+const MAGIC_V1 = Buffer.from("DEPOTBK1");
+// More rounds (p) instead of a higher N, which would need 128 MB on a small server
+const SCRYPT: ScryptOptions = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
+const SCRYPT_V1: ScryptOptions = { ...SCRYPT, p: 1 };
 const deriveKey = promisify<string, Buffer, number, ScryptOptions, Buffer>(scrypt);
 
-export const isEncrypted = (data: Buffer) => data.subarray(0, MAGIC.length).equals(MAGIC);
+const startsWith = (data: Buffer, magic: Buffer) => data.subarray(0, magic.length).equals(magic);
+export const isEncrypted = (data: Buffer) => startsWith(data, MAGIC) || startsWith(data, MAGIC_V1);
 
 export async function encryptBackup(data: Uint8Array, password: string): Promise<Buffer> {
   const salt = randomBytes(SALT_BYTES);
@@ -70,6 +75,7 @@ export async function encryptBackup(data: Uint8Array, password: string): Promise
 /** Null if the password is wrong or the file is damaged. */
 export async function decryptBackup(data: Buffer, password: string): Promise<Buffer | null> {
   const start = MAGIC.length + SALT_BYTES;
-  const key = await deriveKey(password, data.subarray(MAGIC.length, start), KEY_BYTES, SCRYPT);
+  const options = startsWith(data, MAGIC_V1) ? SCRYPT_V1 : SCRYPT;
+  const key = await deriveKey(password, data.subarray(MAGIC.length, start), KEY_BYTES, options);
   return open(data.subarray(start), key);
 }

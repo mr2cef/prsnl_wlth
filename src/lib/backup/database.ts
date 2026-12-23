@@ -1,6 +1,6 @@
 import { createReadStream, renameSync, rmSync } from "node:fs";
 import { open } from "node:fs/promises";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
@@ -15,6 +15,22 @@ import { DATABASE_PATH } from "@/lib/database-path";
  * in place of the database and moves it to RESTORE_FAILED_PATH if its migration fails.
  */
 export const RESTORE_FAILED_PATH = `${DATABASE_PATH}-restore-failed`;
+
+/** Far above any real database, but a manipulated file cannot fill memory or disk. */
+export const MAX_BACKUP_BYTES = 256 * 1024 * 1024;
+const MAX_DATABASE_BYTES = 1024 * 1024 * 1024;
+
+/** Passes data on and fails once there is more than `max`. */
+export function atMost(max: number): Transform {
+  let seen = 0;
+  return new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      seen += chunk.length;
+      if (seen > max) done(badRequest("The backup is too large"));
+      else done(null, chunk);
+    },
+  });
+}
 
 const SQLITE_HEADER = Buffer.from("SQLite format 3\0");
 const isGzip = (data: Buffer) => data[0] === 0x1f && data[1] === 0x8b;
@@ -89,7 +105,11 @@ function findProblem(path: string, databasePath: string): string | null {
  * Checks a decrypted backup (gzipped or a plain database file) and puts it where the next
  * start picks it up. The running database stays untouched.
  */
-export async function stageRestore(data: Buffer, databasePath = DATABASE_PATH): Promise<void> {
+export async function stageRestore(
+  data: Buffer,
+  databasePath = DATABASE_PATH,
+  maxBytes = MAX_DATABASE_BYTES,
+): Promise<void> {
   const gzipped = isGzip(data);
   if (!gzipped && !data.subarray(0, SQLITE_HEADER.length).equals(SQLITE_HEADER)) {
     throw badRequest("The file is not a backup of this app");
@@ -97,7 +117,8 @@ export async function stageRestore(data: Buffer, databasePath = DATABASE_PATH): 
   const temporary = `${databasePath}-restore.tmp`;
   try {
     const target = (await open(temporary, "w", 0o600)).createWriteStream();
-    await pipeline([Readable.from([data]), ...(gzipped ? [createGunzip()] : []), target]).catch(
+    const unzip = gzipped ? [createGunzip()] : [];
+    await pipeline([Readable.from([data]), ...unzip, atMost(maxBytes), target]).catch(
       (err: unknown) => {
         // zlib's own errors; others, like a full disk, are not the file's fault
         const code = (err as NodeJS.ErrnoException).code ?? "";

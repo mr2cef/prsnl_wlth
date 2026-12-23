@@ -3,6 +3,7 @@
 import { startTransition, useActionState } from "react";
 
 import { FormError } from "@/components/form-message";
+import { useConfirmPassword } from "@/components/password-confirm";
 import { TempPasswordField } from "@/components/temp-password-field";
 import {
   AlertDialog,
@@ -15,10 +16,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { adminResetUserPassword } from "@/lib/actions/admin";
+import { errorMessage } from "@/lib/api-client";
 import { useBusyGuard } from "@/lib/use-busy-guard";
 
+export type ResetTarget = { id: string; name: string; role: string | null };
+
 interface AdminResetPasswordDialogProps {
-  user: { id: string; name: string } | null;
+  user: ResetTarget | null;
   onClose: () => void;
 }
 
@@ -42,10 +46,11 @@ function ResetPassword({
   onClose,
   setBusy,
 }: {
-  user: { id: string; name: string };
+  user: ResetTarget;
   onClose: () => void;
   setBusy: (busy: boolean) => void;
 }) {
+  const confirmPassword = useConfirmPassword();
   // A normal Button, not AlertDialogAction: Radix would close before the reset ends
   // busy is set before the action: updates inside it only show once it has finished
   const [state, reset, pending] = useActionState<
@@ -53,9 +58,10 @@ function ResetPassword({
     void
   >(async () => {
     try {
+      if (user.role === "admin") await confirmPassword();
       return await adminResetUserPassword(user.id);
-    } catch {
-      return { error: "Failed to reset password" };
+    } catch (err) {
+      return { error: errorMessage(err, "Failed to reset password") };
     } finally {
       setBusy(false);
     }

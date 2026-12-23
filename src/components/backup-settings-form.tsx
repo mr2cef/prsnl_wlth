@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 
 import { FormError, FormSuccess, FormWarning } from "@/components/form-message";
+import { useConfirmPassword } from "@/components/password-confirm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -62,13 +63,17 @@ export function BackupSettingsForm({
 }) {
   const { settings, hasSecretKey, hasPassword, timeZone } = overview;
   const form = useRef<HTMLFormElement>(null);
+  const confirmPassword = useConfirmPassword();
+  const [endpoint, setEndpoint] = useState(settings?.endpoint ?? "");
   const [encrypt, setEncrypt] = useState(settings?.encrypt ?? false);
   // Only the message of the last button shows
   const [last, setLast] = useState<"save" | "test">("save");
 
   const save = useAction(async () => {
     if (!form.current) return;
-    await api.backups.save(readForm(form.current));
+    const values = readForm(form.current);
+    await confirmPassword();
+    await api.backups.save(values);
     for (const name of ["secretAccessKey", "password"]) {
       const field = form.current.elements.namedItem(name);
       if (field instanceof HTMLInputElement) field.value = "";
@@ -76,7 +81,10 @@ export function BackupSettingsForm({
     onSaved();
   }, "Failed to save");
   const test = useAction(async () => {
-    if (form.current) await api.backups.test(readForm(form.current));
+    if (!form.current) return;
+    const values = readForm(form.current);
+    await confirmPassword();
+    await api.backups.test(values);
   }, "Connection failed");
   const busy = save.pending || test.pending;
   const shown = last === "save" ? save : test;
@@ -103,7 +111,8 @@ export function BackupSettingsForm({
           <Field
             name="endpoint"
             label="Endpoint"
-            defaultValue={settings?.endpoint}
+            value={endpoint}
+            onChange={(e) => setEndpoint(e.target.value)}
             placeholder="https://s3.fr-par.scw.cloud"
           />
           <Field
@@ -132,6 +141,11 @@ export function BackupSettingsForm({
             description="endpoint/bucket instead of bucket.endpoint. Works with most providers."
             defaultChecked={settings?.pathStyle ?? true}
           />
+          {/^http:/i.test(endpoint.trim()) && (
+            <div className="sm:col-span-2">
+              <FormWarning message="Without https, anyone on the way can read the backups. Only use this inside your own network." />
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -189,7 +203,7 @@ export function BackupSettingsForm({
                 name="password"
                 label="Password"
                 type="password"
-                placeholder={hasPassword ? SAVED : "At least 8 characters"}
+                placeholder={hasPassword ? SAVED : "At least 12 characters"}
               />
               <div className="sm:col-span-2">
                 <FormWarning message="Keep this password outside the app as well. Without it, an encrypted backup cannot be restored on a new server. Older backups keep the password they were made with." />

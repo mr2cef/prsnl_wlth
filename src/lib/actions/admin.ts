@@ -7,7 +7,7 @@ import { headers } from "next/headers";
 
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { assertAdmin } from "@/lib/session";
+import { assertAdmin, assertPasswordConfirmed } from "@/lib/session";
 
 /**
  * A Server Action result. Errors are returned, not thrown: in production Next.js
@@ -81,6 +81,9 @@ export async function adminDeleteUser(userId: string) {
 export async function adminResetUserPassword(userId: string) {
   return attempt("Failed to reset password", async () => {
     await assertAdmin();
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+    // Otherwise a stolen session could give itself a password it knows
+    if (target?.role === "admin") await assertPasswordConfirmed();
     const tempPassword = randomBytes(9).toString("base64url");
     await auth.api.setUserPassword({
       headers: await headers(),

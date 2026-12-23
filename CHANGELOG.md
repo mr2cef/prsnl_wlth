@@ -4,6 +4,41 @@ All notable changes per version. The format is based on [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-24
+
+Security hardening for backups and admin access (#139). Updating is recommended for everyone who uses backups.
+
+### Upgrade
+
+With Docker: pull the new image and restart. There is no migration, and `.env` and `docker-compose.yml` stay as they are.
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+- If you pin a version with `DEPOT_VERSION`, set it to `0.9.1` in `.env`
+- Backups of v0.9.0 can still be restored. A saved backup password shorter than 12 characters keeps working until you change it
+- Behind a reverse proxy, set `TRUSTED_PROXIES` (see README), so the sign-in limit sees the real client address
+
+### Added
+
+- Downloading, restoring and deleting backups, changing the backup settings and resetting an admin's password ask for your password again, at most every 10 minutes (#140)
+- The container log says which admin did what with the backups (#140)
+- Warning for S3 endpoints without https (#140)
+
+### Changed
+
+- The admin endpoints under `/api/auth/admin/` are no longer reachable over HTTP; the app itself never used them that way (#140)
+- New backup passwords need 12 characters, and the key derivation is stronger (#140)
+- The Docker actions of the release workflow are pinned to commits (#140)
+
+### Fixed
+
+- A backup marked as encrypted was also restored if someone had replaced it with an unencrypted one (#140)
+- API routes only accept changes from the app's own origin (#140)
+- Restoring has size limits, so a manipulated file cannot fill the disk (#140)
+- Admin → Backups scrolled past the end of the page (#138)
+
 ## [0.9.0] - 2026-12-23
 
 Backups to your own S3 storage, and restoring them in the app (#132).

@@ -6,6 +6,7 @@ import type { RestoreSource } from "@/components/backup-restore-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { FormError } from "@/components/form-message";
 import { TableSkeleton } from "@/components/page-skeletons";
+import { useConfirmPassword } from "@/components/password-confirm";
 import { Tag } from "@/components/tag";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,7 +42,13 @@ export function BackupList({
   onDeleted: () => void;
 }) {
   const backups = useLoad(loadKey, () => api.backups.list());
+  const confirmPassword = useConfirmPassword();
+  const download = useAction(async (name: string) => {
+    await confirmPassword();
+    window.location.assign(api.backups.downloadUrl(name));
+  }, "Failed to download the backup");
   const remove = useAction(async (name: string) => {
+    await confirmPassword();
     await api.backups.remove(name);
     onDeleted();
   }, "Failed to delete the backup");
@@ -62,7 +69,7 @@ export function BackupList({
 
   return (
     <>
-      <FormError message={remove.error} />
+      <FormError message={remove.error ?? download.error} />
       <Table>
         <TableHeader>
           <TableRow>
@@ -99,10 +106,8 @@ export function BackupList({
                     <DropdownMenuItem onClick={() => onRestore({ backup })}>
                       Restore
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <a href={api.backups.downloadUrl(backup.name)} download>
-                        Download
-                      </a>
+                    <DropdownMenuItem onClick={() => download.run(backup.name)}>
+                      Download
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
