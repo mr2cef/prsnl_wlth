@@ -41,7 +41,8 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
-    DATABASE_URL=file:/data/depot.db
+    DATABASE_URL=file:/data/depot.db \
+    RESTORE_ON_START=1
 RUN mkdir /data && chown node:node /data
 
 COPY --from=builder --chown=node:node /app/.next/standalone ./

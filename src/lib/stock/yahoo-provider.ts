@@ -68,7 +68,11 @@ async function getFundamentals(ticker: string): Promise<StockFundamentals | null
     revenue: toBigInt(result.financialData?.totalRevenue),
     freeCashFlow: toBigInt(result.financialData?.freeCashflow),
     marketCap: toBigInt(result.summaryDetail?.marketCap),
-    sharesOutstanding: toBigInt(result.defaultKeyStatistics?.sharesOutstanding),
+    // All share classes, like market cap and cash flow; sharesOutstanding is the listed one only
+    sharesOutstanding: toBigInt(
+      result.defaultKeyStatistics?.impliedSharesOutstanding ??
+        result.defaultKeyStatistics?.sharesOutstanding,
+    ),
     totalDebt: toBigInt(result.financialData?.totalDebt),
     totalCash: toBigInt(result.financialData?.totalCash),
     description: result.assetProfile?.longBusinessSummary ?? null,

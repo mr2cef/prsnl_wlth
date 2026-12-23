@@ -67,6 +67,28 @@ jobs:
           curl -fsS http://localhost:3000/api/health
           docker logs smoke 2>&1 | grep -q "Created admin admin@depot.local"
           [ "$(docker inspect -f '{{.State.Health.Status}}' smoke)" != unhealthy ]
+      # The entrypoint swaps in a prepared restore, and goes back if it is unusable.
+      - if: env.RELEASE != 'true'
+        name: Restore test
+        run: |
+          restart() {
+            docker restart smoke
+            for i in $(seq 30); do
+              if curl -fsS http://localhost:3000/api/health; then return; fi
+              sleep 2
+            done
+            docker logs smoke
+            return 1
+          }
+          docker exec smoke cp /data/depot.db /data/depot.db-restore
+          restart
+          docker exec smoke test -f /data/depot.db-before-restore
+          docker exec smoke test ! -e /data/depot.db-restore
+          docker exec smoke sh -c 'echo broken > /data/depot.db-restore'
+          restart
+          docker exec smoke test -f /data/depot.db-restore-failed
+          # The first admin is still there, so none was created again
+          [ "$(docker logs smoke 2>&1 | grep -c "Created admin")" = 1 ]
       - if: env.RELEASE == 'true'
         run: |
           mkdir -p /tmp/digests

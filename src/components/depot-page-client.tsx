@@ -10,6 +10,7 @@ import { DepotHoldingsSection } from "@/components/depot-holdings-section";
 import { DepotPerformanceSection } from "@/components/depot-performance-section";
 import type { HoldingRow } from "@/components/holdings-table";
 import { SectionHeader } from "@/components/page-header";
+import type { HeldStock } from "@/components/ticker-search-input";
 import { TransactionHistory, type TransactionRow } from "@/components/transaction-history";
 import { Button } from "@/components/ui/button";
 import { transactionsToCsv } from "@/lib/csv-import";
@@ -21,7 +22,7 @@ interface DepotPageClientProps {
   hasTransactions: boolean;
   holdings: HoldingRow[];
   cashBalance: string | null;
-  sellOptions: Array<{ symbol: string; quantity: string }>;
+  sellOptions: HeldStock[];
   canWrite: boolean;
   totalMarketValue: string | null;
   hasPriceData: boolean;

@@ -5,7 +5,11 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { FormError, FormSuccess } from "@/components/form-message";
-import { TickerSearchInput, type StockSearchResult } from "@/components/ticker-search-input";
+import {
+  TickerSearchInput,
+  type HeldStock,
+  type StockSearchResult,
+} from "@/components/ticker-search-input";
 import { NUMBER_INPUT, TransactionTextField } from "@/components/transaction-text-field";
 import { TransactionTypeSelect } from "@/components/transaction-type-select";
 import { Button } from "@/components/ui/button";
@@ -20,7 +24,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage } from "@/lib/api-client";
-import { exchangeToCurrency } from "@/lib/stock/exchange-currency";
 import {
   emptyTransactionForm,
   toTransactionPayload,
@@ -34,7 +37,7 @@ import { cn } from "@/lib/utils";
 
 export interface TransactionFormProps {
   depotId: string;
-  sellOptions: Array<{ symbol: string; quantity: string }>;
+  sellOptions: HeldStock[];
   /** Edits this transaction instead of adding one. */
   transactionId?: string;
   initialValues?: Partial<TransactionFormValues>;
@@ -79,6 +82,22 @@ export function TransactionForm({
     const next = transactionFields(type);
     for (const name of ["ticker", "quantity", "price", "amount"] as const) {
       if (!next[name]) form.setValue(name, "");
+    }
+  }
+
+  /**
+   * Suggests the currency a stock was bought in, else the one it is quoted in. Empty until
+   * it is known and if it stays unknown: the form then asks instead of keeping the last one.
+   */
+  async function fillCurrency({ symbol, currency }: StockSearchResult) {
+    form.setValue("currency", currency ?? "");
+    if (currency) return;
+    const stock = await api.stocks.get(symbol).catch(() => null);
+    const { ticker, currency: entered } = form.getValues();
+    if (stock?.quote?.currency && ticker === symbol && !entered) {
+      form.setValue("currency", stock.quote.currency, {
+        shouldValidate: form.formState.isSubmitted,
+      });
     }
   }
 
@@ -137,8 +156,7 @@ export function TransactionForm({
                           onChange={field.onChange}
                           onSelect={(result: StockSearchResult) => {
                             form.setValue("ticker", result.symbol, { shouldValidate: true });
-                            const currency = exchangeToCurrency(result.exchange);
-                            if (currency) form.setValue("currency", currency);
+                            void fillCurrency(result);
                             if (fields.quantity) form.setFocus("quantity");
                           }}
                           mode={transactionType as "BUY" | "SELL" | "DIVIDEND"}
@@ -196,7 +214,7 @@ export function TransactionForm({
             <TransactionTextField
               name="currency"
               label="Currency"
-              placeholder="EUR"
+              placeholder="e.g. EUR"
               maxLength={3}
               uppercase
             />

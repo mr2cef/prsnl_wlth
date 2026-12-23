@@ -113,6 +113,25 @@ export function formatDate(date: Date | string): string {
   return format(typeof date === "string" ? parseISO(date) : date, "dd MMM yyyy");
 }
 
+/** Date and time in a fixed zone, the same on server and client: "04 Dec 2026, 03:00". */
+export function formatDateTime(date: Date | string, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return parts.format(new Date(date));
+}
+
+/** File size: "840 KB", "12.4 MB". */
+export function formatBytes(bytes: number): string {
+  const mb = bytes / 1_000_000;
+  return mb < 1 ? `${Math.ceil(bytes / 1000)} KB` : `${mb.toFixed(1)} MB`;
+}
+
 /**
  * Marks a sum with holdings that have no current price or FX rate: left out
  * ("excl. AAPL, MSFT +2") or estimated at cost ("AAPL at cost"). Undefined without any.

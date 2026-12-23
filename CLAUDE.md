@@ -36,6 +36,7 @@ Use the existing building blocks, do not rebuild them. The list is in `.claude/r
 - Quotes follow SWR (`getCachedQuotesSWR`): renders never block, a skeleton first and polling afterwards.
 - Visibility per depot: public/private plus read/write shares for single users. Every user has exactly one watchlist.
 - Bulk/CSV import is atomic in `prisma.$transaction`; duplicates are detected beforehand by date+type+ticker+price+quantity.
+- A backup is the whole database file, not single depots. S3 keys and schedule live in a file next to the database, so they are never part of a backup and survive a restore. The running app never replaces its own database: it stages the file and exits, the entrypoint swaps it before the migrations.
 - Admins do not set passwords, only a temporary password plus `mustChangePassword`.
 
 ## Pitfalls

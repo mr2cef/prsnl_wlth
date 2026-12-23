@@ -8,4 +8,6 @@ export async function register() {
   }
   const { startStockRefreshJob } = await import("./jobs/refresh-stock-cache");
   startStockRefreshJob();
+  const { startBackupJob } = await import("./jobs/backup");
+  startBackupJob();
 }

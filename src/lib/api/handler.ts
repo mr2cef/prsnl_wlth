@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { auth, type Session } from "@/lib/auth";
 
-import { HttpError, badRequest, passwordChangeRequired, unauthorized } from "./errors";
+import { HttpError, badRequest, forbidden, passwordChangeRequired, unauthorized } from "./errors";
 
 type User = Session["user"];
 type RawParams = Record<string, string | string[] | undefined>;
@@ -15,6 +15,8 @@ interface RouteOptions<P extends z.ZodType, B extends z.ZodType, Q extends z.Zod
   body?: B;
   /** Validates the query string (values arrive as strings). */
   query?: Q;
+  /** Only for admins; everyone else gets a 403. */
+  admin?: boolean;
   /** Status for a successful response with a body. Default 200. */
   status?: number;
 }
@@ -48,6 +50,7 @@ export function apiRoute<
       if (!session) throw unauthorized();
       // A temporary password only allows changing it (better-auth routes, not apiRoute)
       if (session.user.mustChangePassword) throw passwordChangeRequired();
+      if (options.admin && session.user.role !== "admin") throw forbidden();
 
       const rawParams = await context.params;
       const result = await handler({
