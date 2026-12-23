@@ -4,6 +4,37 @@ All notable changes per version. The format is based on [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-23
+
+Backups to your own S3 storage, and restoring them in the app (#132).
+
+### Upgrade
+
+With Docker: pull the new image and restart. `.env` and `docker-compose.yml` stay as they are.
+
+```bash
+docker compose stop
+docker compose cp app:/data/depot.db ./depot-backup.db   # backup
+docker compose pull && docker compose up -d
+```
+
+- If you pin a version with `DEPOT_VERSION`, set it to `0.9.0` in `.env`
+- The database is migrated on start: only the cached fundamentals are marked for a refetch
+- Set up backups under Admin → Backups. Nothing is backed up until then
+- `.env` is not part of a backup. Keep it safe yourself, and also the password if you encrypt backups
+- Restoring in the app restarts the container, so it needs a restart policy like `unless-stopped` in `docker-compose.yml`
+- DCF values per share go down for companies with several share classes, for example Alphabet and Novo Nordisk
+
+### Added
+
+- Backups of the whole database to an S3-compatible bucket, for example at Scaleway: every 1 to 7 days or by click, the latest N are kept, optionally encrypted with a password (#133)
+- Restore from the bucket or from a file. The backup is checked first, the replaced database is kept (#133)
+
+### Fixed
+
+- DCF: the value per share counts the shares of all classes. It was more than twice as high for Alphabet and 32% too high for Novo Nordisk (#134)
+- The transaction form suggests the right currency for every exchange, for example Oslo, instead of silently keeping EUR. If it cannot be loaded, the form asks for it (#135)
+
 ## [0.8.0] - 2026-12-23
 
 Returns for the selected time range, not only since the start (#129).
