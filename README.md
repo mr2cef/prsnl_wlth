@@ -47,11 +47,13 @@ docker compose up -d
 
 Admins set up backups under **Admin → Backups**: a bucket at any S3-compatible provider, an interval of 1 to 7 days, the time and how many to keep. A backup holds the whole database. It does not hold `.env` or the S3 access; keep those elsewhere, for example in a password manager.
 
-For [Scaleway Object Storage](https://www.scaleway.com/en/docs/object-storage/): create a private bucket and an API key that can only reach it. The endpoint is `https://s3.<region>.scw.cloud`, the region for example `fr-par`.
+For [Scaleway Object Storage](https://www.scaleway.com/en/docs/object-storage/): create a private bucket in a project of its own, and an API key that can only reach this project (Scaleway keys are limited to projects, not buckets). Turn on versioning for the bucket: the app's key can delete backups, and versions survive that. The endpoint is `https://s3.<region>.scw.cloud`, the region for example `fr-par`.
 
-Encryption with a password is optional. Without the password an encrypted backup is lost, so keep it outside the app as well.
+Downloading, restoring and deleting backups and changing the settings ask for the admin's password again. The container log says who did it.
 
-**Restore** a backup from the list or from a file on the same page. It replaces the whole database, and the app restarts; this relies on the `restart` policy in `docker-compose.yml`. The replaced database stays in the volume as `depot.db-before-restore` until the next restore. On a new server, start the app, sign in as the first admin, enter the S3 access and restore.
+Encryption with a password is optional. Without it, anyone who can write to the bucket can also change a backup. Without the password an encrypted backup is lost, so keep it outside the app as well.
+
+**Restore** a backup from the list or from a file on the same page. It replaces the whole database, and the app restarts; this relies on the `restart` policy in `docker-compose.yml`. The replaced database stays in the volume as `depot.db-before-restore` until the next restore. After a restore, the passwords, users and shares of that time are back, also deleted ones. On a new server, start the app, sign in as the first admin, enter the S3 access and restore.
 
 Without Docker, restore by hand: download the backup without encryption, stop the app, `gunzip` the file over the database and run `npx prisma migrate deploy`.
 

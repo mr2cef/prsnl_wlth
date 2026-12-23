@@ -1,8 +1,15 @@
 import { apiRoute } from "@/lib/api/handler";
 import { BackupSettingsSchema } from "@/lib/api/schemas";
-import { backupOverview, saveBackupSettings } from "@/lib/backup/service";
+import { backupOverview, logBackupAction, saveBackupSettings } from "@/lib/backup/service";
 
-export const PUT = apiRoute({ admin: true, body: BackupSettingsSchema }, async ({ body }) => {
-  saveBackupSettings(body);
-  return backupOverview();
-});
+export const PUT = apiRoute(
+  { admin: true, confirmed: true, body: BackupSettingsSchema },
+  async ({ user, body }) => {
+    saveBackupSettings(body);
+    logBackupAction(
+      user,
+      `saved the settings, storage ${new URL(body.endpoint).host}/${body.bucket}`,
+    );
+    return backupOverview();
+  },
+);

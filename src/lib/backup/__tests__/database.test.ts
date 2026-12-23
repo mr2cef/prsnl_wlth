@@ -69,6 +69,12 @@ describe("stageRestore", () => {
     expect(existsSync(`${path}-restore.tmp`)).toBe(false);
   });
 
+  it("stops unpacking at the limit", async () => {
+    const zeros = gzipSync(Buffer.alloc(100_000));
+    await expect(stageRestore(zeros, path, 50_000)).rejects.toThrow("too large");
+    expect(existsSync(`${path}-restore.tmp`)).toBe(false);
+  });
+
   it("refuses a database of another app", async () => {
     const other = join(dir, "other.db");
     const db = new Database(other);

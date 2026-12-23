@@ -7,6 +7,7 @@ import { admin } from "better-auth/plugins";
 import {
   allowedWithTemporaryPassword,
   changedPasswordUserId,
+  isAdminEndpoint,
   signInEmail,
   signInSucceeded,
 } from "@/lib/auth-hooks";
@@ -66,6 +67,9 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      // Only calls over HTTP have a request
+      if (ctx.request && isAdminEndpoint(ctx.path)) throw new APIError("NOT_FOUND");
+
       const key = signInThrottleKey(ctx);
       if (key && claimLoginAttempt(key) > 0) {
         throw new APIError("TOO_MANY_REQUESTS", {

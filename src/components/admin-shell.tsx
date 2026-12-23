@@ -2,6 +2,7 @@
 
 import { ArrowLeft, DatabaseBackup, Users } from "lucide-react";
 
+import { PasswordConfirmProvider } from "@/components/password-confirm";
 import { SidebarShell } from "@/components/sidebar-shell";
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -14,7 +15,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       ]}
       footer={[{ href: "/dashboard", label: "Back to app", icon: ArrowLeft }]}
     >
-      {children}
+      <PasswordConfirmProvider>{children}</PasswordConfirmProvider>
     </SidebarShell>
   );
 }

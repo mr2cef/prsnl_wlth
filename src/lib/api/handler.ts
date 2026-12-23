@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { auth, type Session } from "@/lib/auth";
+import { isSessionConfirmed } from "@/lib/password-confirmation";
 
 import { HttpError, badRequest, forbidden, passwordChangeRequired, unauthorized } from "./errors";
 
@@ -17,6 +18,8 @@ interface RouteOptions<P extends z.ZodType, B extends z.ZodType, Q extends z.Zod
   query?: Q;
   /** Only for admins; everyone else gets a 403. */
   admin?: boolean;
+  /** Only shortly after the password was entered again (POST /api/admin/confirm). */
+  confirmed?: boolean;
   /** Status for a successful response with a body. Default 200. */
   status?: number;
 }
@@ -24,6 +27,7 @@ interface RouteOptions<P extends z.ZodType, B extends z.ZodType, Q extends z.Zod
 interface RouteContext<P extends z.ZodType, B extends z.ZodType, Q extends z.ZodType> {
   request: NextRequest;
   user: User;
+  sessionId: string;
   params: z.output<P>;
   body: z.output<B>;
   query: z.output<Q>;
@@ -46,16 +50,21 @@ export function apiRoute<
     context: { params: Promise<RawParams> },
   ): Promise<Response> => {
     try {
+      if (!fromOwnOrigin(request)) throw forbidden("Request from another origin");
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session) throw unauthorized();
       // A temporary password only allows changing it (better-auth routes, not apiRoute)
       if (session.user.mustChangePassword) throw passwordChangeRequired();
       if (options.admin && session.user.role !== "admin") throw forbidden();
+      if (options.confirmed && !isSessionConfirmed(session.session.id)) {
+        throw forbidden("Enter your password again to confirm");
+      }
 
       const rawParams = await context.params;
       const result = await handler({
         request,
         user: session.user,
+        sessionId: session.session.id,
         params: (options.params ? parse(options.params, rawParams) : rawParams) as z.output<P>,
         body: (options.body
           ? parse(options.body, await readJson(request))
@@ -77,10 +86,26 @@ export function apiRoute<
           error.status,
         );
       }
-      console.error(`[api] ${request.method} ${request.nextUrl.pathname}`, error);
+      console.error("[api] %s %s", request.method, request.nextUrl.pathname, error);
       return json({ error: "Internal server error" }, 500);
     }
   };
+}
+
+/**
+ * Browsers name the origin of every change. The session cookie is SameSite=Lax, which still
+ * lets other subdomains of the same site send it.
+ */
+function fromOwnOrigin(request: NextRequest): boolean {
+  const origin = request.headers.get("origin");
+  if (origin === null || request.method === "GET" || request.method === "HEAD") return true;
+  if (!URL.canParse(origin)) return false; // "null"
+  const { host } = new URL(origin);
+  const appUrl = process.env.BETTER_AUTH_URL ?? "";
+  // The public address, since a proxy may change the Host header; or the address in use
+  return (
+    (URL.canParse(appUrl) && new URL(appUrl).host === host) || request.headers.get("host") === host
+  );
 }
 
 function parse<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {

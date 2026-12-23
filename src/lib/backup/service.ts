@@ -1,4 +1,8 @@
 import { existsSync, rmSync } from "node:fs";
+import { Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream } from "node:stream/web";
 
 import type { z } from "zod";
 
@@ -6,7 +10,13 @@ import { HttpError, badRequest, conflict } from "@/lib/api/errors";
 import { BACKUP_NAME, type BackupSettingsSchema } from "@/lib/api/schemas";
 
 import { decryptBackup, encryptBackup, isEncrypted } from "./crypto";
-import { RESTORE_FAILED_PATH, dumpDatabase, stageRestore } from "./database";
+import {
+  MAX_BACKUP_BYTES,
+  RESTORE_FAILED_PATH,
+  atMost,
+  dumpDatabase,
+  stageRestore,
+} from "./database";
 import { s3Client } from "./s3";
 import { BACKUP_TIME_ZONE, nextBackupAt } from "./schedule";
 import {
@@ -77,6 +87,17 @@ export async function listBackups() {
 }
 
 export const downloadBackup = (name: string) => s3Client(configured()).get(name);
+
+/** A backup from the bucket in memory, for a restore. */
+export async function loadBackup(name: string): Promise<Buffer> {
+  const { body } = await downloadBackup(name);
+  if (!body) throw badRequest("The backup is empty");
+  const limit = atMost(MAX_BACKUP_BYTES);
+  const source = Readable.fromWeb(body as ReadableStream);
+  const [data] = await Promise.all([buffer(limit), pipeline(source, limit)]);
+  return data;
+}
+
 export const deleteBackup = (name: string) => s3Client(configured()).remove(name);
 
 // The job and the routes are separate bundles, so a variable of this module would exist twice
@@ -158,9 +179,11 @@ const RESTART_DELAY_MS = 1000;
 
 /**
  * Checks a backup file, stages it and restarts the server, which swaps the database on
- * start. Without a password the saved one is tried.
+ * start. Without a password the saved one is tried. A backup that should be encrypted must
+ * be: anyone who can write to the bucket could otherwise swap in a database of their own.
  */
 export async function restoreBackup(
+  name: string,
   load: () => Promise<Buffer>,
   enteredPassword?: string,
 ): Promise<void> {
@@ -173,6 +196,10 @@ export async function restoreBackup(
       const decrypted = await decryptBackup(data, password);
       if (!decrypted) throw badRequest("Wrong password, or the backup is damaged");
       data = decrypted;
+    } else if (name.endsWith(".enc") || enteredPassword) {
+      throw badRequest(
+        "The backup is not encrypted, although it should be. Do not trust this file",
+      );
     }
     await stageRestore(data);
     rmSync(RESTORE_FAILED_PATH, { force: true });
@@ -180,4 +207,9 @@ export async function restoreBackup(
   console.info("[backup] Restore prepared, restarting");
   // Time for the response; the container's restart policy starts the server again
   setTimeout(() => process.exit(0), RESTART_DELAY_MS);
+}
+
+/** Who did what with the backups, for the container log. */
+export function logBackupAction(user: { email: string }, action: string): void {
+  console.info("[backup] %s: %s", user.email, action);
 }

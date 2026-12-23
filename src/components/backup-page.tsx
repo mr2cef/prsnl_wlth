@@ -94,6 +94,7 @@ export function BackupPage({ overview }: { overview: BackupOverview }) {
       <BackupRestoreDialog
         source={restoring}
         canRestore={overview.canRestore}
+        encrypts={settings?.encrypt ?? false}
         timeZone={timeZone}
         onClose={() => setRestoring(null)}
       />
