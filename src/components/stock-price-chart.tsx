@@ -1,6 +1,5 @@
 "use client";
 
-import { format, parseISO } from "date-fns";
 import { useState } from "react";
 import {
   ComposedChart,
@@ -15,10 +14,10 @@ import {
 } from "recharts";
 
 import { AXIS_PROPS, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/components/chart-theme";
-import { SegmentedControl } from "@/components/segmented-control";
+import { RangePicker } from "@/components/range-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api-client";
-import { presetRange, RANGE_PRESETS, type RangePreset } from "@/lib/chart-range";
+import { dateTickFormatter, presetRange, type RangePreset } from "@/lib/chart-range";
 import { formatAmount, formatCompact, gainLossClass, priceChange, formatDate } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
 import { cn } from "@/lib/utils";
@@ -27,11 +26,6 @@ interface StockPriceChartProps {
   ticker: string;
   currency: string | null;
   initialData: Array<{ date: string; close: number | null; volume: number | null }>;
-}
-
-function getRangeTickFormat(range: RangePreset): string {
-  if (range === "1M" || range === "3M" || range === "6M") return "MMM dd";
-  return "MMM yy";
 }
 
 interface ChartDataPoint {
@@ -91,7 +85,6 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
   const chartData: ChartDataPoint[] = fromServer ? initialData : (history.data ?? []);
 
   const rangeChange = computeRangeChange(chartData, currency);
-  const tickFormat = getRangeTickFormat(activeRange);
 
   return (
     <div className="space-y-3">
@@ -105,9 +98,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
         )}
 
         {/* Range selectors */}
-        <SegmentedControl
-          label="Time range"
-          options={RANGE_PRESETS}
+        <RangePicker
           value={activeRange}
           onChange={setActiveRange}
           disabled={isLoading}
@@ -128,13 +119,7 @@ export function StockPriceChart({ ticker, currency, initialData }: StockPriceCha
             <CartesianGrid {...GRID_PROPS} />
             <XAxis
               dataKey="date"
-              tickFormatter={(d: string) => {
-                try {
-                  return format(parseISO(d), tickFormat);
-                } catch {
-                  return d;
-                }
-              }}
+              tickFormatter={dateTickFormatter(chartData)}
               {...AXIS_PROPS}
               minTickGap={40}
             />

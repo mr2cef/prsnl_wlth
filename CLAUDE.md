@@ -49,7 +49,7 @@ Use the existing building blocks, do not rebuild them. The list is in `.claude/r
 
 - Free data sources only. Exchanges worldwide, not just the US.
 - Runs on a small VPS, hence a lightweight stack.
-- Deliberately not planned: real-time streaming, native app, broker connections, social features, benchmark/TWR comparison, historical KPI charts.
+- Deliberately not planned: real-time streaming, native app, broker connections, social features, benchmark comparison, intraday prices, historical KPI charts.
 
 ## Workflow
 
