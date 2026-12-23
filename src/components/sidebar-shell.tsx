@@ -110,7 +110,9 @@ export function SidebarShell({
         </div>
       </aside>
 
-      <main className="flex-1 overflow-auto">
+      {/* relative: absolutely positioned children, like the hidden inputs of switches and
+          selects, would otherwise make the whole page scroll */}
+      <main className="relative flex-1 overflow-auto">
         <div className="sticky top-0 z-10 flex h-14 items-center border-b border-border bg-background px-4 md:hidden">
           <Button
             variant="ghost"
