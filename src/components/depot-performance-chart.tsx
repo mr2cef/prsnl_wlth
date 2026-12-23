@@ -1,6 +1,5 @@
 "use client";
 
-import { format, parseISO } from "date-fns";
 import { useMemo } from "react";
 import {
   ComposedChart,
@@ -13,6 +12,7 @@ import {
 } from "recharts";
 
 import { AXIS_PROPS, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/components/chart-theme";
+import { dateTickFormatter } from "@/lib/chart-range";
 import {
   formatAmount,
   formatCompact,
@@ -98,7 +98,7 @@ export function DepotPerformanceChart({ data }: DepotPerformanceChartProps) {
 
         <XAxis
           dataKey="date"
-          tickFormatter={(d: string) => format(parseISO(d), "MMM yy")}
+          tickFormatter={dateTickFormatter(data)}
           {...AXIS_PROPS}
           minTickGap={40}
         />

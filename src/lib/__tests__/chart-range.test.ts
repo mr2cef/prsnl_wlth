@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dailyRangeStart, filterByRange, presetRange } from "../chart-range";
+import { dateTickFormatter, filterByRange, presetRange } from "../chart-range";
 
 const points = ["2026-01-01", "2026-06-01", "2026-12-01"].map((date) => ({ date }));
 
@@ -12,16 +12,22 @@ describe("presetRange", () => {
     expect(presetRange("1Y", today)).toEqual({ from: "2025-12-06" });
   });
 
+  it("starts the year with the last close of the old one", () => {
+    expect(presetRange("YTD", today)).toEqual({ from: "2025-12-31" });
+    expect(presetRange("7D", today)).toEqual({ from: "2026-11-29" });
+  });
+
   it("leaves All unbounded", () => {
     expect(presetRange("All", today)).toEqual({});
   });
 });
 
-describe("dailyRangeStart", () => {
-  it("covers 1Y, so every preset up to a year loads daily", () => {
-    const today = new Date(2028, 11, 31); // 1Y spans 367 days after the leap day
-    const from = presetRange("1Y", today).from ?? "";
-    expect(dailyRangeStart(today) <= from).toBe(true);
+describe("dateTickFormatter", () => {
+  it("names days for short ranges and years for long ones", () => {
+    const over = (from: string, to: string) => dateTickFormatter([{ date: from }, { date: to }]);
+    expect(over("2026-12-01", "2026-12-08")("2026-12-05")).toBe("Dec 05");
+    expect(over("2024-12-01", "2026-12-08")("2026-12-05")).toBe("Dec 26");
+    expect(dateTickFormatter([])("2026-12-05")).toBe("Dec 05");
   });
 });
 

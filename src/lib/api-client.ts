@@ -14,7 +14,7 @@ import type {
   DcfOverrideSchema,
   UpdateDepotSchema,
 } from "@/lib/api/schemas";
-import type { ChartPoint } from "@/lib/performance-timeline";
+import type { DepotPerformance } from "@/lib/depot-kpis";
 import type { PriceHistory } from "@/lib/stock/price-history";
 import type { StockFundamentals, StockQuote } from "@/lib/stock/provider";
 import type { TickerSearchResult } from "@/lib/stock/search";
@@ -111,7 +111,7 @@ export const api = {
     refresh: (id: string) =>
       request<{ retryAfterMs: number }>(`/depots/${enc(id)}/refresh`, { method: "POST" }),
     performance: (id: string, range: DateRange = {}) =>
-      request<ChartPoint[]>(`/depots/${enc(id)}/performance${query(range)}`),
+      request<DepotPerformance>(`/depots/${enc(id)}/performance${query(range)}`),
   },
 
   transactions: {

@@ -10,21 +10,41 @@ export interface Kpi {
   gainLoss?: number | null;
   /** Warning below the value, e.g. that the sum leaves out holdings. */
   note?: string;
+  /** Neutral addition below the value, e.g. the same return per year. */
+  hint?: string;
+  /** What the number means, shown when pointing at the label. */
+  help?: string;
 }
 
-function CellFrame({ label, children }: { label: string; children: React.ReactNode }) {
+function CellFrame({
+  label,
+  help,
+  children,
+}: {
+  label: string;
+  help?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="border-r border-b border-border px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">
+        {help ? (
+          <abbr title={help} className="cursor-help decoration-dotted underline-offset-2">
+            {label}
+          </abbr>
+        ) : (
+          label
+        )}
+      </p>
       {children}
     </div>
   );
 }
 
 /** One KPI cell: small label, large value. Only used inside KpiGrid. */
-function KpiCell({ label, value, gainLoss, note }: Kpi) {
+function KpiCell({ label, value, gainLoss, note, hint, help }: Kpi) {
   return (
-    <CellFrame label={label}>
+    <CellFrame label={label} help={help}>
       <p
         className={cn(
           "mt-1 text-2xl font-medium tracking-tight tabular-nums",
@@ -33,6 +53,7 @@ function KpiCell({ label, value, gainLoss, note }: Kpi) {
       >
         {value}
       </p>
+      {hint && <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{hint}</p>}
       {note && <p className="mt-0.5 text-xs text-warn">{note}</p>}
     </CellFrame>
   );
