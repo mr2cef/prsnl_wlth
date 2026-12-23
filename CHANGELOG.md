@@ -4,6 +4,41 @@ All notable changes per version. The format is based on [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
+Returns for the selected time range, not only since the start (#129).
+
+### Upgrade
+
+With Docker: pull the new image and restart. `.env`, `docker-compose.yml` and the database stay as they are.
+
+```bash
+docker compose stop
+docker compose cp app:/data/depot.db ./depot-backup.db   # backup
+docker compose pull && docker compose up -d
+```
+
+- If you pin a version with `DEPOT_VERSION`, set it to `0.8.0` in `.env`
+- If returns show N/A with a hint about negative cash, deposits are missing in the transactions. Add them as `CASH IN` to see the returns for that time
+- `GET /api/depots/:id/performance` returns `{ points, kpis }` instead of a list of points. This only matters if you call the API yourself
+
+### Added
+
+- KPIs of the selected range: start value, net deposits, gain, money-weighted return (IRR), time-weighted return (TWR), largest drawdown and dividends, with the annual rate for more than a year (#130)
+- Ranges 7D and YTD (#130)
+- A hint when deposits are missing; returns over that time are N/A instead of wrong (#130)
+
+### Fixed
+
+- CAGR divided the gain since the start by the length of the selected range and was far too high for short ranges. It is now “Return per year”, money-weighted since the start (#130)
+- A holding without a price no longer hides gain and return of the whole depot; it is counted at cost and marked (#130)
+
+### Changed
+
+- 7D, 3M, 1Y, 5Y and All are one click away, all other ranges and custom dates are behind “⋯”, also on the stock page (#130)
+- The depot page opens with the last year instead of the whole history (#130)
+- Changelog and project documentation in English (#127, #128)
+
 ## [0.7.0] - 2026-12-23
 
 Safer, faster, and with correct ratios for stocks in foreign currencies (#83, #85, #90, #116).
